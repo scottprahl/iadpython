@@ -11,7 +11,6 @@ Run the grid comparison benchmark::
 
 import os
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -594,14 +593,6 @@ class TestRXTStageA(unittest.TestCase):
         self.assertAlmostEqual(result["first_a"], 0.88, delta=0.03)
 
 
-def _find_mc_lost_binary():
-    """Return path to mc_lost binary, or None if not found."""
-    repo_binary = os.path.join(test_dir, "..", "iad", "mc_lost")
-    if os.path.isfile(repo_binary) and os.access(repo_binary, os.X_OK):
-        return os.path.abspath(repo_binary)
-    return shutil.which("mc_lost")
-
-
 def _run_mc_step(exp, a0, b0, g0, mc_lost_path, n_photons):
     """Run one MC lost-light update then re-invert with hot_start."""
     exp.mc_lost_path = mc_lost_path
@@ -644,7 +635,7 @@ def run_mc_report(n_mc_iterations, n_photons=_FIRST_MC_PHOTONS, filenames=None):
     no-MC solution and then `n_mc_iterations` explicit lost-light updates,
     using hot_start between iterations so the grid is not rebuilt.
     """
-    mc_lost_path = _find_mc_lost_binary()
+    mc_lost_path = iadpython.mc_lost.find_mc_lost()
     if mc_lost_path is None:
         print("mc_lost binary not found — build with: cd iad && make mc_lost")
         return

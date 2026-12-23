@@ -19,8 +19,10 @@ import subprocess
 import sys
 import unittest
 
+from iadpython.mc_lost import iad_repository
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-C_IAD = REPO_ROOT / "iad" / "iad"
+C_IAD = iad_repository() / "iad"
 IADP = pathlib.Path(sys.executable).with_name("iadp")
 
 

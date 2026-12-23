@@ -33,7 +33,6 @@ exclude_patterns = [
     "IAD_paper",
     "manual",
     "option-F2-notebook",
-    "iad-with-spheres.ipynb",  # uses functions that no longer exist
 ]
 
 nbsphinx_execute = "never"

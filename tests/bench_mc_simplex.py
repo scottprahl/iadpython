@@ -82,16 +82,6 @@ MC_SAMPLE_FILES = [
 G_BOUND_EPS = iadpython.iad.G_BOUND_EPS
 
 
-def _find_mc_lost_binary():
-    """Return path to mc_lost binary, or None if not found."""
-    import shutil
-
-    repo_binary = TEST_DIR.parent / "iad" / "mc_lost"
-    if repo_binary.is_file() and os.access(repo_binary, os.X_OK):
-        return str(repo_binary.resolve())
-    return shutil.which("mc_lost")
-
-
 def _prepare_no_mc(exp):
     """Force an experiment onto the deterministic no-MC path."""
     exp.mc_lost_path = None
@@ -340,7 +330,7 @@ def _compare_mc_stage(stage_exp, hot_start, previous_delta, simplex_kwargs):
 
 def run_benchmark(mc_iterations, photons, filenames, simplex_kwargs):
     """Run the benchmark and print per-stage tables plus summaries."""
-    mc_lost_path = _find_mc_lost_binary()
+    mc_lost_path = iadpython.mc_lost.find_mc_lost()
     if mc_lost_path is None:
         print("mc_lost binary not found — build with: cd iad && make mc_lost")
         return

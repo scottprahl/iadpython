@@ -152,6 +152,7 @@ is the default and needs ``pdflatex``.
 Light can be lost from the edges of a sample instead of entering an integrating sphere.
 Correcting for this uses the Monte Carlo program ``mc_lost``, which is part of the
 `C version <https://github.com/scottprahl/iad>`_ and has to be compiled separately.
+``make install`` there puts it on your ``PATH``.
 Without it, use ``-M 0`` to leave out this correction.
 
 Documentation
