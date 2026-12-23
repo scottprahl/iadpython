@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import iadpython
 
-test_dir = os.path.dirname(os.path.abspath(__file__))
-iadplus_path = os.path.join(os.path.dirname(test_dir), "iadpython", "iadplus")
+iadplus_path = os.path.join(os.path.dirname(iadpython.__file__), "iadplus")
 iadplus = runpy.run_path(iadplus_path, run_name="__iadplus_test__")
 
 

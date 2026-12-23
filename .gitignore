@@ -1,8 +1,12 @@
 .DS_Store
 *.pyc
 .cache/
+.coverage
+.coverage.*
+.gh-pages/
 .jupyterlite.doit.db
 .lite_src/
+.rcheck/
 .venv/
 
 _site/
@@ -33,3 +37,8 @@ tests/.ipynb_checkpoints/
 tests/iad-problems/
 
 uv.lock
+
+htmlcov/
+
+# made by iadplus
+*-notebook/

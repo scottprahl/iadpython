@@ -18,10 +18,10 @@ An example::
     >>> d = 1      # thickness mm
 
     >>> a = mu_s/(mu_a+mu_s)
-    >>> b = mu_s/(mu_a+mu_s) * d
+    >>> b = (mu_a+mu_s) * d
 
     >>> # air / glass / sample / glass / air
-    >>> s = iadpython.Sample(a=a, b=b, g=g, n=1.4, n_above=1.5, n_below=1.5)
+    >>> s = iad.Sample(a=a, b=b, g=g, n=1.4, n_above=1.5, n_below=1.5)
     >>> ur1, ut1, uru, utu = s.rt()
 
     >>> print('Collimated light incident perpendicular to sample')
@@ -38,7 +38,7 @@ __email__ = "scott.prahl@oit.edu"
 __copyright__ = "2018-2026, Scott Prahl"
 __license__ = "MIT"
 __url__ = "https://github.com/scottprahl/iadpython"
-__version__ = "0.7.0dev"
+__version__ = "0.7.0"
 
 from .constants import *
 from .fresnel import *

@@ -1,3 +1,4 @@
+# pylint: disable=broad-exception-caught,import-outside-toplevel,use-dict-literal,unused-argument,unused-variable,wrong-import-position
 """Benchmark: Grid vs AGrid warm-start quality for two-parameter inversion.
 
 For each combination of (search_mode, target_case, grid_type, density_param),

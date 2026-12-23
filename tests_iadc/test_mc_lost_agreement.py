@@ -1,3 +1,4 @@
+# pylint: disable=unused-argument
 # pylint: disable=invalid-name
 
 """Cross-validation: Python Experiment.invert_rt() vs C iad binary with MC lost light.
@@ -33,7 +34,6 @@ import subprocess
 import tempfile
 import unittest
 
-import numpy as np
 
 import iadpython
 
@@ -134,6 +134,7 @@ class McLostAgreementTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """Skip these tests if a program is missing."""
         if not IAD_BINARY.is_file():
             raise unittest.SkipTest(f"C iad binary not found at {IAD_BINARY}; build with: cd iad && make")
         if not MC_LOST_BINARY.is_file():

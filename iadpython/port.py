@@ -72,7 +72,6 @@ class Port:
 
     Attributes:
         sphere (object): Reference to the sphere the port belongs to.
-        d (float): Diameter of the port in millimeters (mm).
         uru (float): Diffuse reflectance of diffuse light on the port.
         x (float): X-coordinate of the port's center on the sphere's surface.
         y (float): Y-coordinate of the port's center on the sphere's surface.
@@ -84,10 +83,9 @@ class Port:
     Examples:
         Importing the module and creating a sphere with a port:
 
-        ```python
-        import iadpython as iad
-        s = iad.Sphere(200, 20)
-        print(s.sample)
+        >>> import iadpython as iad
+        >>> s = iad.Sphere(200, 20)
+        >>> print(s.sample)
     """
 
     def __init__(self, sphere, d, uru=0, x=0, y=0, z=0):

@@ -5,7 +5,7 @@ They are skipped automatically when the binary is not found.
 
 Run with::
 
-    .venv/bin/pytest tests/test_bli_mc_regression.py -v
+    uv run pytest tests_iadc/test_bli_mc_regression.py -v
 
 Reference values were produced by running::
 
@@ -26,7 +26,7 @@ import iadpython
 # Helpers
 # ---------------------------------------------------------------------------
 
-_TEST_DIR = os.path.dirname(os.path.abspath(__file__))
+_TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
 _BLI_DIR = os.path.join(_TEST_DIR, "iad-problems", "BLI")
 
 
@@ -79,20 +79,44 @@ def _mua_musp(a_arr, b_arr, g_arr, d_mm):
 # used; rows 13-15 in 1060-d=1.rxt have c>0 (column c = 0.05/0.10/0.15) and the
 # C binary repeats row 12's answer verbatim for those rows, indicating it did not
 # converge.  Python correctly finds different solutions for c>0 rows.
-_1060D1_REF_MUA = np.array([
-    3.9121, 3.9132, 3.8930, 3.8947, 3.8815, 3.8727, 3.8911, 3.9007,
-    3.9087, 3.9048, 3.8995, 3.8984, 3.8727,
-])
-_1060D1_REF_MUSP = np.array([
-    0.8330, 0.8321, 0.8302, 0.8317, 0.8279, 0.8258, 0.8698, 0.8442,
-    0.8355, 0.8330, 0.8331, 0.8385, 0.8258,
-])
+_1060D1_REF_MUA = np.array(
+    [
+        3.9121,
+        3.9132,
+        3.8930,
+        3.8947,
+        3.8815,
+        3.8727,
+        3.8911,
+        3.9007,
+        3.9087,
+        3.9048,
+        3.8995,
+        3.8984,
+        3.8727,
+    ]
+)
+_1060D1_REF_MUSP = np.array(
+    [
+        0.8330,
+        0.8321,
+        0.8302,
+        0.8317,
+        0.8279,
+        0.8258,
+        0.8698,
+        0.8442,
+        0.8355,
+        0.8330,
+        0.8331,
+        0.8385,
+        0.8258,
+    ]
+)
 # Number of rows to compare (only the c=0 rows where C converged)
 _1060D1_N_COMPARE = 13
 
-_1060D1_RXT = os.path.join(
-    _BLI_DIR, "Polystyrene-Spheres", "pairs", "1060-d=1", "1060-d=1.rxt"
-)
+_1060D1_RXT = os.path.join(_BLI_DIR, "Polystyrene-Spheres", "pairs", "1060-d=1", "1060-d=1.rxt")
 
 
 @requires_mc_lost
@@ -110,9 +134,7 @@ def test_1060d1_mc_matches_c_reference():
     d_mm = float(exp.sample.d)
     mu_a, mu_sp = _mua_musp(a, b, g, d_mm)
 
-    assert len(mu_a) == 16, (
-        f"row count mismatch: got {len(mu_a)}, expected 16"
-    )
+    assert len(mu_a) == 16, f"row count mismatch: got {len(mu_a)}, expected 16"
 
     # Only compare the first 13 rows (c=0); rows 13-15 have c>0 and the C
     # binary did not converge for those (repeats row 12 answer verbatim).

@@ -1,3 +1,4 @@
+# pylint: disable=broad-exception-caught
 """MC sweep tests: run all sphere-containing BLI .rxt files through MC inversion.
 
 Every valid BLI file with integrating spheres should invert with MC enabled
@@ -9,10 +10,10 @@ Large files (> 50 rows) are marked ``slow`` and excluded from the default run.
 Run with::
 
     # Fast tests only (excluded from 'make test'):
-    .venv/bin/pytest tests/test_bli_mc_sweep.py -v -m "not slow"
+    uv run pytest tests_iadc/test_bli_mc_sweep.py -v -m "not slow"
 
     # All tests including slow files:
-    .venv/bin/pytest tests/test_bli_mc_sweep.py -v
+    uv run pytest tests_iadc/test_bli_mc_sweep.py -v
 
 Background on convergence:
   Python MC outperforms the CWEB C binary on hard cases — e.g., for
@@ -34,12 +35,12 @@ from iadpython.mc_lost import run_mc_lost_with_stderr
 # Setup
 # ---------------------------------------------------------------------------
 
-_TEST_DIR = os.path.dirname(os.path.abspath(__file__))
+_TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
 _BLI_DIR = os.path.join(_TEST_DIR, "iad-problems", "BLI")
 
 _EXCLUDED = {
-    "dataOut_forSP_20240118.rxt",    # no IAD1 header
-    "headerFile_forSP_20240118.rxt", # valid header but zero data rows
+    "dataOut_forSP_20240118.rxt",  # no IAD1 header
+    "headerFile_forSP_20240118.rxt",  # valid header but zero data rows
 }
 
 # Files where the fit check is skipped — either physically inconsistent
@@ -106,8 +107,8 @@ def _enable_mc(exp, n_photons=10_000, max_iters=8):
 
 def _collect_sphere_rxt_files():
     """Return parametrized sphere-containing .rxt files, partitioned by size."""
-    fast = []   # ≤ 50 rows
-    slow = []   # > 50 rows
+    fast = []  # ≤ 50 rows
+    slow = []  # > 50 rows
     for root, _dirs, files in os.walk(_BLI_DIR):
         for fname in files:
             if not fname.endswith(".rxt") or fname in _EXCLUDED:
@@ -136,6 +137,7 @@ _FAST_FILES, _SLOW_FILES = _collect_sphere_rxt_files()
 # ---------------------------------------------------------------------------
 # Fast test — small files (≤ 50 rows)
 # ---------------------------------------------------------------------------
+
 
 @requires_mc_lost
 @pytest.mark.parametrize("rxt_path", _FAST_FILES)
@@ -169,6 +171,7 @@ def test_bli_mc_fast(rxt_path):
 # ---------------------------------------------------------------------------
 # Slow test — large files (> 50 rows)
 # ---------------------------------------------------------------------------
+
 
 @requires_mc_lost
 @pytest.mark.slow
@@ -204,8 +207,8 @@ def test_bli_mc_slow(rxt_path):
 # Helper
 # ---------------------------------------------------------------------------
 
-_N_SIGMA = 5    # tolerance = N_SIGMA * max(stderrs); generous but statistically grounded
-_MIN_TOL = 1e-4 # floor: numerical precision of AD forward calculation when lost light is zero
+_N_SIGMA = 5  # tolerance = N_SIGMA * max(stderrs); generous but statistically grounded
+_MIN_TOL = 1e-4  # floor: numerical precision of AD forward calculation when lost light is zero
 
 
 def _check_row_fit(exp_base, a_arr, b_arr, g_arr, index, n_photons=10_000, n_repeats=10):

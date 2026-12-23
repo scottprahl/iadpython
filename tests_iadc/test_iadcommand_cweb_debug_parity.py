@@ -7,7 +7,6 @@ import sys
 import tempfile
 import unittest
 
-
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 C_IAD = REPO_ROOT / "iad" / "iad"
 
@@ -62,10 +61,12 @@ class CwebDebugParityTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """Skip these tests if a program is missing."""
         if not C_IAD.exists():
             raise unittest.SkipTest(f"{C_IAD} is not built")
 
     def assertDebugTableParity(self, fixture_name):
+        """Compare one fixture in both programs."""
         source = REPO_ROOT / "tests" / "data" / fixture_name
         with tempfile.TemporaryDirectory() as tmpdir:
             sample_file = pathlib.Path(tmpdir) / fixture_name
@@ -93,12 +94,15 @@ class CwebDebugParityTest(unittest.TestCase):
         self.assertRegex(c_row[-1], re.compile(r"[*+]"))
 
     def test_zero_sphere_debug_table_matches_iad(self):
+        """Zero sphere debug table matches iad."""
         self.assertDebugTableParity("basic-D.rxt")
 
     def test_one_sphere_debug_table_matches_iad(self):
+        """One sphere debug table matches iad."""
         self.assertDebugTableParity("sample-C.rxt")
 
     def test_two_sphere_debug_table_matches_iad(self):
+        """Two sphere debug table matches iad."""
         self.assertDebugTableParity("sample-E.rxt")
 
 

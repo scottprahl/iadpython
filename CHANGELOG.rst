@@ -1,8 +1,8 @@
-Changelog for `iadpython` package
-=================================
+Changelog for ``iadpython`` package
+===================================
 
-0.7.0
------
+0.7.0 (unreleased)
+------------------
 * fix ``n`` and ``N`` columns in ``.rxt`` files, which were ignored instead of setting the sample and slide indices
 * allow ``Sample.n`` to be an array
 * ``iadp -1`` describes both spheres unless ``-2`` is also given, and spheres have baffles by default, as in ``iad``
@@ -10,36 +10,38 @@ Changelog for `iadpython` package
 * split the Monte Carlo photons between collimated and diffuse light, as in ``iad``
 * skip the diffuse Monte Carlo run when the measurement method does not need it
 * use new random numbers in each Monte Carlo iteration, but the same ones every time an inversion is repeated
+* fix ``iadplus`` and ``iadsum`` after a plain install, by adding ``nbformat`` as a dependency
+* add ``agrid``, ``double``, ``mc_lost``, ``port``, ``rxt``, and ``txt`` to the API documentation
 * align build, packaging, CI, and docs infrastructure with miepython patterns
 * move JupyterLite configuration into package-managed location
 * integrate adaptive AGrid warm starts for inverse-search acceleration
-* align `iadcommand` behavior more closely with legacy `iad` CLI
-* improve wavelength handling to match legacy `iad` behavior
+* align ``iadcommand`` behavior more closely with legacy ``iad`` CLI
+* improve wavelength handling to match legacy ``iad`` behavior
 * add and expand round-trip coverage (including one-sphere workflows)
-* increase minimum supported Python version to 3.10
+* increase minimum supported Python version to 3.11
 * improve linting quality and add/expand pylint checks
-* port two-sphere integrating-sphere gain and normalization equations from CWEB/C into `DoubleSphere`
-* wire two-sphere forward measurement path into `Experiment.measured_rt()` for `num_spheres == 2`
-* fix `DoubleSphere.do_one_photon()` return contract to return two values by default
+* port two-sphere integrating-sphere gain and normalization equations from CWEB/C into ``DoubleSphere``
+* wire two-sphere forward measurement path into ``Experiment.measured_rt()`` for ``num_spheres == 2``
+* fix ``DoubleSphere.do_one_photon()`` return contract to return two values by default
 * expand two-sphere tests to cover CWEB-equation parity, normalization anchors, and experiment wiring
 
-0.6.0
-------
+0.6.0 (never released)
+----------------------
 * fully support single integrating spheres
 * add command-line support
 * add Monte Carlo sphere simulations
 * add Port class for Sphere class
 * change entrance port to empty port
-* improve sphere-single.ipynb
-* add sphere-random.ipynb
+* improve ``sphere-single.ipynb``
+* add ``sphere-random.ipynb``
 * improve single sphere testing
 * add port testing
 * add notebook on measurements
 * rearrange documentation
 
 
-0.5.3
-------
+0.5.3 (2023-09-19)
+------------------
 * add github actions
 * add citation with zenodo DOI
 * add copyright to docs
@@ -50,60 +52,60 @@ Changelog for `iadpython` package
 * start fixing math in docstrings
 * remove tox
 
-v0.5.2
-------
+0.5.2 (2023-02-04)
+------------------
 * fix search, one-sphere round-trips now
 * fix packaging
 * fix html generation
 * linting
 
-v0.5.1
-------
+0.5.1 (2022-03-14)
+------------------
 * inverse calculation works for 0 spheres
 * much more testing
 * basic multiple layers support
 * single location for version number
-* revert to sphinx_rtd_theme
+* revert to ``sphinx_rtd_theme``
 
-v0.4.0
-------
+0.4.0 (2021-08-10)
+------------------
 * forward adding-doubling calculation is pure python now
 * create pure python packages
 * include wheel file
 * package as python3 only
-* use sphinx_book_theme for docs
+* use ``sphinx_book_theme`` for docs
 
-v0.3.0
-------
+0.3.0 (2020-05-14)
+------------------
 * improve packaging
 * improve documentation with Sphinx
 * use tox
 * add better diagnostics for finding libiad library
 
-v0.2.5
-------
+0.2.5 (2018-06-26)
+------------------
 * add doc files to distribution
 * promise only python 3 and non-zip
 * improve long description
 
-v0.2.4
+0.2.4 (2018-01-16)
+------------------
 * fix bugs found by C Regan
-* (unreleased??)
 
-v0.2.3
-------
-* fix __init__.py so "import iadpython" works
+0.2.3 (2017-09-01)
+------------------
+* fix ``__init__.py`` so "import iadpython" works
 
-v0.2.2
-------
-* necessary because setup.py version did not get updated
+0.2.2 (2017-09-01)
+------------------
+* necessary because ``setup.py`` version did not get updated
 
-v0.2.1
-------
+0.2.1 (2017-09-01)
+------------------
 * remove ctypes as a requirement
 
-v0.2.0
-------
+0.2.0 (2017-09-01)
+------------------
 * initial checkin
 * Convert to markdown format
 * update to correct contents

@@ -1,3 +1,4 @@
+# pylint: disable=broad-exception-caught
 """Tests for data2/*.rxt files — second batch of real-data validation.
 
 Covers all files in tests/data2/ that are not already tested in test_rxt.py.

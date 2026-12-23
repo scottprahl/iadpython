@@ -1,7 +1,5 @@
 .. include:: ../README.rst
 
-Example Usage
-=============
 .. toctree::
    :caption: Adding-Doubling
    :hidden:
@@ -15,6 +13,8 @@ Example Usage
    ad-thin
 
    ad-sample
+
+   no-sphere-calc
 
 .. toctree::
    :caption: Single Integrating Spheres
@@ -46,11 +46,25 @@ Example Usage
    :caption: Measurements
    :hidden:
 
-   measurements
-
    nist
 
    impossible
+
+   low-absorbing-samples
+
+.. toctree::
+   :caption: Inverse Calculations
+   :hidden:
+
+   show-grid
+
+   adaptive_grid
+
+   lost-light-variance-reduction
+
+   mc_convergence
+
+   performance
 
 .. toctree::
    :caption: API

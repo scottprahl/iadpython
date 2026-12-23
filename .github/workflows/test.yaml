@@ -1,6 +1,12 @@
 # yamllint disable rule:truthy
 ---
-name: CI
+name: test
+
+# Runs on Linux for every push and pull request.  Run it by hand before a
+# release to test on macOS and Windows too: gh workflow run test.yaml
+#
+# DO NOT EDIT: this file comes from the repo-baseline skill.  Everything that
+# depends on the package is a setting in the Makefile.
 
 on:
   push:
@@ -9,51 +15,116 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# a newer push replaces an unfinished run
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
-jobs:
-  tests:
-    name: Python ${{ matrix.python-version }} - ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+permissions:
+  contents: read
 
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-        python-version: ["3.10", "3.14"]
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Run every linter, even if one fails
+        run: make -k lint manifest-check pyroma-check
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # publishes the README badge to the badges branch
 
     steps:
       - name: Checkout sources
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: |
-            pyproject.toml
+          enable-cache: true
 
-      - name: Install package (+tests)
-        run: |
-          python -m pip install --upgrade pip setuptools
-          python -m pip install -e .
-          python -m pip install pytest
+      - name: Measure coverage
+        run: make coverage
 
-      - name: Run pytest
+      - name: Upload the HTML report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-html
+          path: htmlcov/
+          retention-days: 14
+
+      # The README badge reads a shields.io endpoint file from the orphan
+      # `badges` branch.  It is published only from main.
+      - name: Publish the coverage badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          python -m pytest tests/test_boundary.py
-          python -m pytest tests/test_combo.py
-          python -m pytest tests/test_fresnel.py
-          python -m pytest tests/test_iad.py
-          python -m pytest tests/test_layer.py
-          python -m pytest tests/test_layers.py
-          python -m pytest tests/test_nist.py
-          python -m pytest tests/test_quadrature.py
-          python -m pytest tests/test_redistribution.py
-          python -m pytest tests/test_rxt.py
-          python -m pytest tests/test_sphere.py
-          python -m pytest tests/test_start.py
-          python -m pytest tests/test_ur1_uru.py
+          pct=$(uv run --extra dev coverage report --format=total \
+            --fail-under=0)
+          if [ "$pct" -ge 95 ]; then color=4c1
+          elif [ "$pct" -ge 80 ]; then color=yellow
+          else color=red; fi
+          printf '{"schemaVersion": 1, "label": "coverage", ' > badge.json
+          printf '"message": "%s%%", "color": "%s"}\n' "$pct" "$color" \
+            >> badge.json
+          cat badge.json
+
+          git fetch --depth=1 origin badges:refs/remotes/origin/badges || true
+          if git show origin/badges:coverage.json 2>/dev/null \
+              | cmp -s - badge.json; then
+            echo "badge unchanged"
+            exit 0
+          fi
+
+          dir="$RUNNER_TEMP/badges"
+          git worktree add --orphan -b badges "$dir"
+          mv badge.json "$dir/coverage.json"
+          cd "$dir"
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coverage.json
+          git commit -q -m "Coverage badge: ${pct}%"
+          git push --force origin badges
+
+  test:
+    name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch'
+          && '["ubuntu-latest", "macos-latest", "windows-latest"]'
+          || '["ubuntu-latest"]') }}
+        python-version: ["3.11", "3.15"]
+    defaults:
+      run:
+        shell: bash
+    env:
+      MPLBACKEND: Agg  # never open a window
+    steps:
+      - name: Keep unix line endings on Windows
+        run: git config --global core.autocrlf false
+
+      - name: Checkout sources
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Build
+        run: uv build
+
+      - name: Test the built wheel
+        run: make wheel-test-${{ matrix.python-version }}

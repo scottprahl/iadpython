@@ -1,6 +1,5 @@
 """Tests for the command line wrapper."""
 
-import sys
 import os
 import io
 import shutil
@@ -9,15 +8,9 @@ import unittest
 import argparse
 from unittest.mock import patch
 
-# Calculate the path to the iadpython package so pytest works from any directory
+from iadpython import iadcommand
+
 current_dir = os.path.dirname(os.path.abspath(__file__))
-parent_dir = os.path.dirname(current_dir)
-iadpython_package_dir = os.path.join(parent_dir, "iadpython")
-sys.path.append(iadpython_package_dir)
-
-# Now we can import iadcommand
-import iadcommand
-
 
 SINGLE_ROW_VARIABLE_RXT = """IAD1  # Must be first four characters
 1.38   # Index of refraction of the sample
@@ -305,7 +298,8 @@ class TestIadFile(unittest.TestCase):
                 fh.write(BIOPIX_851_RXT)
 
             args = iadcommand.build_parser().parse_args(["-c", "0", "-M", "0", sample_file])
-            exp = iadcommand.iadpython.read_rxt(iadcommand._input_filenames(args)[0])  # pylint: disable=protected-access
+            filenames = iadcommand._input_filenames(args)  # pylint: disable=protected-access
+            exp = iadcommand.iadpython.read_rxt(filenames[0])
             iadcommand.add_sample_constraints(exp, args)
             iadcommand.add_experiment_constraints(exp, args)
             iadcommand.add_analysis_constraints(exp, args)
@@ -410,7 +404,7 @@ class TestIadFile(unittest.TestCase):
 
             test_args = ["iadcommand.py", sample_file, "-M", "2", "-x", "16", "-o", out_file]
             with patch("sys.argv", test_args):
-                with patch("iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
+                with patch("iadpython.iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
                     with patch.object(iadcommand.iadpython.Experiment, "_update_lost_light", _fake_update_lost_light):
                         with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                             with self.assertRaises(SystemExit) as cm:
@@ -443,7 +437,7 @@ class TestIadFile(unittest.TestCase):
 
             test_args = ["iadcommand.py", sample_file, "-M", "1", "-x", "8", "-o", out_file]
             with patch("sys.argv", test_args):
-                with patch("iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost") as discover:
+                with patch("iadpython.iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost") as discover:
                     with patch.object(iadcommand.iadpython.Experiment, "_update_lost_light", _fake_update_lost_light):
                         with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                             with self.assertRaises(SystemExit) as cm:
@@ -507,7 +501,7 @@ class TestIadFile(unittest.TestCase):
 
             test_args = ["iadcommand.py", sample_file, "-M", "2", "-x", "32", "-o", out_file]
             with patch("sys.argv", test_args):
-                with patch("iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
+                with patch("iadpython.iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
                     with patch.object(iadcommand.iadpython.Experiment, "_update_lost_light", _fake_update_lost_light):
                         with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                             with self.assertRaises(SystemExit) as cm:
@@ -538,8 +532,7 @@ class TestIadFile(unittest.TestCase):
             self.assertEqual(cm.exception.code, 0)
             debug_output = fake_stderr.getvalue()
             self.assertIn(
-                "+   i   j       a         b          g     |"
-                "     M_R        grid  |     M_T        grid",
+                "+   i   j       a         b          g     |     M_R        grid  |     M_T        grid",
                 debug_output,
             )
             self.assertIn(
@@ -643,7 +636,7 @@ class TestIadFile(unittest.TestCase):
 
             test_args = ["iadcommand.py", sample_file, "-M", "1", "-x", "1", "-o", out_file]
             with patch("sys.argv", test_args):
-                with patch("iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
+                with patch("iadpython.iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
                     with patch.object(iadcommand.iadpython.Experiment, "_update_lost_light", _fake_update_lost_light):
                         with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                             with self.assertRaises(SystemExit) as cm:
@@ -733,7 +726,7 @@ class TestExperimentConstraints(unittest.TestCase):
 
     def test_transmission_sphere_inverse_cli_runs(self):
         """Ensure `-2` transmission sphere path does not crash in inverse mode."""
-        test_args = ["iadcommand.py", "-S", "1", "-2", "250 20 10 10 0.99", "-t", "0.3"]
+        test_args = ["iadcommand.py", "-M", "0", "-S", "1", "-2", "250 20 10 10 0.99", "-t", "0.3"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit) as cm:
                 iadcommand.main()
@@ -789,8 +782,13 @@ class TestExperimentConstraints(unittest.TestCase):
         """`-B` should set exp.d_beam."""
         exp = iadcommand.iadpython.Experiment()
         args = argparse.Namespace(
-            S=None, r_sphere=None, t_sphere=None,
-            diameter=3.0, r=None, t=None, u=None,
+            S=None,
+            r_sphere=None,
+            t_sphere=None,
+            diameter=3.0,
+            r=None,
+            t=None,
+            u=None,
         )
 
         iadcommand.add_experiment_constraints(exp, args)

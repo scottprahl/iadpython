@@ -1,26 +1,51 @@
-A checklist for releasing a new version
+Releasing a new version (X.Y.Z)
 
-# sanity test the release
+# 1. set __version__ in iadpython/__init__.py
+
+# 2. make the top entry in CHANGELOG.rst "X.Y.Z (unreleased)"
+#    list any changed results or dropped python versions first
+  git log --oneline $(git describe --tags --abbrev=0)..HEAD
+
+# 3. write version and today's date to CITATION.cff, README.rst, and CHANGELOG.rst
+  make citation
+
+# 4. run all release checks, this also builds the JupyterLite site
+#    new files must be added to git first
+#    release-check fails if the version is not newer than every tag on github
   make rcheck
-  
-# update the version in setup.cfg and docs/conf.py
-  git commit iadpython/__init__.py -m 'update version'
+
+# 5. commit so that the tag contains the correct citation
+  git commit -m 'release X.Y.Z' iadpython/__init__.py CITATION.cff README.rst CHANGELOG.rst
   git push
 
-# update CHANGELOG
-  git shortlog v0.3.0..HEAD
-  git commit CHANGELOG.rst -m 'update recent changes' 
-  git push
+# 6. make sure that nothing is left uncommitted, then test on linux, macos, and
+#    windows and wait until everything passes
+  git status
+  gh workflow run test.yaml
+  open https://github.com/scottprahl/iadpython/actions
 
-# create release tag on github
-  git tag v0.5.1
-  git push origin v0.5.1
+# 7. if today is not the date in CHANGELOG.rst, change the date there by hand and
+#    repeat steps 3 and 5
 
-# upload source to pypi
-  python3 -m build
-  python3 -m twine upload dist/*
+# 8. deploy the JupyterLite site that rcheck built
+  make lite-deploy
 
-# update/check releases
-  open https://github.com/scottprahl/iadpython
+# 9. create release tag on github, it must match __version__
+  git tag X.Y.Z
+  git push origin X.Y.Z
+
+# 10. publish the release and paste in the notes from CHANGELOG.rst
+#     this starts the upload to pypi, which stops if the tag, version,
+#     changelog, and citation do not agree
+  open "https://github.com/scottprahl/iadpython/releases/new?tag=X.Y.Z"
+
+# 11. verify success
+  open https://github.com/scottprahl/iadpython/actions
   open https://pypi.org/project/iadpython/
-  open https://iadpython.readthedocs.io
+  open https://app.readthedocs.org/projects/iadpython/builds/
+  open https://doi.org/10.5281/zenodo.8361414
+  open https://scottprahl.github.io/iadpython/
+
+# 12. wait for feedstock update, and check that its minimum python and
+#     dependencies match pyproject.toml
+  open https://github.com/conda-forge/iadpython-feedstock

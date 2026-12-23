@@ -5,7 +5,7 @@ produce a fit whose residual is within 5% of the measured values.
 
 Run with::
 
-    .venv/bin/pytest tests/test_bli_nomc.py -v
+    uv run pytest tests_iadc/test_bli_nomc.py -v
 
 """
 
@@ -20,20 +20,20 @@ import iadpython
 # File discovery
 # ---------------------------------------------------------------------------
 
-_TEST_DIR = os.path.dirname(os.path.abspath(__file__))
+_TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
 _BLI_DIR = os.path.join(_TEST_DIR, "iad-problems", "BLI")
 
 # Files that cannot be inverted: not valid .rxt files or contain no data rows.
 _EXCLUDED = {
-    "dataOut_forSP_20240118.rxt",    # no IAD1 header — raw data file
-    "headerFile_forSP_20240118.rxt", # IAD1 header but zero data rows
+    "dataOut_forSP_20240118.rxt",  # no IAD1 header — raw data file
+    "headerFile_forSP_20240118.rxt",  # IAD1 header but zero data rows
 }
 
 # Files where the per-row mu_a constraint (column A) is physically inconsistent
 # with the measured R/T at some rows, so fit residuals can be large.
 # These still run (no exception, finite results) but the fit check is skipped.
 _SKIP_FIT_CHECK = {
-    "mua-bad.rxt",          # explicitly bad mu_a=1e-6 at first row
+    "mua-bad.rxt",  # explicitly bad mu_a=1e-6 at first row
     "r_and_t_and_mua.rxt",  # mu_a=1e-6 at first row; inconsistent with sphere measurement
 }
 
@@ -56,6 +56,7 @@ _BLI_RXT_FILES = _collect_bli_rxt_files()
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _disable_mc(exp):
     """Force experiment onto the no-MC code path."""
@@ -104,6 +105,7 @@ def _check_row_fit(exp_base, a_arr, b_arr, g_arr, index, tol=0.05):
 # ---------------------------------------------------------------------------
 # Single combined test — one inversion per file
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("rxt_path", _BLI_RXT_FILES)
 def test_bli_nomc(rxt_path):

@@ -16,11 +16,12 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 C_IAD = REPO_ROOT / "iad" / "iad"
-IADP = REPO_ROOT / ".venv" / "bin" / "iadp"
+IADP = pathlib.Path(sys.executable).with_name("iadp")
 
 
 def _run(command):
@@ -134,10 +135,12 @@ class IadCwebForwardSphereTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """Skip these tests if a program is missing."""
         if not C_IAD.exists():
             raise unittest.SkipTest(f"{C_IAD} is not built")
 
     def test_single_sphere_prints_sphere_block(self):
+        """Single sphere prints sphere block."""
         result = _run(_iad_args(["-a", "0.5", "-b", "1", "-1", "200 25 13 13 0.95", "-M", "0"]))
         self.assertIn("Sphere properties (1 sphere)", result.stdout)
         self.assertIn("Reflection sphere", result.stdout)
@@ -145,6 +148,7 @@ class IadCwebForwardSphereTest(unittest.TestCase):
         self.assertIn("M_T (sphere)", result.stdout)
 
     def test_no_sphere_omits_sphere_block(self):
+        """No sphere omits sphere block."""
         result = _run(_iad_args(["-a", "0.5", "-b", "1"]))
         self.assertNotIn("Sphere properties", result.stdout)
         self.assertNotIn("M_R (sphere)", result.stdout)
@@ -156,6 +160,7 @@ class ForwardSphereParityTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """Skip these tests if a program is missing."""
         if not C_IAD.exists():
             raise unittest.SkipTest(f"{C_IAD} is not built")
         if not (IADP.exists() or shutil.which("iadp")):
@@ -165,6 +170,7 @@ class ForwardSphereParityTest(unittest.TestCase):
         return _run(_iadp_args(extra)), _run(_iad_args(extra))
 
     def test_section_headers_present_in_both(self):
+        """Section headers present in both."""
         py, c = self._both(["-a", "0.5", "-b", "1", "-1", "200 25 13 13 0.95", "-H", "1", "-M", "0"])
         for header in (
             "Intrinsic Properties",

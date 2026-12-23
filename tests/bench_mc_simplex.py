@@ -1,3 +1,4 @@
+# pylint: disable=broad-exception-caught,protected-access,redefined-outer-name,import-outside-toplevel,consider-using-enumerate
 """Benchmark whether custom Nelder-Mead simplices help MC re-inversions.
 
 This script compares three ways of solving the *same* MC-corrected re-inversion

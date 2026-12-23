@@ -417,8 +417,7 @@ def _print_best_guess_debug(search, guesses):
     print("BEST:  k      albedo          b          g   distance", file=sys.stderr)
     for index, guess in enumerate(guesses[:7]):
         print(
-            "BEST:%3d  %10.5f %10.5f %10.5f %10.5f"
-            % (index, guess["a"], guess["b"], guess["g"], guess["distance"]),
+            "BEST:%3d  %10.5f %10.5f %10.5f %10.5f" % (index, guess["a"], guess["b"], guess["g"], guess["distance"]),
             file=sys.stderr,
         )
 
@@ -429,8 +428,7 @@ def _print_best_guess_debug(search, guesses):
     print("-----------------------------------------------------", file=sys.stderr)
     for index, guess in enumerate(simplex_guesses, start=1):
         print(
-            "BEST: <%d> %10.5f %10.5f %10.5f %10.5f"
-            % (index, guess["a"], guess["b"], guess["g"], guess["distance"]),
+            "BEST: <%d> %10.5f %10.5f %10.5f %10.5f" % (index, guess["a"], guess["b"], guess["g"], guess["distance"]),
             file=sys.stderr,
         )
     print(file=sys.stderr)

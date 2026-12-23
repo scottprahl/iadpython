@@ -1,4 +1,5 @@
-"""Single-sphere parity tests between iadpython and the C implementation."""
+# pylint: disable=protected-access,import-outside-toplevel,consider-using-from-import
+"""Two-sphere parity tests between iadpython and the C implementation."""
 
 import pathlib
 import unittest
@@ -6,40 +7,28 @@ import unittest
 import iadpython
 
 
-class SingleSphereCParityTest(unittest.TestCase):
+class TwoSphereCParityTest(unittest.TestCase):
     """Use the repo-local libiad build as the CWEB/C parity reference."""
 
     DIRECT_TOLERANCE = 1e-10
-    RT_TOLERANCE = 5e-2
-    U_TOLERANCE = 2e-3
+    RT_TOLERANCE = 6e-2
 
-    NOTEBOOK_GEOMETRY = {
-        "d_sphere": 60.0,
-        "d_sample": 20.0,
-        "d_third": 15.0,
-        "d_detector": 10.0,
-        "r_detector": 0.5,
-        "r_wall": 0.75,
-        "r_std": 0.8,
+    SPHERE_CONFIG = {
+        "d_sphere": 150.0,
+        "d_sample": 10.0,
+        "d_third": 10.0,
+        "d_detector": 5.0,
+        "r_detector": 0.04,
+        "r_wall": 0.98,
+        "r_std": 0.99,
     }
-
-    GAIN_CASES = (
-        (False, 0.00, 0.00),
-        (False, 0.50, 0.00),
-        (False, 0.50, 0.95),
-        (True, 0.00, 0.00),
-        (True, 0.50, 0.00),
-        (True, 0.50, 0.95),
-        (True, 0.95, 0.25),
-    )
 
     FORWARD_CASES = (
         {
-            "name": "matched_substitution_unbaffled",
-            "optics": {"a": 0.73, "b": 1.60, "g": 0.25},
+            "name": "matched_unbaffled",
+            "optics": {"a": 0.68, "b": 1.70, "g": 0.25},
             "sample": {"n": 1.0, "n_above": 1.0, "n_below": 1.0, "quad_pts": 16},
             "config": {
-                "method": "substitution",
                 "r_baffle": False,
                 "t_baffle": False,
                 "fraction_of_rc_in_mr": 1.0,
@@ -48,53 +37,49 @@ class SingleSphereCParityTest(unittest.TestCase):
             },
         },
         {
-            "name": "slab_in_air_substitution_mixed_collection",
-            "optics": {"a": 0.82, "b": 3.40, "g": 0.72},
+            "name": "slab_in_air_mixed_collection",
+            "optics": {"a": 0.82, "b": 4.10, "g": 0.72},
             "sample": {"n": 1.4, "n_above": 1.0, "n_below": 1.0, "quad_pts": 16},
             "config": {
-                "method": "substitution",
                 "r_baffle": True,
                 "t_baffle": False,
                 "fraction_of_rc_in_mr": 0.78,
-                "fraction_of_tc_in_mt": 1.0,
+                "fraction_of_tc_in_mt": 0.83,
                 "f_r": 0.15,
             },
         },
         {
-            "name": "glass_slides_substitution_baffled",
-            "optics": {"a": 0.66, "b": 2.10, "g": 0.38},
+            "name": "glass_slides_baffled",
+            "optics": {"a": 0.66, "b": 2.30, "g": 0.38},
             "sample": {"n": 1.4, "n_above": 1.5, "n_below": 1.5, "quad_pts": 16},
             "config": {
-                "method": "substitution",
                 "r_baffle": True,
                 "t_baffle": True,
                 "fraction_of_rc_in_mr": 0.64,
-                "fraction_of_tc_in_mt": 0.0,
+                "fraction_of_tc_in_mt": 0.71,
                 "f_r": 0.22,
             },
         },
         {
-            "name": "comparison_mode_with_partial_collection",
-            "optics": {"a": 0.77, "b": 1.10, "g": 0.10},
-            "sample": {"n": 1.4, "n_above": 1.0, "n_below": 1.0, "quad_pts": 16},
+            "name": "matched_baffled_partial_collection",
+            "optics": {"a": 0.74, "b": 2.60, "g": 0.55},
+            "sample": {"n": 1.0, "n_above": 1.0, "n_below": 1.0, "quad_pts": 16},
             "config": {
-                "method": "comparison",
                 "r_baffle": True,
                 "t_baffle": True,
-                "fraction_of_rc_in_mr": 0.83,
-                "fraction_of_tc_in_mt": 0.40,
-                "f_r": 0.05,
+                "fraction_of_rc_in_mr": 0.62,
+                "fraction_of_tc_in_mt": 0.47,
+                "f_r": 0.10,
             },
         },
     )
 
     INVERSE_CASES = (
         {
-            "name": "matched_boundaries",
+            "name": "matched_unbaffled",
             "optics": {"a": 0.68, "b": 1.70, "g": 0.25},
             "sample": {"n": 1.0, "n_above": 1.0, "n_below": 1.0, "quad_pts": 16},
             "config": {
-                "method": "substitution",
                 "r_baffle": False,
                 "t_baffle": False,
                 "fraction_of_rc_in_mr": 1.0,
@@ -102,37 +87,32 @@ class SingleSphereCParityTest(unittest.TestCase):
                 "f_r": 0.0,
             },
             "default_g": 0.25,
-            "use_u": False,
         },
         {
-            "name": "slab_in_air",
+            "name": "slab_in_air_mixed_collection",
             "optics": {"a": 0.82, "b": 4.10, "g": 0.72},
             "sample": {"n": 1.4, "n_above": 1.0, "n_below": 1.0, "quad_pts": 16},
             "config": {
-                "method": "substitution",
                 "r_baffle": True,
                 "t_baffle": False,
                 "fraction_of_rc_in_mr": 0.78,
-                "fraction_of_tc_in_mt": 1.0,
+                "fraction_of_tc_in_mt": 0.83,
                 "f_r": 0.15,
             },
             "default_g": 0.72,
-            "use_u": False,
         },
         {
-            "name": "glass_slides_with_unscattered",
+            "name": "glass_slides_baffled",
             "optics": {"a": 0.66, "b": 2.30, "g": 0.38},
             "sample": {"n": 1.4, "n_above": 1.5, "n_below": 1.5, "quad_pts": 16},
             "config": {
-                "method": "substitution",
                 "r_baffle": True,
                 "t_baffle": True,
                 "fraction_of_rc_in_mr": 0.64,
-                "fraction_of_tc_in_mt": 1.0,
+                "fraction_of_tc_in_mt": 0.71,
                 "f_r": 0.22,
             },
-            "default_g": None,
-            "use_u": True,
+            "default_g": 0.38,
         },
     )
 
@@ -148,14 +128,14 @@ class SingleSphereCParityTest(unittest.TestCase):
         if not lib_path.exists() or lib_path.resolve().parent != repo_lib_dir.resolve():
             raise unittest.SkipTest(
                 "build repo-local libiad in /Users/prahl/Documents/Code/git/iadpython/iad/src "
-                "to run single-sphere C parity tests"
+                "to run two-sphere C parity tests"
             )
 
-    def _make_spheres(self, r_baffle=False, t_baffle=False):
-        r_sphere = iadpython.Sphere(refl=True, **self.NOTEBOOK_GEOMETRY)
-        t_sphere = iadpython.Sphere(refl=False, **self.NOTEBOOK_GEOMETRY)
-        r_sphere.baffle = r_baffle
-        t_sphere.baffle = t_baffle
+    def _make_spheres(self, config):
+        r_sphere = iadpython.Sphere(refl=True, **self.SPHERE_CONFIG)
+        t_sphere = iadpython.Sphere(refl=False, **self.SPHERE_CONFIG)
+        r_sphere.baffle = config["r_baffle"]
+        t_sphere.baffle = config["t_baffle"]
         return r_sphere, t_sphere
 
     def _make_sample(self, optics, sample_kwargs):
@@ -163,26 +143,20 @@ class SingleSphereCParityTest(unittest.TestCase):
         kwargs.update(optics)
         return iadpython.Sample(**kwargs)
 
-    def _make_experiment(self, sample, config, measured=None, default_g=None, use_u=False):
-        r_sphere, t_sphere = self._make_spheres(
-            r_baffle=config["r_baffle"],
-            t_baffle=config["t_baffle"],
-        )
+    def _make_experiment(self, sample, config, measured=None, default_g=None):
+        r_sphere, t_sphere = self._make_spheres(config)
         exp = iadpython.Experiment(
             sample=sample,
-            num_spheres=1,
+            num_spheres=2,
             r_sphere=r_sphere,
             t_sphere=t_sphere,
         )
-        exp.method = config["method"]
         exp.fraction_of_rc_in_mr = config["fraction_of_rc_in_mr"]
         exp.fraction_of_tc_in_mt = config["fraction_of_tc_in_mt"]
         exp.f_r = config["f_r"]
 
         if measured is not None:
-            exp.m_r = measured[0]
-            exp.m_t = measured[1]
-            exp.m_u = measured[2] if use_u else None
+            exp.m_r, exp.m_t = measured
             exp.default_g = default_g
 
         return exp
@@ -193,21 +167,8 @@ class SingleSphereCParityTest(unittest.TestCase):
         ru, tu = iadpython.specular_rt(sample.n_above, sample.n, sample.n_below, sample.b, nu_inside)
         return ur1, ut1, uru, utu, ru, tu
 
-    def test_gain_matches_c_for_notebook_cases(self):
-        """Reflection-sphere gain should match libiad for the notebook cases."""
-        for baffle, sample_uru, third_uru in self.GAIN_CASES:
-            with self.subTest(baffle=baffle, sample_uru=sample_uru, third_uru=third_uru):
-                sphere = iadpython.Sphere(refl=True, **self.NOTEBOOK_GEOMETRY)
-                sphere.baffle = baffle
-                sphere.sample.uru = sample_uru
-                sphere.third.uru = third_uru
-
-                python_gain = float(sphere.gain())
-                c_gain = float(self.iadc._c_gain(sphere))
-                self.assertAlmostEqual(python_gain, c_gain, delta=self.DIRECT_TOLERANCE)
-
     def test_direct_measured_rt_matches_c_with_shared_rt_inputs(self):
-        """One-sphere normalization should match exactly when RT inputs are shared."""
+        """Two-sphere normalization should match exactly when RT inputs are shared."""
         for case in self.FORWARD_CASES:
             with self.subTest(case=case["name"]):
                 sample = self._make_sample(case["optics"], case["sample"])
@@ -229,23 +190,19 @@ class SingleSphereCParityTest(unittest.TestCase):
                 self.assertAlmostEqual(float(python_mt), float(c_mt), delta=self.DIRECT_TOLERANCE)
 
     def test_inverse_matches_in_measurement_space(self):
-        """Python and C inversions should both re-forward to the same measurements."""
+        """Python and C two-sphere inversions should re-forward to the same measurements."""
         for case in self.INVERSE_CASES:
             with self.subTest(case=case["name"]):
                 forward_sample = self._make_sample(case["optics"], case["sample"])
                 forward_experiment = self._make_experiment(forward_sample, case["config"])
                 measured_r, measured_t = forward_experiment.measured_rt()
-                measured_u = None
-                if case["use_u"]:
-                    _, measured_u = forward_sample.unscattered_rt()
 
                 inverse_sample = iadpython.Sample(**case["sample"])
                 inverse_experiment = self._make_experiment(
                     inverse_sample,
                     case["config"],
-                    measured=(float(measured_r), float(measured_t), None if measured_u is None else float(measured_u)),
+                    measured=(float(measured_r), float(measured_t)),
                     default_g=case["default_g"],
-                    use_u=case["use_u"],
                 )
 
                 py_a, py_b, py_g = inverse_experiment.invert_rt()
@@ -262,12 +219,6 @@ class SingleSphereCParityTest(unittest.TestCase):
                 self.assertLessEqual(abs(float(py_forward[1]) - float(measured_t)), self.RT_TOLERANCE)
                 self.assertLessEqual(abs(float(c_forward[0]) - float(measured_r)), self.RT_TOLERANCE)
                 self.assertLessEqual(abs(float(c_forward[1]) - float(measured_t)), self.RT_TOLERANCE)
-
-                if case["use_u"]:
-                    _, py_u = py_sample.unscattered_rt()
-                    _, c_u = c_sample.unscattered_rt()
-                    self.assertLessEqual(abs(float(py_u) - float(measured_u)), self.U_TOLERANCE)
-                    self.assertLessEqual(abs(float(c_u) - float(measured_u)), self.U_TOLERANCE)
 
 
 if __name__ == "__main__":
