@@ -37,6 +37,16 @@ import subprocess
 
 import numpy as np
 
+_PHOTON_SEED_MULTIPLIER = 1812433253
+_PHOTON_SEED_MODULUS = 2**32
+
+
+def advance_photon_seed(seed, photon_count):
+    """Return the C mc_lost photon seed after ``photon_count`` launched photons."""
+    return (pow(_PHOTON_SEED_MULTIPLIER, max(0, int(photon_count)), _PHOTON_SEED_MODULUS) * int(seed)) % (
+        _PHOTON_SEED_MODULUS
+    )
+
 
 def run_mc_lost(
     a,
@@ -90,7 +100,9 @@ def run_mc_lost(
         Physical thickness of the cover glass slides in mm (default 0.0,
         i.e. no slide).  Only meaningful when n_slide != 1.0.
     n_photons : int
-        Number of photons per MC run (default 100 000).
+        Total photon budget for the MC lost-light estimate (default 100 000).
+        This matches CWEB ``MC_Lost``: half is used for collimated incidence and,
+        for substitution measurements, half is used for diffuse incidence.
     seed : int
         Random seed passed to the mc_lost binary via ``-s``.  Use 0 to seed
         from the current time (non-reproducible).  Default 12345678.
@@ -114,8 +126,9 @@ def run_mc_lost(
         If the binary exits with a non-zero status or produces unexpected output.
     """
 
-    def _call(d_port, collimated_only):
+    def _call(d_port, seed_value, *, collimated_only=False, diffuse_only=False):
         """Build and run one mc_lost command; return the 12-float machine line."""
+        leg_photons = max(1, int(n_photons) // 2)
         cmd = [
             binary_path,
             "-a",
@@ -137,13 +150,15 @@ def run_mc_lost(
             "-T",
             f"{float(t_slide):.8g}",
             "-p",
-            str(int(n_photons)),
+            str(leg_photons),
             "-s",
-            str(int(seed)),
+            str(int(seed_value)),
             "-m",
         ]
         if collimated_only:
             cmd += ["-C"]
+        if diffuse_only:
+            cmd += ["-D"]
 
         try:
             result = subprocess.run(
@@ -167,25 +182,32 @@ def run_mc_lost(
             raise RuntimeError(f"Expected 12 values from mc_lost -m, got {len(parts)}: {line!r}")
         return [float(p) for p in parts]
 
-    if d_port_r == d_port_t:
-        # Single call: both ports identical, binary gives all four lost values.
-        values = _call(d_port_r, collimated_only=False)
+    leg_photons = max(1, int(n_photons) // 2)
+    substitution = str(method).lower() == "substitution"
+
+    if d_port_r == d_port_t and substitution:
+        # Single call: both ports identical, binary gives both launch types.
+        values = _call(d_port_r, seed)
         ur1_lost = values[8]
         ut1_lost = values[9]
         uru_lost = values[10]
         utu_lost = values[11]
     else:
-        # Ports differ: separate calls for collimated (r-port) and diffuse (t-port).
-        c_values = _call(d_port_r, collimated_only=True)
+        # Ports differ, or diffuse launch is not needed: match CWEB's stream order.
+        c_values = _call(d_port_r, seed, collimated_only=True)
         ur1_lost = c_values[8]
         ut1_lost = c_values[9]
 
-        d_values = _call(d_port_t, collimated_only=False)
-        uru_lost = d_values[10]
-        utu_lost = d_values[11]
+        if substitution:
+            diffuse_seed = advance_photon_seed(seed, leg_photons)
+            d_values = _call(d_port_t, diffuse_seed, diffuse_only=True)
+            uru_lost = d_values[10]
+            utu_lost = d_values[11]
+        else:
+            uru_lost = 0.0
+            utu_lost = 0.0
 
-    # Diffuse lost light does not apply for dual-beam (comparison) measurements.
-    if method.lower() != "substitution":
+    if not substitution:
         uru_lost = 0.0
         utu_lost = 0.0
 

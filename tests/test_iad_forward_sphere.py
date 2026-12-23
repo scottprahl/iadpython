@@ -192,6 +192,60 @@ class ForwardSphereParityTest(unittest.TestCase):
             self.assertIsNotNone(c_val, f"iad missing '{label}'")
             self.assertAlmostEqual(py_val, c_val, places=2, msg=f"{label} differs")
 
+    def test_default_single_sphere_forward_mr_mt_match(self):
+        """Default CLI sphere baffles and one-sphere M_R/M_T should match iad."""
+        py, c = self._both(["-a", "0.5", "-b", "1", "-1", "200 25 13 13 0.95", "-M", "0"])
+        self.assertIn("Reflection sphere has a baffle", py.stdout)
+        self.assertNotIn("Transmission sphere", py.stdout)
+        for label in ("M_R (sphere)", "M_T (sphere)"):
+            py_val = _extract_field(py.stdout, label)
+            c_val = _extract_field(c.stdout, label)
+            self.assertIsNotNone(py_val, f"iadp missing '{label}'")
+            self.assertIsNotNone(c_val, f"iad missing '{label}'")
+            self.assertAlmostEqual(py_val, c_val, places=3, msg=f"{label} differs")
+
+    def test_single_sphere_h_baffle_cases_match(self):
+        """`-H` should match iad for all one-sphere baffle combinations."""
+        expected_reflection_text = {
+            "0": "Reflection sphere has no baffle",
+            "1": "Reflection sphere has a baffle",
+            "2": "Reflection sphere has no baffle",
+            "3": "Reflection sphere has a baffle",
+        }
+        for h_value, expected_text in expected_reflection_text.items():
+            with self.subTest(H=h_value):
+                py, c = self._both(["-a", "0.5", "-b", "1", "-1", "200 25 13 13 0.95", "-H", h_value, "-M", "0"])
+                self.assertIn(expected_text, py.stdout)
+                self.assertNotIn("Transmission sphere", py.stdout)
+                for label in ("M_R (sphere)", "M_T (sphere)"):
+                    py_val = _extract_field(py.stdout, label)
+                    c_val = _extract_field(c.stdout, label)
+                    self.assertIsNotNone(py_val, f"iadp missing '{label}' for -H {h_value}")
+                    self.assertIsNotNone(c_val, f"iad missing '{label}' for -H {h_value}")
+                    self.assertAlmostEqual(py_val, c_val, places=3, msg=f"{label} differs for -H {h_value}")
+
+    def test_two_sphere_h_baffle_cases_match(self):
+        """`-H` should match iad for all two-sphere baffle combinations."""
+        expected_text = {
+            "0": ("Reflection sphere has no baffle", "Transmission sphere has no baffle"),
+            "1": ("Reflection sphere has a baffle", "Transmission sphere has no baffle"),
+            "2": ("Reflection sphere has no baffle", "Transmission sphere has a baffle"),
+            "3": ("Reflection sphere has a baffle", "Transmission sphere has a baffle"),
+        }
+        sphere_args = ["-1", "200 25 13 13 0.95", "-2", "200 25 13 13 0.95"]
+        for h_value, baffle_text in expected_text.items():
+            with self.subTest(H=h_value):
+                py, c = self._both(["-a", "0.5", "-b", "1", *sphere_args, "-H", h_value, "-M", "0"])
+                for expected in baffle_text:
+                    self.assertIn(expected, py.stdout)
+                    self.assertIn(expected, c.stdout)
+                for label in ("M_R (sphere)", "M_T (sphere)"):
+                    py_val = _extract_field(py.stdout, label)
+                    c_val = _extract_field(c.stdout, label)
+                    self.assertIsNotNone(py_val, f"iadp missing '{label}' for -H {h_value}")
+                    self.assertIsNotNone(c_val, f"iad missing '{label}' for -H {h_value}")
+                    self.assertAlmostEqual(py_val, c_val, places=3, msg=f"{label} differs for -H {h_value}")
+
 
 if __name__ == "__main__":
     unittest.main()

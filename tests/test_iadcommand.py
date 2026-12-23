@@ -676,7 +676,7 @@ class TestExperimentConstraints(unittest.TestCase):
     """Tests for command-line constraints on experiment setup."""
 
     def test_reflection_sphere_cli_values_create_sphere(self):
-        """Convert `-1` values into a reflectance sphere object."""
+        """Convert `-1` values into C-compatible R/T sphere objects."""
         exp = iadcommand.iadpython.Experiment()
         args = argparse.Namespace(
             S=None,
@@ -691,13 +691,21 @@ class TestExperimentConstraints(unittest.TestCase):
         iadcommand.add_experiment_constraints(exp, args)
 
         self.assertIsInstance(exp.r_sphere, iadcommand.iadpython.Sphere)
-        self.assertIsNone(exp.t_sphere)
+        self.assertIsInstance(exp.t_sphere, iadcommand.iadpython.Sphere)
         self.assertEqual(exp.r_sphere.d, 250.0)
         self.assertEqual(exp.r_sphere.sample.d, 20.0)
         self.assertEqual(exp.r_sphere.third.d, 10.0)
         self.assertEqual(exp.r_sphere.detector.d, 10.0)
         self.assertEqual(exp.r_sphere.r_wall, 0.99)
         self.assertTrue(exp.r_sphere.refl)
+        self.assertEqual(exp.t_sphere.d, 250.0)
+        self.assertEqual(exp.t_sphere.sample.d, 20.0)
+        self.assertEqual(exp.t_sphere.third.d, 10.0)
+        self.assertEqual(exp.t_sphere.detector.d, 10.0)
+        self.assertEqual(exp.t_sphere.r_wall, 0.99)
+        self.assertFalse(exp.t_sphere.refl)
+        self.assertTrue(exp.r_sphere.baffle)
+        self.assertTrue(exp.t_sphere.baffle)
 
     def test_transmission_sphere_cli_values_assign_t_sphere(self):
         """Assign `-2` values to transmission sphere instead of reflection sphere."""

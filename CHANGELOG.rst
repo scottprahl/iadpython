@@ -3,6 +3,13 @@ Changelog for `iadpython` package
 
 0.7.0
 -----
+* fix ``n`` and ``N`` columns in ``.rxt`` files, which were ignored instead of setting the sample and slide indices
+* allow ``Sample.n`` to be an array
+* ``iadp -1`` describes both spheres unless ``-2`` is also given, and spheres have baffles by default, as in ``iad``
+* ``iadp -z`` shows the transmission sphere only when there are two spheres
+* split the Monte Carlo photons between collimated and diffuse light, as in ``iad``
+* skip the diffuse Monte Carlo run when the measurement method does not need it
+* use new random numbers in each Monte Carlo iteration, but the same ones every time an inversion is repeated
 * align build, packaging, CI, and docs infrastructure with miepython patterns
 * move JupyterLite configuration into package-managed location
 * integrate adaptive AGrid warm starts for inverse-search acceleration

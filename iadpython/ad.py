@@ -124,7 +124,7 @@ class Sample:
     @n.setter
     def n(self, value):
         """When index is changed quadrature becomes invalid."""
-        if value != self._n:
+        if not np.array_equal(value, self._n):
             self.nu = None
             self.twonuw = None
             self.hp = None

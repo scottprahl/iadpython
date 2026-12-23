@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import unittest
 import numpy as np
 import iadpython
@@ -86,6 +87,105 @@ class TestRXT(unittest.TestCase):
         self.assertAlmostEqual(exp.m_r[-1], 0.28689, delta=1e-5)
         self.assertIsNone(exp.m_t)
         self.assertIsNone(exp.m_u)
+
+    def test_variable_n_and_N_columns_update_sample_indices(self):
+        """Variable `n` and `N` columns should feed scalar row sample indices."""
+        rxt_text = """IAD1
+1.33
+1.46
+2
+1.25
+3
+0.98
+
+1
+
+101.6
+12.7
+12.7
+0.6
+0.93
+
+101.6
+12.7
+12.7
+0.6
+0.93
+
+L r t u n N
+1703.1 0.453866 0.373661 0 1.3096587 1.4421317
+"""
+        with tempfile.NamedTemporaryFile("w", suffix=".rxt", encoding="utf-8") as handle:
+            handle.write(rxt_text)
+            handle.flush()
+            exp = iadpython.read_rxt(handle.name)
+
+        np.testing.assert_allclose(exp.sample.n, [1.3096587])
+        np.testing.assert_allclose(exp.sample.n_above, [1.4421317])
+        np.testing.assert_allclose(exp.sample.n_below, [1.4421317])
+
+    def test_all_variable_column_types_update_expected_attributes(self):
+        """Every variable .rxt column code should map to the intended attribute."""
+        rxt_text = """IAD1
+1.33
+1.46
+2
+1.25
+3
+0.98
+
+1
+
+101.6
+12.7
+12.7
+0.6
+0.93
+
+101.6
+12.7
+12.7
+0.6
+0.93
+
+L A a b B c C d D E e g i M n N r R S T t u w W
+1703.1 0.01 0.8 2.1 4.5 0.2 0.3 1.7 0.11 0.07 0.0005 0.6 12 1.2 1.31 1.44 0.45 0.97 2 0.96 0.37 0.02 0.91 0.92
+1710.2 0.02 0.7 2.2 4.6 0.4 0.5 1.8 0.12 0.08 0.0006 0.5 16 1.3 1.32 1.45 0.46 0.98 1 0.95 0.38 0.03 0.93 0.94
+"""
+        with tempfile.NamedTemporaryFile("w", suffix=".rxt", encoding="utf-8") as handle:
+            handle.write(rxt_text)
+            handle.flush()
+            exp = iadpython.read_rxt(handle.name)
+
+        np.testing.assert_allclose(exp.lambda0, [1703.1, 1710.2])
+        np.testing.assert_allclose(exp.default_mua, [0.01, 0.02])
+        np.testing.assert_allclose(exp.default_ba, [0.02, 0.04])
+        np.testing.assert_allclose(exp.default_a, [0.8, 0.7])
+        np.testing.assert_allclose(exp.default_b, [2.1, 2.2])
+        np.testing.assert_allclose(exp.d_beam, [4.5, 4.6])
+        np.testing.assert_allclose(exp.fraction_of_rc_in_mr, [0.2, 0.4])
+        np.testing.assert_allclose(exp.fraction_of_tc_in_mt, [0.3, 0.5])
+        np.testing.assert_allclose(exp.sample.d, [1.7, 1.8])
+        np.testing.assert_allclose(exp.sample.d_above, [0.11, 0.12])
+        np.testing.assert_allclose(exp.sample.d_below, [0.11, 0.12])
+        np.testing.assert_allclose(exp.sample.b_above, [0.07, 0.08])
+        np.testing.assert_allclose(exp.sample.b_below, [0.07, 0.08])
+        np.testing.assert_allclose(exp.error, [0.0005, 0.0006])
+        np.testing.assert_allclose(exp.default_g, [0.6, 0.5])
+        np.testing.assert_array_equal(exp._row_quad_pts, [12, 16])  # pylint: disable=protected-access
+        np.testing.assert_allclose(exp.default_mus, [1.2, 1.3])
+        np.testing.assert_allclose(exp.default_bs, [2.04, 2.34])
+        np.testing.assert_allclose(exp.sample.n, [1.31, 1.32])
+        np.testing.assert_allclose(exp.sample.n_above, [1.44, 1.45])
+        np.testing.assert_allclose(exp.sample.n_below, [1.44, 1.45])
+        np.testing.assert_allclose(exp.m_r, [0.45, 0.46])
+        np.testing.assert_allclose(exp.r_sphere.r_std, [0.97, 0.98])
+        np.testing.assert_allclose(exp.num_spheres, [2, 1])
+        np.testing.assert_allclose(exp.t_sphere.r_std, [0.96, 0.95])
+        np.testing.assert_allclose(exp.m_t, [0.37, 0.38])
+        np.testing.assert_allclose(exp.m_u, [0.02, 0.03])
+        np.testing.assert_allclose(exp.r_sphere.r_wall, [0.91, 0.93])
+        np.testing.assert_allclose(exp.t_sphere.r_wall, [0.92, 0.94])
 
 
 # ---------------------------------------------------------------------------

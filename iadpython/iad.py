@@ -23,7 +23,7 @@ import copy
 import numpy as np
 import scipy.optimize
 import iadpython as iad
-from iadpython.mc_lost import run_mc_lost
+from iadpython.mc_lost import advance_photon_seed, run_mc_lost
 
 G_BOUND_EPS = 1e-6
 _TWO_PARAMETER_SEARCHES = {
@@ -575,6 +575,7 @@ class Experiment:
         self.verbosity = 2
         self.max_mc_iterations = 19
         self.n_photons = 100000
+        self._mc_lost_seed = 12345678
         self.mc_lost_path = None  # path to mc_lost binary; None disables MC iteration
         self.t_slide = 0.0  # physical thickness of cover glass slides [mm]
         self._mc_iterations = 0  # number of MC iterations used in last invert_rt() call
@@ -1711,6 +1712,7 @@ class Experiment:
         d_port_t = float(self.t_sphere.sample.d) if self.t_sphere is not None else d_port_r
 
         n_ph = int(n_photons_override) if n_photons_override is not None else int(self.n_photons)
+        seed = int(self._mc_lost_seed)
         new_ur1, new_ut1, new_uru, new_utu = run_mc_lost(
             a=float(a),
             b=float(b),
@@ -1723,9 +1725,13 @@ class Experiment:
             t_sample=t_sample,
             t_slide=t_slide_val,
             n_photons=n_ph,
+            seed=seed,
             method=self.method,
             binary_path=self.mc_lost_path,
         )
+        leg_photons = max(1, n_ph // 2)
+        launched_photons = leg_photons * (2 if str(self.method).lower() == "substitution" else 1)
+        self._mc_lost_seed = advance_photon_seed(seed, launched_photons)
 
         if self.debug_level & DEBUG_MC:
             print(
@@ -1735,7 +1741,7 @@ class Experiment:
                 f"d_port_r={d_port_r:.5f} d_port_t={d_port_t:.5f} "
                 f"d_beam={float(self.d_beam):.5f} t_sample={t_sample:.5f} "
                 f"t_slide={t_slide_val:.5f} n_photons={n_ph} "
-                f"method={self.method}",
+                f"seed={seed} method={self.method}",
                 file=sys.stderr,
             )
 
@@ -1786,6 +1792,7 @@ class Experiment:
             (a, b, g) — optical properties of the slab
         """
         self._mc_iterations = 0
+        self._mc_lost_seed = 12345678
         a, b, g = self.invert_scalar_rt()
         self.first_pass_abg = (a, b, g)
 
@@ -1807,17 +1814,11 @@ class Experiment:
                     f"\n------------- Monte Carlo Iteration {self._mc_iterations + 1} -----------------",
                     file=sys.stderr,
                 )
-            # Adaptive photon escalation: use fewer photons when corrections are large
-            # (early iterations) and more photons when corrections have nearly settled
-            # (final iterations), concentrating the photon budget where it matters.
             if _prev_diff_ur1 is None or _prev_diff_ur1 > 0.01:
-                # Early: corrections still large, cheap run is fine
                 _n_ph_this = max(self.n_photons // 10, 10_000)
             elif _prev_diff_ur1 > 0.001:
-                # Middle: corrections settling, use base photon count
                 _n_ph_this = self.n_photons
             else:
-                # Final: corrections nearly converged, use more photons for cleaner AD landscape
                 _n_ph_this = min(self.n_photons * 5, 10_000_000)
             max_diff, diff_ur1, diff_ut1, _diff_uru, _diff_utu = self._update_lost_light(
                 a, b, g, n_photons_override=_n_ph_this

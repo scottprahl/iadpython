@@ -680,7 +680,7 @@ def add_experiment_constraints(exp, args):
     def cli_sphere_to_object(values, refl):
         """Convert `-1`/`-2` CLI sphere values to a Sphere object."""
         sphere_d, sample_d, entrance_d, detector_d, wall_r = values
-        return iadpython.Sphere(
+        sphere = iadpython.Sphere(
             sphere_d,
             sample_d,
             d_third=entrance_d,
@@ -689,12 +689,15 @@ def add_experiment_constraints(exp, args):
             r_wall=wall_r,
             refl=refl,
         )
+        sphere.baffle = True
+        return sphere
 
     if args.S is not None:
         exp.num_spheres = args.S
 
     if args.r_sphere is not None:
         exp.r_sphere = cli_sphere_to_object(args.r_sphere, refl=True)
+        exp.t_sphere = cli_sphere_to_object(args.r_sphere, refl=False)
         if args.S is None:
             exp.num_spheres = 1
 
@@ -854,7 +857,7 @@ def forward_calculation(exp):
         print("Sphere properties (%d sphere%s)" % (num_spheres, "" if num_spheres == 1 else "s"))
         if exp.r_sphere is not None:
             _print_forward_sphere_block(exp.r_sphere, "Reflection sphere", reflection=True)
-        if exp.t_sphere is not None:
+        if num_spheres == 2 and exp.t_sphere is not None:
             _print_forward_sphere_block(exp.t_sphere, "Transmission sphere", reflection=False)
 
     ur1, ut1, uru, utu = exp.sample.rt()

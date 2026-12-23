@@ -112,10 +112,10 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
             exp.default_mus = data_in_columns[:, col]
             exp.default_bs = exp.default_mus * exp.sample.d
         elif letter == "n":
-            exp.n = data_in_columns[:, col]
+            exp.sample.n = data_in_columns[:, col]
         elif letter == "N":
-            exp.n_above = data_in_columns[:, col]
-            exp.n_below = data_in_columns[:, col]
+            exp.sample.n_above = data_in_columns[:, col]
+            exp.sample.n_below = data_in_columns[:, col]
         elif letter == "r":
             exp.m_r = data_in_columns[:, col]
         elif letter == "R":

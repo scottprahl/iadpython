@@ -115,6 +115,51 @@ class TestPhysics:
 class TestMCConsistency:
     """Tests that MC output is self-consistent and agrees with adding-doubling."""
 
+    def test_wrapper_uses_cweb_total_photon_budget(self, mc_lost_path):
+        """Wrapper n_photons matches CWEB MC_Lost's total photon convention."""
+        kwargs = {
+            "a": 0.99150,
+            "b": 2.90729,
+            "g": 0.0,
+            "n_sample": 1.3096587,
+            "n_slide": 1.4421317,
+            "d_port_r": 12.7,
+            "d_port_t": 12.7,
+            "d_beam": 3.0,
+            "t_sample": 2.0,
+            "t_slide": 1.25,
+            "n_photons": 100_000,
+            "seed": 12345678,
+            "binary_path": mc_lost_path,
+        }
+        wrapper = run_mc_lost(**kwargs)
+        raw = _run_machine(
+            mc_lost_path,
+            "-a",
+            str(kwargs["a"]),
+            "-b",
+            str(kwargs["b"]),
+            "-g",
+            str(kwargs["g"]),
+            "-n",
+            str(kwargs["n_sample"]),
+            "-N",
+            str(kwargs["n_slide"]),
+            "-P",
+            str(kwargs["d_port_r"]),
+            "-B",
+            str(kwargs["d_beam"]),
+            "-t",
+            str(kwargs["t_sample"]),
+            "-T",
+            str(kwargs["t_slide"]),
+            "-p",
+            str(kwargs["n_photons"] // 2),
+            "-s",
+            str(kwargs["seed"]),
+        )
+        assert wrapper == pytest.approx(raw[8:12], abs=5e-6)
+
     def test_mc_and_ad_ur1_agree_within_noise(self, mc_lost_path):
         """MC total (col 1) ≈ AD value (col 5) for a moderately scattering slab."""
         # Run with enough photons for ~1% noise.  We access raw values via a
