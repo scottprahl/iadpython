@@ -3,9 +3,13 @@
 """
 Wrapper for the mc_lost Monte Carlo binary that estimates lost light fractions.
 
-The binary must be built before use::
+The binary is part of the C version of iad, https://github.com/scottprahl/iad, and must be
+built before use::
 
     cd iad && make mc_lost
+
+It is found if that repository is next to the iadpython repository, if the environment
+variable ``IAD_REPO`` gives its location, or if ``mc_lost`` is on the ``PATH``.
 
 The ``mc_lost`` program simulates photon transport through a slab and integrating
 sphere ports using Monte Carlo to determine how much light escapes without being
@@ -32,13 +36,37 @@ Typical usage::
     ur1_lost, ut1_lost, uru_lost, utu_lost = lost
 """
 
+import os
+import pathlib
 import shlex
+import shutil
 import subprocess
 
 import numpy as np
 
 _PHOTON_SEED_MULTIPLIER = 1812433253
 _PHOTON_SEED_MODULUS = 2**32
+
+
+def iad_repository():
+    """Return the directory that should have the C version of iad.
+
+    This is the environment variable ``IAD_REPO`` or else the directory ``iad`` next to the
+    iadpython repository.  It may not exist.
+    """
+    override = os.environ.get("IAD_REPO")
+    if override:
+        return pathlib.Path(override).resolve()
+    return pathlib.Path(__file__).resolve().parents[2] / "iad"
+
+
+def find_mc_lost():
+    """Return the path to the ``mc_lost`` binary, or None if it cannot be found."""
+    repo = iad_repository()
+    for candidate in (repo / "mc_lost", repo / "src" / "mc_lost"):
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return shutil.which("mc_lost")
 
 
 def advance_photon_seed(seed, photon_count):

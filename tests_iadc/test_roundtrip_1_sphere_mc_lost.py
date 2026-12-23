@@ -16,7 +16,7 @@ model is applied throughout.  The algorithm is:
 
 All boundary configurations pass within the 5 % tolerance.
 
-Skip condition: mc_lost binary absent (build with: cd iad && make mc_lost).
+Skip condition: mc_lost binary absent (build with: cd ../iad && make mc_lost).
 """
 
 import itertools

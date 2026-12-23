@@ -13,7 +13,7 @@ same:
 
 All boundary configurations pass within the 6 % tolerance.
 
-Skip condition: mc_lost binary absent (build with: cd iad && make mc_lost).
+Skip condition: mc_lost binary absent (build with: cd ../iad && make mc_lost).
 """
 
 import itertools

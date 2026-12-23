@@ -1,6 +1,6 @@
 """MC regression tests: compare Python MC inversion against known C-binary references.
 
-These tests require the ``mc_lost`` binary on PATH or in ``iad/mc_lost``.
+These tests require the ``mc_lost`` binary on PATH or in ``../iad/mc_lost``.
 They are skipped automatically when the binary is not found.
 
 Run with::
@@ -15,12 +15,12 @@ using IAD version 3-16-3 (18 Jul 2025).
 """
 
 import os
-import shutil
 
 import numpy as np
 import pytest
 
 import iadpython
+from iadpython.mc_lost import find_mc_lost
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -30,23 +30,11 @@ _TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 _BLI_DIR = os.path.join(_TEST_DIR, "iad-problems", "BLI")
 
 
-def _find_mc_lost():
-    """Return path to mc_lost binary, or None if not found."""
-    repo_root = os.path.dirname(_TEST_DIR)
-    for candidate in (
-        os.path.join(repo_root, "iad", "mc_lost"),
-        os.path.join(repo_root, "iad", "src", "mc_lost"),
-    ):
-        if os.path.exists(candidate):
-            return candidate
-    return shutil.which("mc_lost")
-
-
-_MC_LOST_PATH = _find_mc_lost()
+_MC_LOST_PATH = find_mc_lost()
 
 requires_mc_lost = pytest.mark.skipif(
     _MC_LOST_PATH is None,
-    reason="mc_lost binary not found (build with: cd iad && make mc_lost)",
+    reason="mc_lost binary not found (build with: cd ../iad && make mc_lost)",
 )
 
 

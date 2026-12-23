@@ -973,7 +973,7 @@ class Experiment:
             return
         print(
             "#      | Meas      M_R  | Meas      M_T  |  calc   calc   calc  |"
-            "  Lost   Lost   Lost   Lost  | MC   IAD  Error",
+            "  Lost   Lost   Lost   Lost  | MC    AD  Error",
             file=sys.stderr,
         )
         print(

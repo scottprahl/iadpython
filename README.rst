@@ -139,10 +139,15 @@ Output::
 Command line
 ------------
 
-``iadp`` analyzes a file of measurements, ``iadplus`` makes a notebook with plots of the
-results, and ``iadsum`` summarizes several analyses::
+``iadp`` analyzes a file of measurements, ``iadplus`` also makes a report with plots of the
+results, and ``iadsum`` summarizes the reports in a directory::
 
     iadp -M 0 sample.rxt
+    iadplus --html -M 0 sample.rxt
+    iadsum .
+
+The report can be a web page (``--html``), a Jupyter notebook (``--notebook``), or a PDF, which
+is the default and needs ``pdflatex``.
 
 Light can be lost from the edges of a sample instead of entering an integrating sphere.
 Correcting for this uses the Monte Carlo program ``mc_lost``, which is part of the

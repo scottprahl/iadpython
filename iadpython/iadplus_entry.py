@@ -5,6 +5,6 @@ import runpy
 
 
 def main():
-    """Run the packaged `iadplus` script."""
+    """Run the packaged `iadplus` script, using `iadp` for the analysis."""
     namespace = runpy.run_path(str(Path(__file__).with_name("iadplus")), run_name="__iadplus__")
-    namespace["main"]()
+    namespace["main"](engine="iadp")

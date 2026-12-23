@@ -97,7 +97,7 @@ class matched_sample(unittest.TestCase):
         a, b, g, _ = iadc.basic_rt_inverse(1.0, 1.0, UR1, UT1, tc)
         self.assertAlmostEqual(a, 0.9301, delta=0.0001)
         self.assertAlmostEqual(b, 6.2146, delta=0.0001)
-        self.assertAlmostEqual(g, 0.3116, delta=0.0001)
+        self.assertAlmostEqual(g, 0.3115, delta=0.0001)
         ur1x, ut1x, _, _ = iadc.rt(1.0, 1.0, a, b, g)
         self.assertAlmostEqual(UR1, ur1x, delta=0.002)
         self.assertAlmostEqual(UT1, ut1x, delta=0.002)

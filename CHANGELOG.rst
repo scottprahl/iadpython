@@ -10,6 +10,11 @@ Changelog for ``iadpython`` package
 * split the Monte Carlo photons between collimated and diffuse light, as in ``iad``
 * skip the diffuse Monte Carlo run when the measurement method does not need it
 * use new random numbers in each Monte Carlo iteration, but the same ones every time an inversion is repeated
+* replace ``iadplus`` and ``iadsum`` with the versions from ``iad``, which also make PDF and HTML reports
+* ``iadplus`` makes a PDF unless ``--notebook`` or ``--html`` is given, and takes ``iadp`` options directly instead of in ``--options``
+* ``iadc`` needs version 4 of ``libiad``, and raises ``ImportError`` instead of exiting when it is missing
+* ``iadc.Experiment.invert`` raises ``RuntimeError`` when it fails, and uses the slide thicknesses and excluded light
+* look for ``mc_lost`` and ``libiad`` in the ``iad`` repository next to this one, or in ``IAD_REPO``
 * fix ``iadplus`` and ``iadsum`` after a plain install, by adding ``nbformat`` as a dependency
 * add ``agrid``, ``double``, ``mc_lost``, ``port``, ``rxt``, and ``txt`` to the API documentation
 * align build, packaging, CI, and docs infrastructure with miepython patterns

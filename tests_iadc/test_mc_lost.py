@@ -5,7 +5,7 @@
 These tests are skipped automatically when the mc_lost binary is not present.
 Build it with::
 
-    cd iad && make mc_lost
+    cd ../iad && make mc_lost
 """
 
 import math

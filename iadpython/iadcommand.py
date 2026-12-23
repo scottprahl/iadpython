@@ -3,7 +3,6 @@
 
 import os
 import copy
-import shutil
 import shlex
 import sys
 import datetime
@@ -577,14 +576,8 @@ def _filter_experiment_by_wavelength(exp, limits):
 
 
 def _discover_mc_lost_binary():
-    """Return a repo-local or PATH `mc_lost` binary if present."""
-    repo_binary = os.path.join(os.path.dirname(os.path.dirname(__file__)), "iad", "mc_lost")
-    if os.path.exists(repo_binary):
-        return repo_binary
-    src_binary = os.path.join(os.path.dirname(os.path.dirname(__file__)), "iad", "src", "mc_lost")
-    if os.path.exists(src_binary):
-        return src_binary
-    return shutil.which("mc_lost")
+    """Return the `mc_lost` binary from the C version of iad, if there is one."""
+    return iadpython.mc_lost.find_mc_lost()
 
 
 def _uses_sphere(exp):

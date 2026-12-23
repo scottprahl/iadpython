@@ -17,11 +17,11 @@ Example:
 """
 
 import os
-import sys
 import ctypes
 import ctypes.util
-import pathlib
 import numpy as np
+
+from iadpython.mc_lost import iad_repository
 
 __all__ = (
     "basic_rt",
@@ -45,6 +45,7 @@ _UNINITIALIZED = -99
 _HENYEY_GREENSTEIN = 1
 _REFLECTION_SPHERE = 1
 _TRANSMISSION_SPHERE = 0
+_QUADRATURE_POINTS = 16  # must be a multiple of 4
 
 
 def _libiad_candidates():
@@ -53,36 +54,46 @@ def _libiad_candidates():
     if override:
         yield override
 
-    repo_root = pathlib.Path(__file__).resolve().parents[1]
-    for name in ("libiad.dylib", "libiad.so", "libiad.dll"):
-        candidate = repo_root / "iad" / "src" / name
-        if candidate.exists():
-            yield str(candidate)
+    repo = iad_repository()
+    for directory in (repo, repo / "src"):
+        for name in ("libiad.dylib", "libiad.so", "libiad.dll"):
+            if (directory / name).exists():
+                yield str(directory / name)
 
-    found = ctypes.util.find_library("libiad")
-    if found:
-        yield found
+    for name in ("iad", "libiad"):
+        found = ctypes.util.find_library(name)
+        if found:
+            yield found
 
 
-libiad_path = next(iter(_libiad_candidates()), None)
+def _load_libiad():
+    """Return the path to libiad and the loaded library.
 
-if not libiad_path:
-    print("Unable to find the libiad library.")
-    print("     macOS   = 'libiad.dylib'")
-    print("     unix    = 'libiad.so'")
-    print("     Windows = 'libiad.dll'")
-    print("Paths searched:")
-    print("     env var = IADPYTHON_LIBIAD")
-    for p in sys.path:
-        print("    ", p)
-    sys.exit()
+    The structures below match libiad 4.  Earlier versions arrange them differently, and
+    would give wrong answers instead of an error.
+    """
+    path = next(iter(_libiad_candidates()), None)
+    if path is None:
+        raise ImportError(
+            "Unable to find the libiad library (libiad.dylib, libiad.so, or libiad.dll).  "
+            "Get https://github.com/scottprahl/iad and run 'make lib' in it.  Put it next to the "
+            "iadpython repository, set IAD_REPO to its location, or set IADPYTHON_LIBIAD to the library."
+        )
+    try:
+        library = ctypes.CDLL(path)
+    except OSError as error:
+        raise ImportError(f"Unable to load the libiad library {path}: {error}") from error
 
-try:
-    libiad = ctypes.CDLL(libiad_path)
-except OSError:
-    print("Unable to load the libiad library")
-    print("Sorry")
-    sys.exit()
+    try:
+        version = ctypes.c_char_p.in_dll(library, "VersionShort").value.decode()
+    except ValueError:
+        version = "3 or earlier"
+    if version.split("-")[0] != "4":
+        raise ImportError(f"iadpython needs libiad version 4, but {path} is version {version}")
+    return path, library
+
+
+libiad_path, libiad = _load_libiad()
 
 
 class ADSlabType(ctypes.Structure):
@@ -111,6 +122,15 @@ class ADMethodType(ctypes.Structure):
         ("b_calc", ctypes.c_double),
         ("g_calc", ctypes.c_double),
         ("b_thinnest", ctypes.c_double),
+    )
+
+
+class LostType(ctypes.Structure):
+    """ctypes mirror of the C `struct lost_type`."""
+
+    _fields_ = (
+        ("direct", ctypes.c_double),
+        ("diffuse", ctypes.c_double),
     )
 
 
@@ -155,9 +175,8 @@ class MeasureType(ctypes.Structure):
         ("rd_t", ctypes.c_double),
         ("rw_t", ctypes.c_double),
         ("rstd_t", ctypes.c_double),
-        ("ur1_lost", ctypes.c_double),
-        ("uru_lost", ctypes.c_double),
-        ("ut1_lost", ctypes.c_double),
+        ("lost_r", LostType),
+        ("lost_t", LostType),
         ("utu_lost", ctypes.c_double),
         ("d_sphere_r", ctypes.c_double),
         ("d_sphere_t", ctypes.c_double),
@@ -189,6 +208,9 @@ class InvertType(ctypes.Structure):
         ("default_bs", ctypes.c_double),
         ("default_mua", ctypes.c_double),
         ("default_mus", ctypes.c_double),
+        ("mc_simplex_a_step", ctypes.c_double),
+        ("mc_simplex_b_step", ctypes.c_double),
+        ("mc_simplex_g_step", ctypes.c_double),
     )
 
 
@@ -493,6 +515,20 @@ libiad.Calculate_Distance_With_Corrections.argtypes = (
 )
 libiad.Calculate_Distance_With_Corrections.restype = None
 
+libiad.MC_Lost.argtypes = (
+    MeasureType,
+    InvertType,
+    ctypes.c_long,  # number of photons
+    ctypes.POINTER(ctypes.c_double),  # UR1
+    ctypes.POINTER(ctypes.c_double),  # UT1
+    ctypes.POINTER(ctypes.c_double),  # URU
+    ctypes.POINTER(ctypes.c_double),  # UTU
+    ctypes.POINTER(LostType),  # lost when light hits the top
+    ctypes.POINTER(LostType),  # lost when light hits the bottom
+    ctypes.POINTER(ctypes.c_double),  # lost diffuse transmission
+)
+libiad.MC_Lost.restype = None
+
 libiad.Gain.argtypes = (ctypes.c_int, MeasureType, ctypes.c_double, ctypes.c_double)
 libiad.Gain.restype = ctypes.c_double
 
@@ -563,15 +599,12 @@ def _measure_from_experiment(experiment):
     _apply_sphere_to_measure(measure, experiment.r_sphere, reflection=True)
     _apply_sphere_to_measure(measure, experiment.t_sphere, reflection=False)
 
-    if measure.num_spheres == 0:
-        measure.ur1_lost = 0.0
-        measure.ut1_lost = 0.0
-        measure.uru_lost = 0.0
-        measure.utu_lost = 0.0
-    else:
-        measure.ur1_lost = float(experiment.ur1_lost)
-        measure.ut1_lost = float(experiment.ut1_lost)
-        measure.uru_lost = float(experiment.uru_lost)
+    if measure.num_spheres > 0:
+        measure.lost_r.direct = float(experiment.ur1_lost)
+        measure.lost_t.direct = float(experiment.ut1_lost)
+        # Python uses the same loss for diffuse light on either side of the sample
+        measure.lost_r.diffuse = float(experiment.uru_lost)
+        measure.lost_t.diffuse = float(experiment.uru_lost)
         measure.utu_lost = float(experiment.utu_lost)
 
     return measure
@@ -691,6 +724,26 @@ def _c_invert_experiment(experiment):
     return result.a, result.b, result.g, result.error
 
 
+def _for_each(function, *args):
+    """Call a function of scalars once for each element of the arrays in args.
+
+    Args:
+        function: function that returns a tuple of numbers
+        *args: scalars, or arrays that must all have the same length
+
+    Returns:
+        the tuple from function, with arrays instead of numbers if there were any in args
+    """
+    lengths = {len(x) for x in args if not np.isscalar(x)}
+    if not lengths:
+        return function(*args)
+    if len(lengths) > 1:
+        raise RuntimeError(f"{function.__name__.replace('basic_', '')}: arrays must be same length")
+
+    rows = [function(*(x if np.isscalar(x) else x[i] for x in args)) for i in range(lengths.pop())]
+    return tuple(np.array(rows, dtype=float).T)
+
+
 def rt(nslab, nslide, a, b, g):
     """
     Calculate the total reflection and transmission for a turbid slab.
@@ -710,58 +763,7 @@ def rt(nslab, nslide, a, b, g):
         - `URU` is the total reflection for diffuse incident light.
         - `UTU` is the total transmission for diffuse incident light.
     """
-    N_QUADRATURE = 16  # should be a multiple of 16
-
-    if np.isscalar(a):
-        len_a = 0
-        aa = a
-    else:
-        len_a = len(a)
-
-    if np.isscalar(b):
-        len_b = 0
-        bb = b
-    else:
-        len_b = len(b)
-
-    if np.isscalar(g):
-        len_g = 0
-        gg = g
-    else:
-        len_g = len(g)
-
-    thelen = max(len_a, len_b, len_g)
-
-    if thelen == 0:
-        return basic_rt(N_QUADRATURE, nslab, nslide, nslide, aa, bb, gg)
-
-    if len_a and len_b and len_a != len_b:
-        raise RuntimeError("rt: a and b arrays must be same length")
-
-    if len_a and len_g and len_a != len_g:
-        raise RuntimeError("rt: a and g arrays must be same length")
-
-    if len_b and len_g and len_b != len_g:
-        raise RuntimeError("rt: b and g arrays must be same length")
-
-    ur1 = np.empty(thelen)
-    ut1 = np.empty(thelen)
-    uru = np.empty(thelen)
-    utu = np.empty(thelen)
-
-    for i in range(thelen):
-        if len_a > 0:
-            aa = a[i]
-
-        if len_b > 0:
-            bb = b[i]
-
-        if len_g > 0:
-            gg = g[i]
-
-        ur1[i], ut1[i], uru[i], utu[i] = basic_rt(N_QUADRATURE, nslab, nslide, nslide, aa, bb, gg)
-
-    return ur1, ut1, uru, utu
+    return _for_each(basic_rt, _QUADRATURE_POINTS, nslab, nslide, nslide, a, b, g)
 
 
 def rt_unscattered(nslab, nslide, a, b, g):
@@ -783,58 +785,7 @@ def rt_unscattered(nslab, nslide, a, b, g):
         - `URU` is the unscattered reflection for diffuse incident light.
         - `UTU` is the unscattered transmission for diffuse incident light.
     """
-    N_QUADRATURE = 16  # should be a multiple of 16
-
-    if np.isscalar(a):
-        len_a = 0
-        aa = a
-    else:
-        len_a = len(a)
-
-    if np.isscalar(b):
-        len_b = 0
-        bb = b
-    else:
-        len_b = len(b)
-
-    if np.isscalar(g):
-        len_g = 0
-        gg = g
-    else:
-        len_g = len(g)
-
-    thelen = max(len_a, len_b, len_g)
-
-    if thelen == 0:
-        return basic_rt_unscattered(N_QUADRATURE, nslab, nslide, nslide, aa, bb, gg)
-
-    if len_a and len_b and len_a != len_b:
-        raise RuntimeError("rt_unscattered: a and b arrays must be same length")
-
-    if len_a and len_g and len_a != len_g:
-        raise RuntimeError("rt_unscattered: a and g arrays must be same length")
-
-    if len_b and len_g and len_b != len_g:
-        raise RuntimeError("rt_unscattered: b and g arrays must be same length")
-
-    ur1 = np.empty(thelen)
-    ut1 = np.empty(thelen)
-    uru = np.empty(thelen)
-    utu = np.empty(thelen)
-
-    for i in range(thelen):
-        if len_a > 0:
-            aa = a[i]
-
-        if len_b > 0:
-            bb = b[i]
-
-        if len_g > 0:
-            gg = g[i]
-
-        ur1[i], ut1[i], uru[i], utu[i] = basic_rt_unscattered(N_QUADRATURE, nslab, nslide, nslide, aa, bb, gg)
-
-    return ur1, ut1, uru, utu
+    return _for_each(basic_rt_unscattered, _QUADRATURE_POINTS, nslab, nslide, nslide, a, b, g)
 
 
 def rt_cone(nslab, nslide, a, b, g, cos_cone):
@@ -858,76 +809,7 @@ def rt_cone(nslab, nslide, a, b, g, cos_cone):
         - `URU` is the reflection within cone for diffuse incident light.
         - `UTU` is the transmission within cone for diffuse incident light.
     """
-    N_QUADRATURE = 16  # should be a multiple of 16
-
-    if np.isscalar(a):
-        len_a = 0
-        aa = a
-    else:
-        len_a = len(a)
-
-    if np.isscalar(b):
-        len_b = 0
-        bb = b
-    else:
-        len_b = len(b)
-
-    if np.isscalar(g):
-        len_g = 0
-        gg = g
-    else:
-        len_g = len(g)
-
-    if np.isscalar(cos_cone):
-        len_mu = 0
-        mu = cos_cone
-    else:
-        len_mu = len(cos_cone)
-
-    thelen = max(len_a, len_b, len_g, len_mu)
-
-    if thelen == 0:
-        return basic_rt_cone(N_QUADRATURE, nslab, nslide, nslide, aa, bb, gg, mu)
-
-    if len_a and len_b and len_a != len_b:
-        raise RuntimeError("rt_cone: a and b arrays must be same length")
-
-    if len_a and len_g and len_a != len_g:
-        raise RuntimeError("rt_cone: a and g arrays must be same length")
-
-    if len_a and len_mu and len_a != len_mu:
-        raise RuntimeError("rt_cone: a and mu arrays must be same length")
-
-    if len_b and len_g and len_b != len_g:
-        raise RuntimeError("rt_cone: b and g arrays must be same length")
-
-    if len_b and len_mu and len_b != len_mu:
-        raise RuntimeError("rt_cone: b and mu arrays must be same length")
-
-    if len_g and len_mu and len_g != len_mu:
-        raise RuntimeError("rt_cone: g and mu arrays must be same length")
-
-    ur1 = np.empty(thelen)
-    ut1 = np.empty(thelen)
-    uru = np.empty(thelen)
-    utu = np.empty(thelen)
-
-    for i in range(thelen):
-        if len_a > 0:
-            aa = a[i]
-
-        if len_b > 0:
-            bb = b[i]
-
-        if len_g > 0:
-            gg = g[i]
-
-        if len_mu > 0:
-            mu = cos_cone[i]
-
-        ur1[i], ut1[i], uru[i], utu[i] = basic_rt_cone(N_QUADRATURE, nslab, nslide, nslide, aa, bb, gg, mu)
-
-    return ur1, ut1, uru, utu
+    return _for_each(basic_rt_cone, _QUADRATURE_POINTS, nslab, nslide, nslide, a, b, g, cos_cone)
 
 
 def rt_oblique(nslab, nslide, a, b, g, cos_oblique):
@@ -952,76 +834,7 @@ def rt_oblique(nslab, nslide, a, b, g, cos_oblique):
         - `URU` is the total reflection for diffuse light incident within a cone.
         - `UTU` is the total transmission for diffuse light incident within a cone.
     """
-    N_QUADRATURE = 16  # should be a multiple of 16
-
-    if np.isscalar(a):
-        len_a = 0
-        aa = a
-    else:
-        len_a = len(a)
-
-    if np.isscalar(b):
-        len_b = 0
-        bb = b
-    else:
-        len_b = len(b)
-
-    if np.isscalar(g):
-        len_g = 0
-        gg = g
-    else:
-        len_g = len(g)
-
-    if np.isscalar(cos_oblique):
-        len_mu = 0
-        mu = cos_oblique
-    else:
-        len_mu = len(cos_oblique)
-
-    thelen = max(len_a, len_b, len_g, len_mu)
-
-    if thelen == 0:
-        return basic_rt_oblique(N_QUADRATURE, nslab, nslide, nslide, aa, bb, gg, mu)
-
-    if len_a and len_b and len_a != len_b:
-        raise RuntimeError("rt_oblique: a and b arrays must be same length")
-
-    if len_a and len_g and len_a != len_g:
-        raise RuntimeError("rt_oblique: a and g arrays must be same length")
-
-    if len_a and len_mu and len_a != len_mu:
-        raise RuntimeError("rt_oblique: a and mu arrays must be same length")
-
-    if len_b and len_g and len_b != len_g:
-        raise RuntimeError("rt_oblique: b and g arrays must be same length")
-
-    if len_b and len_mu and len_b != len_mu:
-        raise RuntimeError("rt_oblique: b and mu arrays must be same length")
-
-    if len_g and len_mu and len_g != len_mu:
-        raise RuntimeError("rt_oblique: g and mu arrays must be same length")
-
-    ur1 = np.empty(thelen)
-    ut1 = np.empty(thelen)
-    uru = np.empty(thelen)
-    utu = np.empty(thelen)
-
-    for i in range(thelen):
-        if len_a > 0:
-            aa = a[i]
-
-        if len_b > 0:
-            bb = b[i]
-
-        if len_g > 0:
-            gg = g[i]
-
-        if len_mu > 0:
-            mu = cos_oblique[i]
-
-        ur1[i], ut1[i], uru[i], utu[i] = basic_rt_oblique(N_QUADRATURE, nslab, nslide, nslide, aa, bb, gg, mu)
-
-    return ur1, ut1, uru, utu
+    return _for_each(basic_rt_oblique, _QUADRATURE_POINTS, nslab, nslide, nslide, a, b, g, cos_oblique)
 
 
 def rt_inverse(nslab, nslide, ur1, ut1, t_unscattered):
@@ -1044,54 +857,7 @@ def rt_inverse(nslab, nslide, ur1, ut1, t_unscattered):
         - `b` is the optical thickness of the slab
         - `g` is the anisotropy of single scattering
     """
-    if np.isscalar(ur1):
-        len_r1 = 0
-    else:
-        len_r1 = len(ur1)
-
-    if np.isscalar(ut1):
-        len_t1 = 0
-    else:
-        len_t1 = len(ut1)
-
-    if np.isscalar(t_unscattered):
-        len_tc = 0
-        tc = t_unscattered
-    else:
-        len_tc = len(t_unscattered)
-
-    thelen = max(len_r1, len_t1, len_tc)
-
-    if thelen == 0:
-        return basic_rt_inverse(nslab, nslide, ur1, ut1, tc)
-
-    if len_r1 and len_t1 and len_r1 != len_t1:
-        raise RuntimeError("inverse_rt: ur1 and ut1 arrays must be same length")
-
-    if len_r1 and len_tc and len_r1 != len_tc:
-        raise RuntimeError("inverse_rt: ur1 and tc arrays must be same length")
-
-    if len_t1 and len_tc and len_t1 != len_tc:
-        raise RuntimeError("inverse_rt: t1 and tc arrays must be same length")
-
-    a = np.empty(thelen)
-    b = np.empty(thelen)
-    g = np.empty(thelen)
-    error = np.empty(thelen)
-
-    for i in range(thelen):
-        if len_r1 > 0:
-            r1 = ur1[i]
-
-        if len_t1 > 0:
-            t1 = ut1[i]
-
-        if len_tc > 0:
-            tc = t_unscattered[i]
-
-        a[i], b[i], g[i], error[i] = basic_rt_inverse(nslab, nslide, r1, t1, tc)
-
-    return a, b, g, error
+    return _for_each(basic_rt_inverse, nslab, nslide, ur1, ut1, t_unscattered)
 
 
 class CSample:
@@ -1316,19 +1082,6 @@ class CMeasurement:
         return s
 
 
-libiad.Spheres_Inverse_RT2.argtypes = (
-    ctypes.POINTER(ctypes.c_double),  # sample
-    ctypes.POINTER(ctypes.c_double),  # illumination
-    ctypes.POINTER(ctypes.c_double),  # Refl Sphere
-    ctypes.POINTER(ctypes.c_double),  # Trans Sphere
-    ctypes.POINTER(ctypes.c_double),  # analysis
-    ctypes.POINTER(ctypes.c_double),  # measurement
-    ctypes.POINTER(ctypes.c_double),  # a
-    ctypes.POINTER(ctypes.c_double),  # b
-    ctypes.POINTER(ctypes.c_double),  # g
-)
-
-
 def _indent(s):
     return "    " + s.replace("\n", "\n    ")
 
@@ -1361,18 +1114,68 @@ class Experiment:
         s += _indent(self.measurement.__str__())
         return s
 
+    def _as_measure(self):
+        """Return the C measurement structure for this experiment."""
+        if self.illumination.diffuse_illumination:
+            raise NotImplementedError("Diffuse illumination is not supported by libiad.")
+
+        m = _init_measure()
+        m.slab_index = self.sample.sample_index
+        m.slab_top_slide_index = self.sample.top_slide_index
+        m.slab_bottom_slide_index = self.sample.bot_slide_index
+        m.slab_thickness = self.sample.sample_thickness
+        m.slab_top_slide_thickness = self.sample.top_slide_thickness
+        m.slab_bottom_slide_thickness = self.sample.bot_slide_thickness
+
+        m.d_beam = self.illumination.beam_diameter
+        m.lambda_ = self.illumination.lambda0
+        m.num_spheres = int(self.illumination.num_spheres)
+        m.fraction_of_ru_in_mr = 0.0 if self.illumination.specular_reflection_excluded else 1.0
+        m.fraction_of_tu_in_mt = 0.0 if self.illumination.direct_transmission_excluded else 1.0
+
+        for side, sphere in (("r", self.r_sphere), ("t", self.t_sphere)):
+            sample, empty, detector = (
+                (d / sphere.d_sphere / 2.0) ** 2 for d in (sphere.d_sample, sphere.d_empty, sphere.d_detector)
+            )
+            setattr(m, f"d_sphere_{side}", sphere.d_sphere)
+            setattr(m, f"as_{side}", sample)
+            setattr(m, f"at_{side}", empty)
+            setattr(m, f"ad_{side}", detector)
+            setattr(m, f"aw_{side}", 1.0 - sample - empty - detector)
+            setattr(m, f"rw_{side}", sphere.refl_wall)
+            setattr(m, f"rd_{side}", sphere.refl_detector)
+
+        m.rstd_r = self.measurement.standard_reflectance
+        m.m_r = self.measurement.reflectance
+        m.m_t = self.measurement.transmittance
+        m.m_u = self.measurement.unscattered_transmittance
+        m.num_measures = 1 + (m.m_t != 0) + (m.m_u != 0)
+        return m
+
     def invert(self):
-        """Calculate optical properties than match experiment."""
-        a_s = self.sample.as_c_array()
-        a_i = self.illumination.as_c_array()
-        a_r = self.r_sphere.as_c_array()
-        a_t = self.t_sphere.as_c_array()
-        a_a = self.analysis.as_c_array()
-        a_m = self.measurement.as_c_array()
+        """Calculate optical properties that match experiment.
 
-        a = ctypes.c_double()
-        b = ctypes.c_double()
-        g = ctypes.c_double()
+        Returns:
+            list with the albedo, optical thickness, and anisotropy
 
-        libiad.Spheres_Inverse_RT2(a_s, a_i, a_r, a_t, a_a, a_m, a, b, g)
-        return [a.value, b.value, g.value]
+        Raises:
+            RuntimeError: if libiad cannot find optical properties
+        """
+        m = self._as_measure()
+        r = InvertType()
+        libiad.Initialize_Result(m, r, 1)
+        r.method.quad_pts = int(self.analysis.quadrature_points)
+        libiad.Inverse_RT(m, r)
+
+        # light can only be lost through the ports of a sphere
+        runs = int(self.analysis.monte_carlo_runs) if m.num_spheres > 0 else 0
+        for _ in range(runs):
+            totals = [ctypes.c_double() for _ in range(4)]
+            lost_r, lost_t, utu_lost = LostType(), LostType(), ctypes.c_double()
+            libiad.MC_Lost(m, r, int(self.analysis.num_photons), *totals, lost_r, lost_t, utu_lost)
+            m.lost_r, m.lost_t, m.utu_lost = lost_r, lost_t, utu_lost.value
+            libiad.Inverse_RT(m, r)
+
+        if r.error != 0:
+            raise RuntimeError(f"libiad could not match the measurements (error {r.error})")
+        return [r.a, r.b, r.g]

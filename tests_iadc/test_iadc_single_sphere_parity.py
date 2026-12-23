@@ -1,14 +1,13 @@
-# pylint: disable=protected-access,import-outside-toplevel,consider-using-from-import
+# pylint: disable=protected-access,import-outside-toplevel
 """Single-sphere parity tests between iadpython and the C implementation."""
 
-import pathlib
 import unittest
 
 import iadpython
 
 
 class SingleSphereCParityTest(unittest.TestCase):
-    """Use the repo-local libiad build as the CWEB/C parity reference."""
+    """Use libiad as the CWEB/C parity reference."""
 
     DIRECT_TOLERANCE = 1e-10
     RT_TOLERANCE = 5e-2
@@ -139,18 +138,13 @@ class SingleSphereCParityTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        """Import iadc and skip if the C extension is not built."""
-        import iadpython.iadc as iadc
+        """Import iadc and skip if the C library is not built."""
+        try:
+            from iadpython import iadc
+        except ImportError as error:
+            raise unittest.SkipTest(str(error)) from error
 
         cls.iadc = iadc
-        repo_lib_dir = pathlib.Path(__file__).resolve().parents[1] / "iad" / "src"
-        lib_path = pathlib.Path(str(iadc.libiad_path))
-
-        if not lib_path.exists() or lib_path.resolve().parent != repo_lib_dir.resolve():
-            raise unittest.SkipTest(
-                "build repo-local libiad in /Users/prahl/Documents/Code/git/iadpython/iad/src "
-                "to run single-sphere C parity tests"
-            )
 
     def _make_spheres(self, r_baffle=False, t_baffle=False):
         r_sphere = iadpython.Sphere(refl=True, **self.NOTEBOOK_GEOMETRY)

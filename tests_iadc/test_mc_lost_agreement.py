@@ -21,7 +21,7 @@ so the whole module runs in under two minutes.
 
 Prerequisites::
 
-    cd iad && make        # builds both `iad` and `mc_lost` binaries
+    cd ../iad && make iad mc_lost  # builds both `iad` and `mc_lost` binaries
 
 Run with::
 
@@ -34,16 +34,16 @@ import subprocess
 import tempfile
 import unittest
 
-
 import iadpython
+from iadpython.mc_lost import iad_repository
 
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-IAD_BINARY = REPO_ROOT / "iad" / "iad"
-MC_LOST_BINARY = REPO_ROOT / "iad" / "mc_lost"
+IAD_BINARY = iad_repository() / "iad"
+MC_LOST_BINARY = iad_repository() / "mc_lost"
 DATA_DIR = REPO_ROOT / "tests" / "data"
 
 # ---------------------------------------------------------------------------
@@ -136,9 +136,9 @@ class McLostAgreementTest(unittest.TestCase):
     def setUpClass(cls):
         """Skip these tests if a program is missing."""
         if not IAD_BINARY.is_file():
-            raise unittest.SkipTest(f"C iad binary not found at {IAD_BINARY}; build with: cd iad && make")
+            raise unittest.SkipTest(f"C iad binary not found at {IAD_BINARY}; build with: cd ../iad && make")
         if not MC_LOST_BINARY.is_file():
-            raise unittest.SkipTest(f"mc_lost binary not found at {MC_LOST_BINARY}; build with: cd iad && make mc_lost")
+            raise unittest.SkipTest("mc_lost binary not found; build with: cd ../iad && make mc_lost")
         cls.mc_lost_path = str(MC_LOST_BINARY)
 
     def _scalar_experiment_at_row(self, exp, row_idx):

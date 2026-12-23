@@ -7,8 +7,10 @@ import sys
 import tempfile
 import unittest
 
+from iadpython.mc_lost import iad_repository
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-C_IAD = REPO_ROOT / "iad" / "iad"
+C_IAD = iad_repository() / "iad"
 
 
 def _single_data_row(source):
@@ -77,7 +79,7 @@ class CwebDebugParityTest(unittest.TestCase):
 
         for completed in (py, c):
             self.assertIn("#      | Meas      M_R  | Meas      M_T", completed.stderr)
-            self.assertIn("Lost   Lost   Lost   Lost  | MC   IAD  Error", completed.stderr)
+            self.assertIn("Lost   Lost   Lost   Lost  | MC    AD  Error", completed.stderr)
 
         py_rows = _debug_rows(py.stderr)
         c_rows = _debug_rows(c.stderr)
@@ -93,9 +95,15 @@ class CwebDebugParityTest(unittest.TestCase):
         self.assertRegex(py_row[-1], re.compile(r"[*+]"))
         self.assertRegex(c_row[-1], re.compile(r"[*+]"))
 
-    def test_zero_sphere_debug_table_matches_iad(self):
-        """Zero sphere debug table matches iad."""
-        self.assertDebugTableParity("basic-D.rxt")
+    def test_zero_sphere_has_no_debug_table(self):
+        """Neither program shows lost light when there is no sphere to lose it."""
+        source = REPO_ROOT / "tests" / "data" / "basic-D.rxt"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sample_file = pathlib.Path(tmpdir) / source.name
+            sample_file.write_text(_single_data_row(source), encoding="utf-8")
+            for completed in (_run_iadp(sample_file), _run_iad(sample_file)):
+                self.assertIn("Successful Search", completed.stderr)
+                self.assertNotIn("Lost   Lost", completed.stderr)
 
     def test_one_sphere_debug_table_matches_iad(self):
         """One sphere debug table matches iad."""

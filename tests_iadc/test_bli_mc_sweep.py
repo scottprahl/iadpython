@@ -4,7 +4,7 @@
 Every valid BLI file with integrating spheres should invert with MC enabled
 without raising an exception and produce finite optical properties.
 
-These tests require the ``mc_lost`` binary on PATH or in ``iad/mc_lost``.
+These tests require the ``mc_lost`` binary on PATH or in ``../iad/mc_lost``.
 Large files (> 50 rows) are marked ``slow`` and excluded from the default run.
 
 Run with::
@@ -23,12 +23,12 @@ Background on convergence:
 """
 
 import os
-import shutil
 
 import numpy as np
 import pytest
 
 import iadpython
+from iadpython.mc_lost import find_mc_lost
 from iadpython.mc_lost import run_mc_lost_with_stderr
 
 # ---------------------------------------------------------------------------
@@ -63,22 +63,11 @@ _SKIP_FIT_CHECK = {
 }
 
 
-def _find_mc_lost():
-    repo_root = os.path.dirname(_TEST_DIR)
-    for candidate in (
-        os.path.join(repo_root, "iad", "mc_lost"),
-        os.path.join(repo_root, "iad", "src", "mc_lost"),
-    ):
-        if os.path.exists(candidate):
-            return candidate
-    return shutil.which("mc_lost")
-
-
-_MC_LOST_PATH = _find_mc_lost()
+_MC_LOST_PATH = find_mc_lost()
 
 requires_mc_lost = pytest.mark.skipif(
     _MC_LOST_PATH is None,
-    reason="mc_lost binary not found (build with: cd iad && make mc_lost)",
+    reason="mc_lost binary not found (build with: cd ../iad && make mc_lost)",
 )
 
 
