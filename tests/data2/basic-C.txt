@@ -1,0 +1,68 @@
+# Inverse Adding-Doubling iadp 0.7.0dev (12:09 on 26 Apr 2026) 
+# /Users/prahl/Documents/Code/git/iadpython/.venv/bin/iadp tests/data2/510nm-phantom.rxt tests/data2/AMC.rxt tests/data2/basic-A.rxt tests/data2/basic-B.rxt tests/data2/basic-C.rxt tests/data2/basic-D.rxt tests/data2/basic-E.rxt tests/data2/basic-F.rxt tests/data2/biopix_851nm-B.rxt tests/data2/combo_0.rxt tests/data2/combo_1.rxt tests/data2/combo_2.rxt tests/data2/d=1060nm_0.87%_1mm.rxt tests/data2/d=1060nm_0.87%_2mm.rxt tests/data2/d=51nm_0.90%_1mm.rxt tests/data2/d=51nm_0.90%_2mm.rxt tests/data2/d=746nm_0.90%_1mm.rxt tests/data2/d=746nm_0.90%_2mm.rxt tests/data2/double.rxt tests/data2/example2.rxt tests/data2/fairway-A.rxt tests/data2/fairway-B.rxt tests/data2/fairway-C.rxt tests/data2/fairway-D.rxt tests/data2/fairway-E.rxt tests/data2/homa.rxt tests/data2/homa2.rxt tests/data2/honoh.rxt tests/data2/il-A.rxt tests/data2/il-B.rxt tests/data2/il-C.rxt tests/data2/ink-A.rxt tests/data2/ink-B.rxt tests/data2/ink-C.rxt tests/data2/kenlee-A.rxt tests/data2/kenlee-B.rxt tests/data2/kenlee-C.rxt tests/data2/mayna.rxt tests/data2/mutest.rxt tests/data2/newton.rxt tests/data2/royston1.rxt tests/data2/royston2.rxt tests/data2/royston3-A.rxt tests/data2/royston3-B.rxt tests/data2/royston3-C.rxt tests/data2/royston3-D.rxt tests/data2/royston3-E.rxt tests/data2/royston9-A.rxt tests/data2/royston9-B.rxt tests/data2/royston9-C.rxt tests/data2/royston9-D.rxt tests/data2/sample-A.rxt tests/data2/sample-B.rxt tests/data2/sample-C.rxt tests/data2/sample-D.rxt tests/data2/sample-E.rxt tests/data2/sample-F.rxt tests/data2/sample-G.rxt tests/data2/sevick-A.rxt tests/data2/sevick-B.rxt tests/data2/terse-A.rxt tests/data2/terse-B.rxt tests/data2/thinh-A.rxt tests/data2/thinh-B.rxt tests/data2/tio2_vis.rxt tests/data2/uterus.rxt tests/data2/ville1.rxt tests/data2/vio-A.rxt tests/data2/vio-B.rxt tests/data2/x_bad_data.rxt 
+#                        Beam diameter =     0.1 mm
+#                     Sample thickness =   1.000 mm
+#                  Top slide thickness =   1.000 mm
+#               Bottom slide thickness =   1.000 mm
+#           Sample index of refraction =  1.4000 mm
+#        Top slide index of refraction =  1.5000 mm
+#     Bottom slide index of refraction =  1.5000 mm
+# 
+#  Percentage unscattered refl. in M_R =   100.0 %
+# Percentage unscattered trans. in M_T =   100.0 %
+# 
+# Reflection sphere has a baffle between sample and detector (ignored since no spheres used)
+#                      sphere diameter =   203.2 mm
+#                 sample port diameter =    25.4 mm
+#               entrance port diameter =    12.7 mm
+#               detector port diameter =     1.0 mm
+#                 detector reflectance =     0.0 %
+#                     wall reflectance =    96.0 %
+#                 calibration standard =   100.0 %
+#
+# Transmission sphere has a baffle between sample and detector (ignored since no spheres used)
+#                      sphere diameter =   203.2 mm
+#                 sample port diameter =    25.4 mm
+#                  third port diameter =    12.7 mm
+#               detector port diameter =     1.0 mm
+#                 detector reflectance =     0.0 %
+#                     wall reflectance =    96.0 %
+#                 calibration standard =   100.0 %
+#
+# M_R, M_T, and M_U were measured using the substitution (single-beam) method.
+# No sphere corrections were used and light was incident at 0 degrees from the normal.
+# The inverse routine adapted to the input data.
+# 
+# 
+#                 AD quadrature points =   8
+#             AD tolerance for success =   0.00010
+#      MC tolerance for mu_a and mu_s' =   0.010 %
+#  Photons used to estimate lost light =   100000
+#
+#     	Measured 	   M_R   	Measured 	   M_T   	Estimated	Estimated	Estimated
+##wave	   M_R   	   fit   	   M_T   	   fit   	  mu_a   	  mu_s'  	    g    
+# [nm]	  [---]  	  [---]  	  [---]  	  [---]  	  1/mm   	  1/mm   	  [---]  
+     1	   0.1874	   0.1875	   0.5762	   0.5762	   0.1007	   0.5036	   0.8993	 * 
+     2	   0.1141	   0.1141	   0.4247	   0.4247	   0.3025	   0.5016	   0.8996	 * 
+     3	   0.0847	   0.0847	   0.3301	   0.3301	   0.5043	   0.4996	   0.9000	 * 
+     4	   0.0698	   0.0698	   0.2612	   0.2612	   0.7074	   0.4968	   0.9005	 * 
+     5	   0.0614	   0.0614	   0.2085	   0.2085	   0.9103	   0.4940	   0.9010	 * 
+     6	   0.2709	   0.2708	   0.4509	   0.4509	   0.1007	   0.9994	   0.9001	 * 
+     7	   0.1633	   0.1634	   0.2987	   0.2988	   0.3022	   0.9975	   0.9002	 * 
+     8	   0.1179	   0.1180	   0.2166	   0.2166	   0.5039	   0.9958	   0.9004	 * 
+     9	   0.0943	   0.0943	   0.1632	   0.1632	   0.7062	   0.9931	   0.9006	 * 
+    10	   0.0804	   0.0804	   0.1254	   0.1254	   0.9085	   0.9905	   0.9009	 * 
+    11	   0.3238	   0.3238	   0.3839	   0.3838	   0.1007	   1.4978	   0.9001	 * 
+    12	   0.2011	   0.2010	   0.2348	   0.2348	   0.3023	   1.4944	   0.9004	 * 
+    13	   0.1470	   0.1471	   0.1602	   0.1601	   0.5036	   1.4940	   0.9004	 * 
+    14	   0.1177	   0.1177	   0.1150	   0.1150	   0.7058	   1.4908	   0.9006	 * 
+    15	   0.0999	   0.0998	   0.0850	   0.0851	   0.9073	   1.4881	   0.9007	 * 
+    16	   0.3646	   0.3646	   0.3379	   0.3378	   0.1007	   1.9947	   0.9003	 * 
+    17	   0.2331	   0.2331	   0.1945	   0.1945	   0.3020	   1.9926	   0.9004	 * 
+    18	   0.1733	   0.1734	   0.1263	   0.1263	   0.5030	   1.9916	   0.9004	 * 
+    19	   0.1397	   0.1398	   0.0871	   0.0870	   0.7050	   1.9894	   0.9005	 * 
+    20	   0.1186	   0.1185	   0.0622	   0.0621	   0.9076	   1.9867	   0.9006	 * 
+    21	   0.3987	   0.3986	   0.3019	   0.3019	   0.1007	   2.4900	   0.9004	 * 
+    22	   0.2612	   0.2613	   0.1653	   0.1651	   0.3020	   2.4916	   0.9003	 * 
+    23	   0.1970	   0.1970	   0.1030	   0.1030	   0.5031	   2.4882	   0.9005	 * 
+    24	   0.1601	   0.1600	   0.0686	   0.0685	   0.7050	   2.4857	   0.9006	 * 

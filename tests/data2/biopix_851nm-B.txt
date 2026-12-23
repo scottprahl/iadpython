@@ -1,0 +1,45 @@
+# Inverse Adding-Doubling iadp 0.7.0dev (12:10 on 26 Apr 2026) 
+# /Users/prahl/Documents/Code/git/iadpython/.venv/bin/iadp tests/data2/510nm-phantom.rxt tests/data2/AMC.rxt tests/data2/basic-A.rxt tests/data2/basic-B.rxt tests/data2/basic-C.rxt tests/data2/basic-D.rxt tests/data2/basic-E.rxt tests/data2/basic-F.rxt tests/data2/biopix_851nm-B.rxt tests/data2/combo_0.rxt tests/data2/combo_1.rxt tests/data2/combo_2.rxt tests/data2/d=1060nm_0.87%_1mm.rxt tests/data2/d=1060nm_0.87%_2mm.rxt tests/data2/d=51nm_0.90%_1mm.rxt tests/data2/d=51nm_0.90%_2mm.rxt tests/data2/d=746nm_0.90%_1mm.rxt tests/data2/d=746nm_0.90%_2mm.rxt tests/data2/double.rxt tests/data2/example2.rxt tests/data2/fairway-A.rxt tests/data2/fairway-B.rxt tests/data2/fairway-C.rxt tests/data2/fairway-D.rxt tests/data2/fairway-E.rxt tests/data2/homa.rxt tests/data2/homa2.rxt tests/data2/honoh.rxt tests/data2/il-A.rxt tests/data2/il-B.rxt tests/data2/il-C.rxt tests/data2/ink-A.rxt tests/data2/ink-B.rxt tests/data2/ink-C.rxt tests/data2/kenlee-A.rxt tests/data2/kenlee-B.rxt tests/data2/kenlee-C.rxt tests/data2/mayna.rxt tests/data2/mutest.rxt tests/data2/newton.rxt tests/data2/royston1.rxt tests/data2/royston2.rxt tests/data2/royston3-A.rxt tests/data2/royston3-B.rxt tests/data2/royston3-C.rxt tests/data2/royston3-D.rxt tests/data2/royston3-E.rxt tests/data2/royston9-A.rxt tests/data2/royston9-B.rxt tests/data2/royston9-C.rxt tests/data2/royston9-D.rxt tests/data2/sample-A.rxt tests/data2/sample-B.rxt tests/data2/sample-C.rxt tests/data2/sample-D.rxt tests/data2/sample-E.rxt tests/data2/sample-F.rxt tests/data2/sample-G.rxt tests/data2/sevick-A.rxt tests/data2/sevick-B.rxt tests/data2/terse-A.rxt tests/data2/terse-B.rxt tests/data2/thinh-A.rxt tests/data2/thinh-B.rxt tests/data2/tio2_vis.rxt tests/data2/uterus.rxt tests/data2/ville1.rxt tests/data2/vio-A.rxt tests/data2/vio-B.rxt tests/data2/x_bad_data.rxt 
+#                        Beam diameter =     2.0 mm
+#                     Sample thickness =   1.620 mm
+#                  Top slide thickness =   0.000 mm
+#               Bottom slide thickness =   0.000 mm
+#           Sample index of refraction =  1.3800 mm
+#        Top slide index of refraction =  1.0000 mm
+#     Bottom slide index of refraction =  1.0000 mm
+# 
+#  Percentage unscattered refl. in M_R =   100.0 %
+# Percentage unscattered trans. in M_T =   100.0 %
+# 
+# Reflection sphere has a baffle between sample and detector
+#                      sphere diameter =   101.6 mm
+#                 sample port diameter =    12.7 mm
+#               entrance port diameter =    12.7 mm
+#               detector port diameter =     0.6 mm
+#                 detector reflectance =     0.0 %
+#                     wall reflectance =    94.0 %
+#                 calibration standard =    99.0 %
+#
+# Transmission sphere has a baffle between sample and detector
+#                      sphere diameter =   101.6 mm
+#                 sample port diameter =    12.7 mm
+#                  third port diameter =    12.7 mm
+#               detector port diameter =     0.6 mm
+#                 detector reflectance =     0.0 %
+#                     wall reflectance =    94.0 %
+#                 calibration standard =   100.0 %
+#
+# 4 input columns with LABELS: L  r  t  g  using the substitution (single-beam) method.
+# Single sphere corrections were used and light was incident at 0 degrees from the normal.
+# The inverse routine adapted to the input data.
+# 
+# 
+#                 AD quadrature points =   8
+#             AD tolerance for success =   0.00010
+#      MC tolerance for mu_a and mu_s' =   0.010 %
+#  Photons used to estimate lost light =   100000
+#
+#     	Measured 	   M_R   	Measured 	   M_T   	Estimated	Estimated	Estimated
+##wave	   M_R   	   fit   	   M_T   	   fit   	  mu_a   	  mu_s'  	    g    
+# [nm]	  [---]  	  [---]  	  [---]  	  [---]  	  1/mm   	  1/mm   	  [---]  
+ 851.9	   0.3151	   0.3106	   0.6067	   0.5904	   0.0000	   0.5577	   0.9000	 + 

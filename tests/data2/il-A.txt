@@ -1,0 +1,54 @@
+# Inverse Adding-Doubling 3-16-3 (19 Jun 2025) 
+# ../iad il-A.rxt 
+#                        Beam diameter =     2.0 mm
+#                     Sample thickness =   1.000 mm
+#                  Top slide thickness =   1.000 mm
+#               Bottom slide thickness =   1.000 mm
+#           Sample index of refraction =  1.3300 mm
+#        Top slide index of refraction =  1.5070 mm
+#     Bottom slide index of refraction =  1.5070 mm
+# 
+#  Percentage unscattered refl. in M_R =   100.0 %
+# Percentage unscattered trans. in M_T =   100.0 %
+# 
+# Reflection sphere has a baffle between sample and detector
+#                      sphere diameter =   203.2 mm
+#                 sample port diameter =    20.3 mm
+#               entrance port diameter =    47.2 mm
+#               detector port diameter =     1.0 mm
+#                 detector reflectance =     0.0 %
+#                     wall reflectance =    90.5 %
+#                 calibration standard =    99.0 %
+#
+# Transmission sphere has a baffle between sample and detector
+#                      sphere diameter =   203.2 mm
+#                 sample port diameter =    20.3 mm
+#                  third port diameter =    47.2 mm
+#               detector port diameter =     1.0 mm
+#                 detector reflectance =     0.0 %
+#                     wall reflectance =    90.5 %
+#                 calibration standard =   100.0 %
+#
+# M_R, M_T, and M_U were measured using the substitution (single-beam) method.
+# Single sphere corrections were used and light was incident at 0 degrees from the normal.
+# The inverse routine adapted to the input data.
+# 
+# 
+#                 AD quadrature points =   8
+#             AD tolerance for success =   0.00010
+#      MC tolerance for mu_a and mu_s' =   0.010 %
+#  Photons used to estimate lost light =   100000
+#
+#     	Measured 	   M_R   	Measured 	   M_T   	Estimated	Estimated	Estimated
+##wave	   M_R   	   fit   	   M_T   	   fit   	  mu_a   	  mu_s'  	    g    
+# [nm]	  [---]  	  [---]  	  [---]  	  [---]  	  1/mm   	  1/mm   	  [---]  
+     1	   0.2387	   0.2387	   0.3667	   0.3668	   0.1360	   1.2537	   0.5561	 * 
+     2	   0.2264	   0.2264	   0.3993	   0.3993	   0.1265	   1.0905	   0.5591	 * 
+     3	   0.2092	   0.2092	   0.4238	   0.4238	   0.1272	   0.9477	   0.5557	 * 
+     4	   0.1913	   0.1913	   0.4546	   0.4546	   0.1251	   0.8066	   0.5644	 * 
+     5	   0.1666	   0.1666	   0.5039	   0.5039	   0.1194	   0.6249	   0.5693	 * 
+     6	   0.2387	   0.2386	   0.3718	   0.3718	   0.1333	   1.2404	   0.5356	 * 
+     7	   0.2256	   0.2255	   0.4076	   0.4076	   0.1224	   1.0607	   0.5571	 * 
+     8	   0.2084	   0.2085	   0.4395	   0.4395	   0.1181	   0.9063	   0.5572	 * 
+     9	   0.1911	   0.1911	   0.4665	   0.4665	   0.1184	   0.7815	   0.5535	 * 
+    10	   0.1665	   0.1666	   0.5112	   0.5112	   0.1143	   0.6109	   0.5857	 * 
