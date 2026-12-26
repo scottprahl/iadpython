@@ -4,6 +4,7 @@
 
 import unittest
 import numpy as np
+import iadpython
 import iadpython.quadrature as quad
 
 
@@ -186,6 +187,38 @@ class LobattoTest(unittest.TestCase):
 
         np.testing.assert_equal(x[-1], b)
         np.testing.assert_equal(x[0], a)
+
+
+class ManyPointsTest(unittest.TestCase):
+    """Quadrature must stay accurate when there are many points."""
+
+    def _check(self, rule):
+        """Check weights and polynomial integrals from 0 to 1."""
+        for n in (32, 64, 128):
+            with self.subTest(n=n):
+                x, w = rule(n, 0, 1)
+                np.testing.assert_allclose(np.sum(w), 1, rtol=1e-9)
+                for k in (1, 6, 25):
+                    np.testing.assert_allclose(np.sum(w * x**k), 1 / (k + 1), rtol=1e-9)
+
+    def test_01_gauss(self):
+        """Gaussian quadrature with many points."""
+        self._check(quad.gauss)
+
+    def test_02_radau(self):
+        """Radau quadrature with many points."""
+        self._check(quad.radau)
+
+    def test_03_lobatto(self):
+        """Lobatto quadrature with many points."""
+        self._check(quad.lobatto)
+
+    def test_04_sample(self):
+        """Total transmission must not change when points are added."""
+        for n in (32, 64, 128):
+            with self.subTest(n=n):
+                s = iadpython.Sample(a=0.5, b=1, d=1, g=0.9, n=1, n_above=1, n_below=1, quad_pts=n)
+                self.assertAlmostEqual(s.rt()[1], 0.59072, delta=2e-5)
 
 
 if __name__ == "__main__":
