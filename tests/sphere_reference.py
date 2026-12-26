@@ -120,16 +120,32 @@ def one_sphere_mt(sphere, r_std, ut1, uru, t_u=0.0, f_u=1.0):
 
 
 def two_sphere_rt(
-    r_sphere, t_sphere, r_std, ur1, ut1, uru, utu, uru_bottom=None, f_wall=0.0, r_u=0.0, t_u=0.0, f_ru=1.0, f_tu=1.0
+    r_sphere,
+    t_sphere,
+    r_std,
+    ur1,
+    ut1,
+    uru,
+    utu,
+    uru_bottom=None,
+    f_wall=0.0,
+    r_u=0.0,
+    t_u=0.0,
+    f_ru=1.0,
+    f_tu=1.0,
+    t_sphere_std=None,
 ):
     """Measured reflectance and transmittance with the sample between two spheres.
 
-    Here `ur1` and `ut1` include the unscattered light `r_u` and `t_u`.
+    Here `ur1` and `ut1` include the unscattered light `r_u` and `t_u`.  The exit port of the
+    transmission sphere holds a standard with reflectance `t_sphere_std`, or `r_std` if omitted.
     """
+    if t_sphere_std is None:
+        t_sphere_std = r_std
     if t_sphere.a_third == 0:
         r_empty = r_sample = t_sphere.r_wall
     else:
-        r_empty, r_sample = r_std, (r_std if f_tu > 0 else 0.0)
+        r_empty, r_sample = t_sphere_std, (t_sphere_std if f_tu > 0 else 0.0)
 
     def signals(r_direct, t_direct, r_diffuse, r_bottom, t_diffuse, specular=0.0, straight=0.0, r_third=0.0):
         leaving = np.zeros((2, 4))

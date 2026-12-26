@@ -7,6 +7,7 @@ Changelog for ``iadpython`` package
 * one-sphere ``M_T`` reads 1 when the sample port is empty, as in the ``iad`` manual and for two spheres
 * fix two-sphere ``M_R`` and ``M_T``, which left out the wall bounce of light passing between spheres
 * two-sphere ``M_R`` and ``M_T`` treat unscattered light as one-sphere measurements do, which matters most for an open exit port
+* add a notebook with drawings of every way to collect or lose unscattered light (``-c`` and ``-C``)
 * fix ``M_R`` and ``M_T`` for spheres without a baffle, which let light leaving the flat sample fall back on it
 * use the curved area of each sphere port instead of the flat area of its opening (matters for large ports)
 * fix port areas after changing the diameter of a sphere

@@ -34,6 +34,8 @@
 
    1sphere_random_points.ipynb
 
+   sphere_unscattered_light.ipynb
+
 .. toctree::
    :caption: Double Integrating Spheres
    :hidden:
