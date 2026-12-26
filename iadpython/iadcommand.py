@@ -1422,6 +1422,30 @@ def print_result_row(exp, line=0, debug_lost_light=False, err=None):
     print()
 
 
+def _warn_closed_exit_port(exp, forward=False):
+    """Warn if unscattered light must leave through an exit port that is closed.
+
+    Args:
+        exp: experiment for a single measurement
+        forward: True if `M_T` will be calculated instead of read
+
+    Returns:
+        True if there was a reason to print the warning
+    """
+    if exp.t_sphere is None or not exp.num_spheres or exp.method in ("comparison", 1):
+        return False
+    if exp.t_sphere.third.a != 0 or exp.fraction_of_tc_in_mt != 0:
+        return False
+    if not forward and exp.num_spheres != 2 and not exp.m_t:
+        return False
+    if exp.verbosity > 0:
+        print("Warning: -C 0 means unscattered light leaves through the exit port,", file=sys.stderr)
+        print("    but the exit port of the transmission sphere is closed (0 mm).", file=sys.stderr)
+        print("    This light is discarded.  Use -C 1 if the port was closed, or", file=sys.stderr)
+        print("    give the diameter of the exit port if it was open.", file=sys.stderr)
+    return True
+
+
 def invert_file(exp, args):
     """Process an entire .rxt file."""
     # determine output file name
@@ -1437,6 +1461,7 @@ def invert_file(exp, args):
     n_rows = _row_count(exp)
     debug_lost_light = bool(exp.debug_level & iadpython.DEBUG_LOST_LIGHT)
     last_point = None
+    warned = False
     start_time = time.time()
     global COUNTER  # pylint: disable=global-statement
     global ANY_ERROR  # pylint: disable=global-statement
@@ -1450,6 +1475,7 @@ def invert_file(exp, args):
 
         for i in range(n_rows):
             point = _point_experiment(exp, i)
+            warned = warned or _warn_closed_exit_port(point)
             print_debug_data_point(point)
             if _cannot_be_inverted(point):
                 a, b, g = 0.0, 0.0, 0.0
@@ -1544,6 +1570,7 @@ def main():
                         )
 
                 if file_args.z:
+                    _warn_closed_exit_port(_point_experiment(exp, 0), forward=True)
                     forward_calculation(exp)
 
                 invert_file(exp, file_args)
@@ -1572,12 +1599,14 @@ def main():
                 raise argparse.ArgumentTypeError("Commandline: Dual beam (-X) cannot be used when -f is non-zero.")
 
         if args.z:
+            _warn_closed_exit_port(exp, forward=True)
             forward_calculation(exp)
 
         if (exp.m_r is None) and (exp.m_t is None) and (exp.m_u is None):
             raise argparse.ArgumentTypeError("Commandline: One measurement needed or use '-z' for forward calc.")
 
         point = _point_experiment(_filter_experiment_by_wavelength(exp, getattr(args, "l", None)))
+        _warn_closed_exit_port(point)
         print_debug_data_point(point)
         a, b, g = point.invert_rt()
         point.sample.a = a

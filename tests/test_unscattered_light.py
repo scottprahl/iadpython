@@ -11,15 +11,21 @@ The options are `-c` for unscattered reflected light and `-C` for unscattered tr
 The expected values in data/unscattered_light.txt are also used to test `iad`.
 """
 
+import contextlib
+import io
 import pathlib
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import sphere_reference as reference
 
 import iadpython
+from iadpython import iadcommand
 
-CASES = np.loadtxt(pathlib.Path(__file__).parent / "data" / "unscattered_light.txt")
+DATA = pathlib.Path(__file__).parent / "data"
+CASES = np.loadtxt(DATA / "unscattered_light.txt")
 R_STD, T_STD = 0.99, 0.95
 
 
@@ -109,6 +115,45 @@ class UnscatteredLightTest(unittest.TestCase):
                 exp.m_u = np.exp(-1) * (1 - ((1.4 - 1) / 2.4) ** 2) ** 2 / (1 - ((0.4 / 2.4) ** 4) * np.exp(-2))
                 exp.sample.a, exp.sample.b, exp.sample.g = 0.5, 0.5, 0
                 np.testing.assert_allclose(exp.invert_rt(), (0.8, 1, 0.5), atol=2e-3)
+
+
+class ClosedExitPortWarningTest(unittest.TestCase):
+    """`iadp` warns when light must leave through a closed port, and only then."""
+
+    def count_warnings(self, *options):
+        """Run `iadp` and count the warnings."""
+        errors = io.StringIO()
+        with patch("sys.argv", ["iadp", "-M", "0", "-q", "8", *options]):
+            with contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
+                with contextlib.suppress(SystemExit):
+                    iadcommand.main()
+        return errors.getvalue().count("Warning: -C 0")
+
+    def test_command_line(self):
+        """These are the same cases as in the test for `iad`."""
+        forward = ("-z", "-a", "0.8", "-b", "1")
+        inverse = ("-r", "0.1", "-t", "0.2")
+        closed = ("-1", "100 20 10 5 0.97", "-2", "100 20 0 5 0.97")
+        is_open = ("-1", "100 20 10 5 0.97", "-2", "100 20 20 5 0.97")
+        lost = ("-C", "0")
+        cases = [(0, ("-r", "0.1", "-S", "1", *closed, *lost)), (0, (*inverse, "-S", "1", *closed, *lost, "-X"))]
+        for n in ("1", "2"):
+            cases.append((1, (*forward, "-S", n, *closed, *lost)))
+            cases.append((1, (*inverse, "-S", n, *closed, *lost)))
+            cases.append((0, (*inverse, "-S", n, *closed)))
+            cases.append((0, (*inverse, "-S", n, *is_open, *lost)))
+            cases.append((0, (*inverse, "-S", n, *closed, *lost, "-V", "0")))
+        for expected, options in cases:
+            with self.subTest(options=options):
+                self.assertEqual(self.count_warnings(*options), expected)
+
+    def test_file(self):
+        """A file with many rows has just one warning."""
+        with tempfile.TemporaryDirectory() as folder:
+            out = str(pathlib.Path(folder) / "out.txt")
+            name = str(DATA / "convergence" / "two_sphere.rxt")
+            self.assertEqual(self.count_warnings("-C", "0", "-o", out, name), 1)
+            self.assertGreater(len(np.loadtxt(out, usecols=(0,))), 1)
 
 
 if __name__ == "__main__":
