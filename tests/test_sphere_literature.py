@@ -1,4 +1,4 @@
-"""Compare the one-sphere equations with those published by other authors.
+"""Compare the sphere equations with those published by other authors.
 
 The published equations are written out here as printed, using the names
 
@@ -9,9 +9,10 @@ Benford, Gen. Elec. Rev. 23, 72 (1920)
 Taylor, J. Opt. Soc. Am. 4, 9 (1920), as quoted by Karrer, Sci. Papers Bur. Std. 17, 203 (1921)
 Goebel, Appl. Opt. 6, 125 (1967)
 Hanssen, Appl. Opt. 28, 2097 (1989)
+Pickering, Moes, Sterenborg, Prahl, and van Gemert, J. Opt. Soc. Am. A 9, 621 (1992)
 
-None of them includes a baffle.  Goebel and Hanssen assume that everything in a port is
-curved to match the sphere.  Taylor and iadpython assume that the sample is flat.
+Only Pickering includes two spheres or a baffle.  Goebel, Hanssen, and Pickering assume that
+everything in a port is curved to match the sphere.  Taylor and iadpython assume that the sample is flat.
 """
 
 import unittest
@@ -32,6 +33,50 @@ def goebel_efficiency(f_i, rho_0, rho_w, ports):
     """Fraction of the light that reaches port i when light first hits rho_0, Goebel eq. 3."""
     f_wall = 1 - sum(f for f, _ in ports)
     return f_i * rho_0 / (1 - rho_w * f_wall - sum(f * rho for f, rho in ports))
+
+
+def curved_sample(f, r, t):
+    """Reflectance and transmittance of the curved sample that acts like a flat one.
+
+    Light leaving a flat sample is spread over the rest of the sphere.  Light leaving a curved
+    one may land on the sample again.
+
+    Returns:
+        (r, t) for diffuse light, and a function that converts (r, t) for the incident beam
+    """
+    flat = np.array([[r, t], [t, r]]) / (1 - f)
+    curved = flat @ np.linalg.inv(np.eye(2) + f * flat)
+    leaves = (np.eye(2) - f * curved) / (1 - f)
+    return *curved[0], lambda r_beam, t_beam: leaves @ [r_beam, t_beam]
+
+
+def pickering_two_spheres(r_sphere, t_sphere, beam, r_d, t_d):
+    """Pickering Table 4, collimated incident light on two spheres.
+
+    Args:
+        r_sphere: reflection sphere
+        t_sphere: transmission sphere with the same kind of baffle
+        beam: (R_c, R_cd, T_c, T_cd) for the incident beam
+        r_d: diffuse reflectance of the curved sample
+        t_d: diffuse transmittance of the curved sample
+
+    Returns:
+        power on the detector in each sphere
+    """
+    r_c, r_cd, t_c, t_cd = beam
+    (m, s, delta, alpha), (m2, s2, delta2, alpha2) = (
+        (x.r_wall, x.sample.a, x.detector.a, x.a_wall) for x in (r_sphere, t_sphere)
+    )
+    v = 1 - (m * alpha + r_d * s)
+    v2 = 1 - (m2 * alpha2 + r_d * s2)
+    t, t2 = s * t_d / v, s2 * t_d / v2
+    if r_sphere.baffle:
+        p = (r_cd + t2 * (t_cd + m2 * t_c)) * m * alpha + m * r_c * (1 - r_d * s)
+        p2 = (t_cd + t * (r_cd + m * r_c)) * m2 * alpha2 + m2 * t_c * (1 - r_d * s2)
+    else:
+        p = m * r_c + r_cd + t2 * (t_cd + m2 * t_c)
+        p2 = m2 * t_c + t_cd + t * (r_cd + m * r_c)
+    return delta / v * p / (1 - t * t2), delta2 / v2 * p2 / (1 - t * t2)
 
 
 def random_sphere(rng):
@@ -151,6 +196,60 @@ class PublishedSphereEquationsTest(unittest.TestCase):
 
             r_wall = (b1 - b2) / (b1 * s1.a_wall - b2 * s2.a_wall)
             np.testing.assert_allclose(r_wall, rho, rtol=1e-9)
+
+    def random_two_spheres(self, baffle, d_detector):
+        """Return two spheres whose detectors do not reflect, and which have no open ports if baffled."""
+        spheres = []
+        for _ in range(2):
+            third = 0 if baffle else self.rng.uniform(5, 50)
+            r_wall = self.rng.uniform(0.6, 0.99)
+            s = iadpython.Sphere(200, 60, d_third=third, d_detector=d_detector, r_detector=0, r_wall=r_wall)
+            s.baffle = baffle
+            spheres.append(s)
+        return iadpython.DoubleSphere(spheres[0], spheres[1])
+
+    def random_two_sphere_sample(self):
+        """Return (r, t) for diffuse light, and scattered and unscattered light for the beam."""
+        r, t, _ = self.rng.dirichlet([1, 1, 1])
+        return r, t, self.rng.dirichlet([1, 1, 1, 1, 1])[:4]
+
+    def test_pickering_without_baffles(self):
+        """Pickering Table 4, two spheres without baffles, with flat sample made curved."""
+        for _ in range(N_SPHERES):
+            double = self.random_two_spheres(False, self.rng.uniform(5, 40))
+            r, t, (r_beam, t_beam, r_u, t_u) = self.random_two_sphere_sample()
+            r_d, t_d, leaving = curved_sample(double.r_sphere.sample.a, r, t)
+            r_cd, t_cd = leaving(r_beam, t_beam)
+
+            # his open transmission port does not matter to the unscattered light that hits the wall
+            args = (r_beam, r, t_beam, t, None, r_u, 0, 0)
+            expected = pickering_two_spheres(double.r_sphere, double.t_sphere, (r_u, r_cd, 0, t_cd), r_d, t_d)
+            actual = double.two_sphere_r(*args), double.two_sphere_t(*args)
+            np.testing.assert_allclose(actual, expected, rtol=1e-11)
+
+            double.t_sphere.third.d = 0
+            double.t_sphere.d = double.t_sphere.d  # updates the area of the wall
+            args = (r_beam, r, t_beam, t, None, r_u, t_u, double.t_sphere.r_wall)
+            expected = pickering_two_spheres(double.r_sphere, double.t_sphere, (r_u, r_cd, t_u, t_cd), r_d, t_d)
+            actual = double.two_sphere_r(*args), double.two_sphere_t(*args)
+            np.testing.assert_allclose(actual, expected, rtol=1e-11)
+
+    def test_pickering_with_baffles(self):
+        """Pickering Table 4, two spheres with baffles, tiny detectors, and no unscattered light.
+
+        His equation loses the light that a baffle keeps from the detector, so the detector
+        must be small.  The terms with unscattered light also count light that comes back
+        through the sample as if the detector could see it, and are not used here.
+        """
+        for _ in range(N_SPHERES):
+            double = self.random_two_spheres(True, 0.02)
+            r, t, (r_beam, t_beam, _, _) = self.random_two_sphere_sample()
+            r_d, t_d, leaving = curved_sample(double.r_sphere.sample.a, r, t)
+            r_cd, t_cd = leaving(r_beam, t_beam)
+
+            expected = pickering_two_spheres(double.r_sphere, double.t_sphere, (0, r_cd, 0, t_cd), r_d, t_d)
+            actual = double.two_sphere_r(r_beam, r, t_beam, t), double.two_sphere_t(r_beam, r, t_beam, t)
+            np.testing.assert_allclose(actual, expected, rtol=1e-5)
 
 
 if __name__ == "__main__":

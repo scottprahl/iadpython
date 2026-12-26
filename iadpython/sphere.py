@@ -214,20 +214,45 @@ class Sphere:
         """
         return self.r_wall * (1 - self.third.a) if self.baffle else 1.0
 
-    def wall_to_sample(self, sample_uru):
-        """Return the light reaching the sample for each unit reflected by the wall beside it."""
-        gain = self.gain(sample_uru, 0)
+    def spread_to_sample(self, sample_uru, third_uru=0):
+        """Return the light reaching the sample for each unit that is reflected in plain view.
+
+        This is for light reflected by the third port or by the wall across from the
+        sample.  Both the sample and the detector can see these places.
+        """
+        gain = self.gain(sample_uru, third_uru)
         if self.baffle:
-            return self.sample.a * self.first_bounce_from_wall() * gain
+            return self.sample.a * gain
         gain = gain / ((1 - self.detector.a) * self._leaves_flat_port(self.detector.a, self.detector.uru))
         return self.sample.a * (1 - self.sample.a) * self.first_bounce(sample_uru) * gain
 
-    def sample_to_sample(self, sample_uru):
+    def wall_to_sample(self, sample_uru):
+        """Return the light reaching the sample for each unit reflected by the wall beside it."""
+        return self.first_bounce_from_wall() * self.spread_to_sample(sample_uru)
+
+    def sample_to_sample(self, sample_uru, third_uru=0):
         """Return the light that comes back to the sample for each unit that leaves it."""
-        returned = self.wall_to_sample(sample_uru)
-        if self.baffle:
-            return returned
-        return self.first_bounce(sample_uru) * (returned - self.sample.a)
+        returned = self.spread_to_sample(sample_uru, third_uru)
+        if not self.baffle:
+            returned = returned - self.sample.a
+        return self.first_bounce(sample_uru, third_uru) * returned
+
+    def third_port(self, f_u=1):
+        """Return the reflectance of the third port when measuring transmission.
+
+        Unscattered light crosses the sphere and is reflected by whatever is in the third
+        port.  A port with no area is part of the wall.  Otherwise it holds the standard
+        for the 100% measurement.  If f_u=0 then it is open when the sample is measured.
+
+        Args:
+            f_u: the fraction of unscattered transmission collected
+
+        Returns:
+            (r_third, r_cal) with the sample in place and with an empty sample port
+        """
+        if self.third.a == 0:
+            return self.r_wall, self.r_wall
+        return (0 if f_u == 0 else self.r_std), self.r_std
 
     def MR(self, sample_ur1, sample_uru=None, R_u=0, f_u=1, f_w=0):
         """
@@ -298,21 +323,7 @@ class Sphere:
         Returns:
             float: The calculated measured transmission (MT) value.
         """
-        if self.third.a == 0:
-            # sample in sample port, third port is always sphere wall
-            r_cal = self.r_wall
-            r_third = self.r_wall
-
-        elif f_u == 0:
-            # sample in sample port, third port is empty except for calibration
-            r_cal = self.r_std
-            r_third = 0
-
-        else:
-            # sample in sample port, third port always has known standard
-            r_cal = self.r_std
-            r_third = self.r_std
-
+        r_third, r_cal = self.third_port(f_u)
         r_first = self.first_bounce(sample_uru, r_third)
 
         ut1_diffuse = sample_ut1 - T_u

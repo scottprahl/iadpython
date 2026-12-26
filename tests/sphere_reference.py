@@ -119,22 +119,33 @@ def one_sphere_mt(sphere, r_std, ut1, uru, t_u=0.0, f_u=1.0):
     return sample / empty
 
 
-def two_sphere_rt(r_sphere, t_sphere, r_std, ur1, ut1, uru, utu, uru_bottom=None, f_wall=0.0):
-    """Measured reflectance and transmittance with the sample between two spheres."""
+def two_sphere_rt(
+    r_sphere, t_sphere, r_std, ur1, ut1, uru, utu, uru_bottom=None, f_wall=0.0, r_u=0.0, t_u=0.0, f_ru=1.0, f_tu=1.0
+):
+    """Measured reflectance and transmittance with the sample between two spheres.
 
-    def signals(r_direct, t_direct, r_diffuse, r_bottom, t_diffuse):
+    Here `ur1` and `ut1` include the unscattered light `r_u` and `t_u`.
+    """
+    if t_sphere.a_third == 0:
+        r_empty = r_sample = t_sphere.r_wall
+    else:
+        r_empty, r_sample = r_std, (r_std if f_tu > 0 else 0.0)
+
+    def signals(r_direct, t_direct, r_diffuse, r_bottom, t_diffuse, specular=0.0, straight=0.0, r_third=0.0):
         leaving = np.zeros((2, 4))
         leaving[0, SAMPLE] = (1 - f_wall) * r_direct
+        leaving[0, WALL] = (1 - f_wall) * specular * r_sphere.r_wall
         leaving[0, r_sphere.beside_sample] += f_wall * r_sphere.r_wall
         leaving[1, SAMPLE] = (1 - f_wall) * t_direct
-        return detected([r_sphere, t_sphere], leaving, [r_diffuse, r_bottom], t_diffuse)
+        leaving[1, THIRD] = (1 - f_wall) * straight * r_third
+        return detected([r_sphere, t_sphere], leaving, [r_diffuse, r_bottom], t_diffuse, [0, r_third])
 
     if uru_bottom is None:
         uru_bottom = uru
-    sample = signals(ur1, ut1, uru, uru_bottom, utu)
+    sample = signals(ur1 - r_u, ut1 - t_u, uru, uru_bottom, utu, f_ru * r_u, f_tu * t_u, r_sample)
     nothing = signals(0, 0, 0, 0, 0)
     standard = signals(r_std, 0, r_std, r_std, 0)
-    empty = signals(0, 1, 0, 0, 1)
+    empty = signals(0, 0, 0, 0, 1, straight=1, r_third=r_empty)
     m_r = r_std * (sample[0] - nothing[0]) / (standard[0] - nothing[0])
     m_t = (sample[1] - nothing[1]) / (empty[1] - nothing[1])
     return m_r, m_t

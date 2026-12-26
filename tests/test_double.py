@@ -3,6 +3,7 @@
 """Tests for sphere object."""
 
 import random
+import itertools
 import unittest
 import numpy as np
 import iadpython
@@ -140,6 +141,44 @@ class TestDoubleSphere(unittest.TestCase):
         self.assertAlmostEqual(m_r, r_calc, delta=4 * r_err)
         self.assertAlmostEqual(m_t, t_calc, delta=4 * t_err)
 
+    def test_photon_measured_rt_with_unscattered_light(self):
+        """Simulated measurements agree when specular and straight-through light is collected or lost."""
+        cases = itertools.product((True, False), ((0, 1), (15, 0), (15, 0.6)))
+        for baffle, (d_third, f_tu) in cases:
+            with self.subTest(baffle=baffle, d_third=d_third, f_tu=f_tu):
+                r_sphere = iadpython.Sphere(60, 25, d_third=10, d_detector=20, r_detector=0.2, r_wall=0.8, r_std=0.9)
+                t_sphere = iadpython.Sphere(
+                    80, 25, d_third=d_third, d_detector=25, r_detector=0.4, r_wall=0.7, r_std=0.95
+                )
+                r_sphere.baffle = t_sphere.baffle = baffle
+                double = iadpython.DoubleSphere(r_sphere, t_sphere)
+                double.f_r = 0.1
+                double.ur1, double.ut1, double.uru, double.utu = 0.3, 0.6, 0.4, 0.5
+                light = {"R_u": 0.1, "T_u": 0.4, "f_ru": 0.7, "f_tu": f_tu}
+                m_r, r_err, m_t, t_err = double.photon_measured_rt(400000, seed=5, **light)
+                r_calc, t_calc = double.measured_rt(0.3, 0.4, 0.6, 0.5, **light)
+                self.assertLess(max(r_err, t_err), 0.006)
+                self.assertAlmostEqual(m_r, r_calc, delta=4 * r_err)
+                self.assertAlmostEqual(m_t, t_calc, delta=4 * t_err)
+
+    def test_black_reflection_sphere_matches_one_sphere(self):
+        """If nothing returns from the reflection sphere then `M_T` is the same as for one sphere."""
+        for baffle, d_third, f_tu in itertools.product((True, False), (0, 12), (0, 0.5, 1)):
+            with self.subTest(baffle=baffle, d_third=d_third, f_tu=f_tu):
+                r_sphere = iadpython.Sphere(100, 25, d_third=10, d_detector=8, r_wall=0)
+                t_sphere = iadpython.Sphere(100, 25, d_third=d_third, d_detector=8, r_wall=0.95, r_std=0.98)
+                t_sphere.baffle = baffle
+                double = iadpython.DoubleSphere(r_sphere, t_sphere)
+                _, m_t = double.measured_rt(0.1, 0.2, 0.7, 0.6, R_u=0.05, T_u=0.3, f_tu=f_tu)
+                self.assertAlmostEqual(m_t, t_sphere.MT(0.7, 0.2, T_u=0.3, f_u=f_tu), places=12)
+
+    def test_open_exit_port_loses_unscattered_light(self):
+        """Nothing is measured for a clear sample when the exit port is open."""
+        t_sphere = iadpython.Sphere(100, 25, d_third=12, d_detector=8, r_wall=0.95, r_std=0.98)
+        double = iadpython.DoubleSphere(iadpython.Sphere(100, 25, d_third=10, d_detector=8), t_sphere)
+        self.assertAlmostEqual(double.measured_rt(0, 0, 1, 1, T_u=1, f_tu=0)[1], 0, places=12)
+        self.assertAlmostEqual(double.measured_rt(0, 0, 1, 1, T_u=1, f_tu=1)[1], 1, places=12)
+
     def test_photons_reject_sample_that_creates_light(self):
         """More light cannot leave the sample than reached it."""
         self.double.uru, self.double.utu = 0.6, 0.5
@@ -209,13 +248,24 @@ class TestDoubleSphere(unittest.TestCase):
         self.assertAlmostEqual(ds.two_sphere_t(ur1, uru, ut1, utu), t_expected, places=12)
 
         r_0 = ds.two_sphere_r(0, 0, 0, 0)
-        t_0 = ds.two_sphere_t(0, 0, 0, 0)
         mr_expected = (
             r_sphere.r_std * (r_expected - r_0) / (ds.two_sphere_r(r_sphere.r_std, r_sphere.r_std, 0, 0) - r_0)
         )
-        mt_expected = (t_expected - t_0) / (ds.two_sphere_t(0, 0, 1, 1) - t_0)
 
-        mr_calc, mt_calc = ds.measured_rt(ur1, uru, ut1, utu)
+        # empty port: all light crosses the second sphere and hits the standard in the third port
+        g = gain_manual(r_sphere, 0.0, 0.0)
+        gp = gain_manual(t_sphere, 0.0, t_sphere.r_std)
+        r_returns = r_sphere.sample.a * r_first * g
+        t_first = 1 / (1 - t_sphere.sample.a)
+        t_uniform = gp * (1 - t_sphere.detector.a * (1 - 0.05)) / (1 - t_sphere.detector.a)
+        t_spread = t_sphere.sample.a * (1 - t_sphere.sample.a) * t_first * t_uniform
+        t_returns = t_first * (t_spread - t_sphere.sample.a)
+        straight = (1 - ds.f_r) * t_sphere.r_std
+        r_returns_twice = r_returns * (ds.f_r * r_sphere.r_wall + t_spread * straight) / (1 - r_returns * t_returns)
+        t_empty = t_sphere.detector.a * gp * (straight + t_first * r_returns_twice)
+        mt_expected = t_expected / t_empty
+
+        mr_calc, mt_calc = ds.measured_rt(ur1, uru, ut1, utu, f_tu=0)
         self.assertAlmostEqual(mr_calc, mr_expected, places=12)
         self.assertAlmostEqual(mt_calc, mt_expected, places=12)
 
@@ -238,14 +288,14 @@ class TestDoubleSphere(unittest.TestCase):
         ur1, ut1, uru, utu = sample.rt()
         nu_inside = iadpython.cos_snell(1, sample.nu_0, sample.n)
         r_u, t_u = iadpython.specular_rt(sample.n_above, sample.n, sample.n_below, sample.b, nu_inside)
-        ur1_calc = max(ur1 - (1 - exp.fraction_of_rc_in_mr) * r_u - exp.ur1_lost, 0.0)
-        ut1_calc = max(ut1 - (1 - exp.fraction_of_tc_in_mt) * t_u - exp.ut1_lost, 0.0)
         uru_calc = max(uru - exp.uru_lost, 0.0)
         utu_calc = max(utu - exp.utu_lost, 0.0)
 
         ds = iadpython.DoubleSphere(r_sphere, t_sphere)
         ds.f_r = exp.f_r
-        expected_r, expected_t = ds.measured_rt(ur1_calc, uru_calc, ut1_calc, utu_calc)
+        expected_r, expected_t = ds.measured_rt(
+            ur1 - exp.ur1_lost, uru_calc, ut1 - exp.ut1_lost, utu_calc, R_u=r_u, T_u=t_u, f_ru=0.91, f_tu=0.83
+        )
         self.assertAlmostEqual(float(m_r), float(expected_r), places=12)
         self.assertAlmostEqual(float(m_t), float(expected_t), places=12)
 
@@ -263,7 +313,7 @@ class TestDoubleSphere(unittest.TestCase):
         mr_std, _ = ds.measured_rt(r_sphere.r_std, r_sphere.r_std, 0.0, 0.0)
         self.assertAlmostEqual(mr_std, r_sphere.r_std, places=12)
 
-        _, mt_std = ds.measured_rt(0.0, 0.0, 1.0, 1.0)
+        _, mt_std = ds.measured_rt(0.0, 0.0, 1.0, 1.0, T_u=1.0)
         self.assertAlmostEqual(mt_std, 1.0, places=12)
 
     def test_mr_mt_wrappers_match_measured_rt(self):
@@ -303,9 +353,15 @@ class TestDoubleSphere(unittest.TestCase):
         exp.fraction_of_rc_in_mr = 1.0
         exp.fraction_of_tc_in_mt = 1.0
 
+        # only scattered light can be lost, so light that goes straight through is still there
+        t_u = np.exp(-sample.b)
+        _, expected_t = iadpython.DoubleSphere(r_sphere, t_sphere).measured_rt(0, 0, t_u, 0, T_u=t_u)
         m_r, m_t = exp.measured_rt()
         self.assertAlmostEqual(float(m_r), 0.0, places=12)
-        self.assertAlmostEqual(float(m_t), 0.0, places=12)
+        self.assertAlmostEqual(float(m_t), expected_t, places=12)
+
+        exp.fraction_of_tc_in_mt = 0.0
+        self.assertAlmostEqual(float(exp.measured_rt()[1]), 0.0, places=12)
 
 
 if __name__ == "__main__":

@@ -80,18 +80,21 @@ def one_sphere_transmittance(baffle, d_third, f_u):
     return _exact(errors, FILLED_PORT_FLOOR if d_third > 0 else FLOOR)
 
 
-def two_spheres(r_baffle, t_baffle):
-    """M_R and M_T together, also when the two faces of the sample differ."""
-    double = iadpython.DoubleSphere(make_sphere(True, r_baffle, 12), make_sphere(False, t_baffle, 8, r_wall=0.9))
+def two_spheres(r_baffle, t_baffle, d_third, f_tu):
+    """M_R and M_T together, also with unscattered light and when the two faces of the sample differ."""
+    double = iadpython.DoubleSphere(make_sphere(True, r_baffle, 12), make_sphere(False, t_baffle, d_third, r_wall=0.9))
     r_geometry, t_geometry = geometry(double.r_sphere), geometry(double.t_sphere)
     errors = []
-    for f_wall, bottom, (ur1, uru, ut1, utu) in itertools.product((0, 0.2), (1, 0.7), SAMPLES):
+    cases = itertools.product((0, 0.2), (1, 0.7), ((0, 0, 1), (0.04, 0.1, 0.6)), SAMPLES)
+    for f_wall, bottom, (r_u, t_u, f_ru), (ur1, uru, ut1, utu) in cases:
         double.f_r = f_wall
+        light = {"r_u": r_u, "t_u": t_u, "f_ru": f_ru, "f_tu": f_tu}
         expected = reference.two_sphere_rt(
-            r_geometry, t_geometry, R_STD, ur1, ut1, uru, utu, uru_bottom=bottom * uru, f_wall=f_wall
+            r_geometry, t_geometry, R_STD, ur1, ut1, uru, utu, uru_bottom=bottom * uru, f_wall=f_wall, **light
         )
-        errors.extend(np.abs(np.subtract(double.measured_rt(ur1, uru, ut1, utu, bottom * uru), expected)))
-    return _exact(errors)
+        actual = double.measured_rt(ur1, uru, ut1, utu, bottom * uru, R_u=r_u, T_u=t_u, f_ru=f_ru, f_tu=f_tu)
+        errors.extend(np.abs(np.subtract(actual, expected)))
+    return _exact(errors, FILLED_PORT_FLOOR if t_baffle and d_third > 0 else FLOOR)
 
 
 def calibration_points(baffle):
@@ -223,8 +226,9 @@ def checks():
             run = partial(one_sphere_transmittance, baffle, d_third, f_u)
             result.append(Check("reference", f"M_T {name}, third port {port}", run))
         for t_baffle, t_name in onoff.items():
-            run = partial(two_spheres, baffle, t_baffle)
-            result.append(Check("reference", f"two spheres, {name} and {t_name}", run))
+            for d_third, f_tu, port in ((0, 1, "covered"), (8, 1, "standard"), (8, 0, "open")):
+                run = partial(two_spheres, baffle, t_baffle, d_third, f_tu)
+                result.append(Check("reference", f"two spheres, {name} and {t_name}, third port {port}", run))
             for f_wall in (0, 0.3):
                 run = partial(photons_through_two_spheres, (baffle, t_baffle), f_wall)
                 title = f"photons in two spheres, {name} and {t_name}, {f_wall:.0%} hits wall first"

@@ -1299,12 +1299,21 @@ class Experiment:
                 lost_ut1 = self.ut1_lost if include_lost else 0.0
                 uru_calc = max(uru_actual, 0.0)
                 utu_calc = max(utu_actual, 0.0)
-                ur1_calc = max(ur1 - (1.0 - self.fraction_of_rc_in_mr) * r_u - lost_ur1, 0.0)
-                ut1_calc = max(ut1 - (1.0 - self.fraction_of_tc_in_mt) * t_u - lost_ut1, 0.0)
+                ur1_calc = max(ur1 - r_u - lost_ur1, 0.0) + r_u
+                ut1_calc = max(ut1 - t_u - lost_ut1, 0.0) + t_u
 
                 d_spheres = iad.DoubleSphere(self.r_sphere, self.t_sphere)
                 d_spheres.f_r = self.f_r
-                m_r, m_t = d_spheres.measured_rt(ur1_calc, uru_calc, ut1_calc, utu_calc)
+                m_r, m_t = d_spheres.measured_rt(
+                    ur1_calc,
+                    uru_calc,
+                    ut1_calc,
+                    utu_calc,
+                    R_u=r_u,
+                    T_u=t_u,
+                    f_ru=self.fraction_of_rc_in_mr,
+                    f_tu=self.fraction_of_tc_in_mt,
+                )
                 return m_r, m_t
 
             if self.num_spheres == 1:
