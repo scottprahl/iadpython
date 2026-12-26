@@ -13,6 +13,7 @@ Releasing a new version (X.Y.Z)
 #    new files must be added to git first
 #    release-check fails if the version is not newer than every tag on github
   make rcheck
+  make note-test-local    # notebooks that need ../iad
 
 # 5. commit so that the tag contains the correct citation
   git commit -m 'release X.Y.Z' iadpython/__init__.py CITATION.cff README.rst CHANGELOG.rst

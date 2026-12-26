@@ -27,6 +27,12 @@ iadc-test:
 	$(MAKE) -C $(IAD_REPO) iad mc_lost lib
 	IAD_REPO=$(abspath $(IAD_REPO)) $(RUN) pytest $(PYTEST_OPTS) -n 8 -m "not slow" tests_iadc
 
+## note-test-local - Run notebooks that note-test skips, except lost light (local only)
+.PHONY: note-test-local
+note-test-local:
+	$(MAKE) -C $(IAD_REPO) lib
+	IAD_REPO=$(abspath $(IAD_REPO)) $(RUN) pytest --verbose -n $(NOTE_JOBS) tests_iadc/local_notebooks.py
+
 # iadplus and iadsum are exact copies of the scripts in the iad repository
 IAD_SCRIPTS     := iadplus iadsum
 
