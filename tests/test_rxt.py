@@ -32,7 +32,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_01(self):
         """Verify m_r measurements read correctly."""
-        filename = os.path.join(data_dir, "basic-A.rxt")
+        filename = os.path.join(data_dir, "basic_A.rxt")
         exp = iadpython.read_rxt(filename)
         print(exp.lambda0)
         self.assertAlmostEqual(exp.m_r[0], 0.299262, delta=1e-5)
@@ -43,7 +43,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_02(self):
         """Verify m_r and m_t measurements read correctly."""
-        filename = os.path.join(data_dir, "basic-B.rxt")
+        filename = os.path.join(data_dir, "basic_B.rxt")
         exp = iadpython.read_rxt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.51485, delta=1e-5)
         self.assertAlmostEqual(exp.m_t[0], 0.19596, delta=1e-5)
@@ -54,7 +54,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_03(self):
         """Verify m_r, m_t, and m_u measurements read correctly."""
-        filename = os.path.join(data_dir, "basic-C.rxt")
+        filename = os.path.join(data_dir, "basic_C.rxt")
         exp = iadpython.read_rxt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.18744, delta=1e-5)
         self.assertAlmostEqual(exp.m_t[0], 0.57620, delta=1e-5)
@@ -66,7 +66,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_04(self):
         """Verify lambda, m_r, m_t read correctly."""
-        filename = os.path.join(data_dir, "sample-A.rxt")
+        filename = os.path.join(data_dir, "sample_A.rxt")
         exp = iadpython.read_rxt(filename)
         self.assertAlmostEqual(exp.lambda0[0], 800)
         self.assertAlmostEqual(exp.m_r[0], 0.16830, delta=1e-5)
@@ -78,7 +78,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_05(self):
         """Verify lambda, m_r read correctly."""
-        filename = os.path.join(data_dir, "sample-B.rxt")
+        filename = os.path.join(data_dir, "sample_B.rxt")
         exp = iadpython.read_rxt(filename)
         self.assertAlmostEqual(exp.lambda0[0], 800)
         self.assertAlmostEqual(exp.m_r[0], 0.16830, delta=1e-5)
@@ -203,35 +203,35 @@ _GRID_CONFIGS = [
 ]
 
 _GRID_POLICY_FILES = [
-    "sample-D.rxt",
-    "sample-E.rxt",
-    "sample-G.rxt",
-    "basic-B.rxt",
-    "basic-C.rxt",
-    "basic-D.rxt",
-    "basic-E.rxt",
-    "sample-A.rxt",
-    "sample-C.rxt",
+    "sample_D.rxt",
+    "sample_E.rxt",
+    "sample_G.rxt",
+    "basic_B.rxt",
+    "basic_C.rxt",
+    "basic_D.rxt",
+    "basic_E.rxt",
+    "sample_A.rxt",
+    "sample_C.rxt",
 ]
 
 _STAGE_A_SAMPLE_FILES = [
-    "sample-A.rxt",
-    "sample-B.rxt",
-    "sample-C.rxt",
-    "sample-D.rxt",
-    "sample-E.rxt",
-    "sample-F.rxt",
-    "sample-G.rxt",
+    "sample_A.rxt",
+    "sample_B.rxt",
+    "sample_C.rxt",
+    "sample_D.rxt",
+    "sample_E.rxt",
+    "sample_F.rxt",
+    "sample_G.rxt",
 ]
 
 # Files that have integrating-sphere configs (num_spheres > 0) and are
 # therefore candidates for MC lost-light correction.
 _MC_SAMPLE_FILES = [
-    "sample-C.rxt",
-    "sample-D.rxt",
-    "sample-E.rxt",
-    "sample-F.rxt",
-    "sample-G.rxt",
+    "sample_C.rxt",
+    "sample_D.rxt",
+    "sample_E.rxt",
+    "sample_F.rxt",
+    "sample_G.rxt",
 ]
 
 _FIRST_MC_PHOTONS = 100_000
@@ -432,7 +432,7 @@ def run_grid_comparison():
 
 
 def run_stage_a_report():
-    """Print a no-MC Stage A report for `sample-A` through `sample-G`."""
+    """Print a no-MC Stage A report for `sample_A` through `sample_G`."""
     hdr = (
         f"{'row':>4s}  {'search':8s}  {'ref':10s}  {'grid':8s}  {'dist':8s}  "
         f"{'first a':7s}  {'first b':7s}  {'first g':7s}"
@@ -530,13 +530,13 @@ class TestRXTStageA(unittest.TestCase):
 
     def test_stage_a_reference_classification(self):
         """All sample references with baselines should now be no-MC references."""
-        self.assertEqual(_reference_kind("sample-C.rxt"), "no-mc")
-        self.assertEqual(_reference_kind("sample-D.rxt"), "no-mc")
-        self.assertEqual(_reference_kind("sample-E.rxt"), "no-mc")
-        self.assertEqual(_reference_kind("sample-G.rxt"), "no-mc")
+        self.assertEqual(_reference_kind("sample_C.rxt"), "no-mc")
+        self.assertEqual(_reference_kind("sample_D.rxt"), "no-mc")
+        self.assertEqual(_reference_kind("sample_E.rxt"), "no-mc")
+        self.assertEqual(_reference_kind("sample_G.rxt"), "no-mc")
 
     def test_stage_a_sample_sweep_smoke_without_mc(self):
-        """Sample-A through sample-G should converge through the no-MC path."""
+        """sample_A through sample_G should converge through the no-MC path."""
         for fname in _STAGE_A_SAMPLE_FILES:
             exp_base = iadpython.read_rxt(os.path.join(data_dir, fname))
             for index in _row_indices_for_smoke(exp_base):
@@ -561,20 +561,20 @@ class TestRXTStageA(unittest.TestCase):
                 self.assertAlmostEqual(point.sample.mu_sp(), ref.musp[i], delta=delta_mu_sp)
 
     def test_sample_d_no_mc_coefficients_match_c_reference(self):
-        """Python no-MC inversion for sample-D should match C iad -M 0 within tolerance."""
-        self._run_no_mc_coeff_comparison("sample-D.rxt", delta_mu_a=0.008, delta_mu_sp=0.02)
+        """Python no-MC inversion for sample_D should match C iad -M 0 within tolerance."""
+        self._run_no_mc_coeff_comparison("sample_D.rxt", delta_mu_a=0.008, delta_mu_sp=0.02)
 
     def test_sample_e_no_mc_coefficients_match_c_reference(self):
-        """Python no-MC inversion for sample-E should match C iad -M 0 within tolerance."""
-        self._run_no_mc_coeff_comparison("sample-E.rxt", delta_mu_a=0.008, delta_mu_sp=0.02)
+        """Python no-MC inversion for sample_E should match C iad -M 0 within tolerance."""
+        self._run_no_mc_coeff_comparison("sample_E.rxt", delta_mu_a=0.008, delta_mu_sp=0.02)
 
     def test_sample_g_no_mc_coefficients_match_c_reference(self):
-        """Python no-MC inversion for sample-G should match C iad -M 0 within tolerance."""
-        self._run_no_mc_coeff_comparison("sample-G.rxt", delta_mu_a=0.008, delta_mu_sp=0.02)
+        """Python no-MC inversion for sample_G should match C iad -M 0 within tolerance."""
+        self._run_no_mc_coeff_comparison("sample_G.rxt", delta_mu_a=0.008, delta_mu_sp=0.02)
 
     def test_basic_c_row_3_coarse_agrid_closure_finds_the_interior_basin(self):
         """Coarse AGrid should fill the missing local cross-combinations for row 3."""
-        exp_base = iadpython.read_rxt(os.path.join(data_dir, "basic-C.rxt"))
+        exp_base = iadpython.read_rxt(os.path.join(data_dir, "basic_C.rxt"))
         point = _scalar_exp_at(exp_base, 3)
         result = _run_config(
             point,

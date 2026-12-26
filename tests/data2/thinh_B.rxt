@@ -1,7 +1,7 @@
 IAD1  # Must be first four characters
 
 # Data from Thanh Phan, Beckman Laser Institute
-# streamlined version of thinh-A.rxt
+# streamlined version of thinh_A.rxt
 
 1.38   # Index of refraction of the sample 
 1.00   # Index of refraction of the top and bottom slides 

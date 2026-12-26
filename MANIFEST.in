@@ -15,7 +15,7 @@ recursive-include tests/data *.rxt *.txt
 # output from iad, iadp, and iadplus
 prune tests/data2
 exclude tests/test_rxt2.py tests/bench_mc_simplex.py
-recursive-exclude tests *-iadc.txt *-iadp.txt *.txt.txt
+recursive-exclude tests *[-_]iadc.txt *[-_]iadp.txt *.txt.txt
 prune tests/*-notebook
 prune tests/data/*-notebook
 prune tests/iad-problems

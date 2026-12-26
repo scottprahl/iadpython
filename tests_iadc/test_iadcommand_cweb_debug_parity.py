@@ -97,7 +97,7 @@ class CwebDebugParityTest(unittest.TestCase):
 
     def test_zero_sphere_has_no_debug_table(self):
         """Neither program shows lost light when there is no sphere to lose it."""
-        source = REPO_ROOT / "tests" / "data" / "basic-D.rxt"
+        source = REPO_ROOT / "tests" / "data" / "basic_D.rxt"
         with tempfile.TemporaryDirectory() as tmpdir:
             sample_file = pathlib.Path(tmpdir) / source.name
             sample_file.write_text(_single_data_row(source), encoding="utf-8")
@@ -107,11 +107,11 @@ class CwebDebugParityTest(unittest.TestCase):
 
     def test_one_sphere_debug_table_matches_iad(self):
         """One sphere debug table matches iad."""
-        self.assertDebugTableParity("sample-C.rxt")
+        self.assertDebugTableParity("sample_C.rxt")
 
     def test_two_sphere_debug_table_matches_iad(self):
         """Two sphere debug table matches iad."""
-        self.assertDebugTableParity("sample-E.rxt")
+        self.assertDebugTableParity("sample_E.rxt")
 
 
 if __name__ == "__main__":

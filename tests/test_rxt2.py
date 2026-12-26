@@ -2,7 +2,7 @@
 """Tests for data2/*.rxt files — second batch of real-data validation.
 
 Covers all files in tests/data2/ that are not already tested in test_rxt.py.
-Files already covered by test_rxt.py (basic-A–E, sample-A–G) are skipped.
+Files already covered by test_rxt.py (basic_A–E, sample_A–G) are skipped.
 
 Run convergence report::
 
@@ -22,63 +22,63 @@ data2_dir = os.path.join(test_dir, "data2")
 # Already covered by test_rxt.py — skip to avoid duplication.
 _ALREADY_TESTED = frozenset(
     [
-        "basic-A.rxt",
-        "basic-B.rxt",
-        "basic-C.rxt",
-        "basic-D.rxt",
-        "basic-E.rxt",
-        "sample-A.rxt",
-        "sample-B.rxt",
-        "sample-C.rxt",
-        "sample-D.rxt",
-        "sample-E.rxt",
-        "sample-F.rxt",
-        "sample-G.rxt",
+        "basic_A.rxt",
+        "basic_B.rxt",
+        "basic_C.rxt",
+        "basic_D.rxt",
+        "basic_E.rxt",
+        "sample_A.rxt",
+        "sample_B.rxt",
+        "sample_C.rxt",
+        "sample_D.rxt",
+        "sample_E.rxt",
+        "sample_F.rxt",
+        "sample_G.rxt",
     ]
 )
 
 # New files that have matching .txt references and are expected to converge.
 # x_bad_data is tested separately because some of its rows have invalid inputs.
-# terse-A is tested separately because the C .txt has no data rows.
+# terse_A is tested separately because the C .txt has no data rows.
 _SMOKE_FILES = [
-    "510nm-phantom.rxt",
-    "basic-F.rxt",
+    "510nm_phantom.rxt",
+    "basic_F.rxt",
     "d=746nm_0.90%_2mm.rxt",
     "double.rxt",
     "example2.rxt",
-    "fairway-A.rxt",
-    "fairway-B.rxt",
-    "fairway-C.rxt",
-    "fairway-D.rxt",
-    "fairway-E.rxt",
-    "il-A.rxt",
-    "il-B.rxt",
-    "il-C.rxt",
-    "ink-A.rxt",
-    "ink-B.rxt",
-    "ink-C.rxt",
-    "kenlee-A.rxt",
-    "kenlee-B.rxt",
-    "kenlee-C.rxt",
+    "fairway_A.rxt",
+    "fairway_B.rxt",
+    "fairway_C.rxt",
+    "fairway_D.rxt",
+    "fairway_E.rxt",
+    "il_A.rxt",
+    "il_B.rxt",
+    "il_C.rxt",
+    "ink_A.rxt",
+    "ink_B.rxt",
+    "ink_C.rxt",
+    "kenlee_A.rxt",
+    "kenlee_B.rxt",
+    "kenlee_C.rxt",
     "mayna.rxt",
     "newton.rxt",
     "royston1.rxt",
     "royston2.rxt",
-    "royston3-A.rxt",
-    "royston3-B.rxt",
-    "royston3-C.rxt",
-    "royston3-D.rxt",
-    "royston3-E.rxt",
-    "royston9-A.rxt",
-    "royston9-B.rxt",
-    "royston9-C.rxt",
-    "royston9-D.rxt",
-    "terse-A.rxt",
-    "terse-B.rxt",
+    "royston3_A.rxt",
+    "royston3_B.rxt",
+    "royston3_C.rxt",
+    "royston3_D.rxt",
+    "royston3_E.rxt",
+    "royston9_A.rxt",
+    "royston9_B.rxt",
+    "royston9_C.rxt",
+    "royston9_D.rxt",
+    "terse_A.rxt",
+    "terse_B.rxt",
     "tio2_vis.rxt",
     "ville1.rxt",
-    "vio-A.rxt",
-    "vio-B.rxt",
+    "vio_A.rxt",
+    "vio_B.rxt",
 ]
 
 _PHOTON_RE = re.compile(r"Photons used to estimate lost light =\s*(\d+)")
@@ -237,7 +237,7 @@ class TestData2NoMCCoefficients(unittest.TestCase):
     Only tio2_vis.rxt is included here: it was generated with ``iad -M 0``
     and no other special flags, so Python and C should agree closely.
 
-    fairway-A and fairway-E were generated with ``-c 0 -M 0``.  The ``-c 0``
+    fairway_A and fairway_E were generated with ``-c 0 -M 0``.  The ``-c 0``
     flag sets ``fraction_of_rc_in_mr = 0``, which is not encoded in the .rxt
     file and is not applied by ``read_rxt``, so coefficient comparison against
     those references is not meaningful.

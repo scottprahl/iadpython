@@ -1,7 +1,7 @@
-docs/1sphere-examples.ipynb
-docs/2sphere-gain-derivation.ipynb
-docs/2sphere-gain-testing.ipynb
-docs/ad-basics.ipynb
-docs/lost-light-variance-reduction.ipynb
+docs/1sphere_examples.ipynb
+docs/2sphere_gain_derivation.ipynb
+docs/2sphere_gain_testing.ipynb
+docs/ad_basics.ipynb
+docs/lost_light_variance_reduction.ipynb
 docs/mc_convergence.ipynb
 docs/performance.ipynb

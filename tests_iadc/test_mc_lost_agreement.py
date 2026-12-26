@@ -210,12 +210,12 @@ class McLostAgreementTest(unittest.TestCase):
                 )
 
     def test_one_sphere_sample_C(self):
-        """One-sphere Python/C agreement on sample-C.rxt (M_R + M_T, 20 wavelengths)."""
-        self._check_agreement("sample-C.rxt", num_spheres=1)
+        """One-sphere Python/C agreement on sample_C.rxt (M_R + M_T, 20 wavelengths)."""
+        self._check_agreement("sample_C.rxt", num_spheres=1)
 
     def test_two_sphere_sample_E(self):
-        """Two-sphere Python/C agreement on sample-E.rxt (M_R + M_T, 20 wavelengths)."""
-        self._check_agreement("sample-E.rxt", num_spheres=2)
+        """Two-sphere Python/C agreement on sample_E.rxt (M_R + M_T, 20 wavelengths)."""
+        self._check_agreement("sample_E.rxt", num_spheres=2)
 
 
 if __name__ == "__main__":

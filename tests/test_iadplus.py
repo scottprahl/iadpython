@@ -31,10 +31,10 @@ def run_iadsum(*args):
 @pytest.fixture(name="rxt")
 def fixture_rxt(tmp_path):
     """Copy a small file of measurements to a temporary directory."""
-    return pathlib.Path(shutil.copy(DATA / "basic-A.rxt", tmp_path / "basic_A.rxt"))
+    return pathlib.Path(shutil.copy(DATA / "basic_A.rxt", tmp_path / "basic_A.rxt"))
 
 
-@pytest.mark.parametrize("name", ["basic-A", "sample-C", "sample-E"])
+@pytest.mark.parametrize("name", ["basic_A", "sample_C", "sample_E"])
 def test_html_report(tmp_path, name):
     """Files with zero, one, and two spheres give complete reports."""
     text = (DATA / f"{name}.rxt").read_text(encoding="utf-8")

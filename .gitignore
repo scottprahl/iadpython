@@ -36,8 +36,8 @@ iadp
 tests/.ipynb_checkpoints/
 tests/iad-problems/
 # output from iad and iadp
-tests/**/*-iadc.txt
-tests/**/*-iadp.txt
+tests/**/*[-_]iadc.txt
+tests/**/*[-_]iadp.txt
 tests/**/*.txt.txt
 
 uv.lock

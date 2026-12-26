@@ -4,43 +4,43 @@
    :caption: Adding-Doubling
    :hidden:
 
-   ad-basics
+   ad_basics
 
-   ad-quadrature
+   ad_quadrature
 
-   ad-redistribution
+   ad_redistribution
 
-   ad-thin
+   ad_thin
 
-   ad-sample
+   ad_sample
 
-   no-sphere-calc
+   no_sphere_calc
 
 .. toctree::
    :caption: Single Integrating Spheres
    :hidden:
 
-   1sphere-basics.ipynb
+   1sphere_basics.ipynb
 
-   1sphere-gain-graphs.ipynb
+   1sphere_gain_graphs.ipynb
 
-   1sphere-measurements.ipynb
+   1sphere_measurements.ipynb
 
-   1sphere-examples.ipynb
+   1sphere_examples.ipynb
 
-   1sphere-gain-derivation.ipynb
+   1sphere_gain_derivation.ipynb
 
-   1sphere-gain-testing.ipynb
+   1sphere_gain_testing.ipynb
 
-   1sphere-random-points.ipynb
+   1sphere_random_points.ipynb
 
 .. toctree::
    :caption: Double Integrating Spheres
    :hidden:
 
-   2sphere-gain-derivation.ipynb
+   2sphere_gain_derivation.ipynb
 
-   2sphere-gain-testing.ipynb
+   2sphere_gain_testing.ipynb
 
 .. toctree::
    :caption: Measurements
@@ -50,17 +50,17 @@
 
    impossible
 
-   low-absorbing-samples
+   low_absorbing_samples
 
 .. toctree::
    :caption: Inverse Calculations
    :hidden:
 
-   show-grid
+   show_grid
 
    adaptive_grid
 
-   lost-light-variance-reduction
+   lost_light_variance_reduction
 
    mc_convergence
 

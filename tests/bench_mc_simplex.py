@@ -16,7 +16,7 @@ iterations and evaluations than the simpler fixed-small-simplex approach.
 
 Example::
 
-    uv run python tests/bench_mc_simplex.py --mc 2 sample-E.rxt --photons=2000
+    uv run python tests/bench_mc_simplex.py --mc 2 sample_E.rxt --photons=2000
 """
 
 from __future__ import annotations
@@ -35,49 +35,49 @@ import iadpython
 TEST_DIR = pathlib.Path(__file__).resolve().parent
 DATA_DIR = TEST_DIR
 MC_SAMPLE_FILES = [
-    "data/sample-C.rxt",
-    "data/sample-D.rxt",
-    "data/sample-E.rxt",
-    "data/sample-F.rxt",
-    "data/sample-G.rxt",
-    "data2/510nm-phantom.rxt",
-    "data2/basic-F.rxt",
+    "data/sample_C.rxt",
+    "data/sample_D.rxt",
+    "data/sample_E.rxt",
+    "data/sample_F.rxt",
+    "data/sample_G.rxt",
+    "data2/510nm_phantom.rxt",
+    "data2/basic_F.rxt",
     "data2/d=746nm_0.90%_2mm.rxt",
     "data2/double.rxt",
     "data2/example2.rxt",
-    "data2/fairway-A.rxt",
-    "data2/fairway-B.rxt",
-    "data2/fairway-C.rxt",
-    "data2/fairway-D.rxt",
-    "data2/fairway-E.rxt",
-    "data2/il-A.rxt",
-    "data2/il-B.rxt",
-    "data2/il-C.rxt",
-    "data2/ink-A.rxt",
-    "data2/ink-B.rxt",
-    "data2/ink-C.rxt",
-    "data2/kenlee-A.rxt",
-    "data2/kenlee-B.rxt",
-    "data2/kenlee-C.rxt",
+    "data2/fairway_A.rxt",
+    "data2/fairway_B.rxt",
+    "data2/fairway_C.rxt",
+    "data2/fairway_D.rxt",
+    "data2/fairway_E.rxt",
+    "data2/il_A.rxt",
+    "data2/il_B.rxt",
+    "data2/il_C.rxt",
+    "data2/ink_A.rxt",
+    "data2/ink_B.rxt",
+    "data2/ink_C.rxt",
+    "data2/kenlee_A.rxt",
+    "data2/kenlee_B.rxt",
+    "data2/kenlee_C.rxt",
     "data2/mayna.rxt",
     "data2/newton.rxt",
     "data2/royston1.rxt",
     "data2/royston2.rxt",
-    "data2/royston3-A.rxt",
-    "data2/royston3-B.rxt",
-    "data2/royston3-C.rxt",
-    "data2/royston3-D.rxt",
-    "data2/royston3-E.rxt",
-    "data2/royston9-A.rxt",
-    "data2/royston9-B.rxt",
-    "data2/royston9-C.rxt",
-    "data2/royston9-D.rxt",
-    "data2/terse-A.rxt",
-    "data2/terse-B.rxt",
+    "data2/royston3_A.rxt",
+    "data2/royston3_B.rxt",
+    "data2/royston3_C.rxt",
+    "data2/royston3_D.rxt",
+    "data2/royston3_E.rxt",
+    "data2/royston9_A.rxt",
+    "data2/royston9_B.rxt",
+    "data2/royston9_C.rxt",
+    "data2/royston9_D.rxt",
+    "data2/terse_A.rxt",
+    "data2/terse_B.rxt",
     "data2/tio2_vis.rxt",
     "data2/ville1.rxt",
-    "data2/vio-A.rxt",
-    "data2/vio-B.rxt",
+    "data2/vio_A.rxt",
+    "data2/vio_B.rxt",
 ]
 G_BOUND_EPS = iadpython.iad.G_BOUND_EPS
 
@@ -617,7 +617,7 @@ def parse_args():
     parser.add_argument(
         "filters",
         nargs="*",
-        help="optional file filters such as sample-E or sample-E.rxt",
+        help="optional file filters such as sample_E or sample_E.rxt",
     )
     return parser.parse_args()
 

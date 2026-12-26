@@ -140,14 +140,14 @@ class TestIadFile(unittest.TestCase):
 
     def test_valid_arguments(self):
         """Simple test."""
-        test_args = ["iadcommand.py", "data/basic-A.rxt"]
+        test_args = ["iadcommand.py", "data/basic_A.rxt"]
         with self.assertRaises(SystemExit):
             with patch("sys.argv", test_args):
                 iadcommand.main()
 
     def test_wavelength_rxt_file_runs(self):
         """Process wavelength-based .rxt data without lambda truth-value errors."""
-        sample_file = os.path.join(current_dir, "data", "sample-A.rxt")
+        sample_file = os.path.join(current_dir, "data", "sample_A.rxt")
         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as handle:
             out_file = handle.name
         test_args = ["iadcommand.py", sample_file, "-o", out_file]
@@ -653,7 +653,7 @@ class TestIadFile(unittest.TestCase):
 
     def test_bad_output_path_exits_cleanly(self):
         """Invalid output path should report an error, not crash on closed stdout."""
-        sample_file = os.path.join(current_dir, "data", "basic-A.rxt")
+        sample_file = os.path.join(current_dir, "data", "basic_A.rxt")
         with tempfile.NamedTemporaryFile() as handle:
             bad_out = os.path.join(handle.name, "output.txt")
             test_args = ["iadcommand.py", sample_file, "-o", bad_out]
@@ -1175,7 +1175,7 @@ class TestIadSingle(unittest.TestCase):
 
     def test_wavelength_limits_filter_file_output(self):
         """`-l` should keep only wavelengths within the requested interval."""
-        sample_file = os.path.join(current_dir, "data", "sample-A.rxt")
+        sample_file = os.path.join(current_dir, "data", "sample_A.rxt")
         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as handle:
             out_file = handle.name
         test_args = ["iadcommand.py", sample_file, "-l", "850 900", "-o", out_file]
@@ -1193,16 +1193,16 @@ class TestIadSingle(unittest.TestCase):
 
     def test_grid_generation_writes_grid_file(self):
         """`-J` should emit a `.grid` file next to the input/output target."""
-        source = os.path.join(current_dir, "data", "basic-A.rxt")
+        source = os.path.join(current_dir, "data", "basic_A.rxt")
         with tempfile.TemporaryDirectory() as tmpdir:
-            input_copy = os.path.join(tmpdir, "basic-A.rxt")
+            input_copy = os.path.join(tmpdir, "basic_A.rxt")
             shutil.copyfile(source, input_copy)
             test_args = ["iadcommand.py", input_copy, "-J"]
             with patch("sys.argv", test_args):
                 with self.assertRaises(SystemExit) as cm:
                     iadcommand.main()
             self.assertEqual(cm.exception.code, 0)
-            grid_file = os.path.join(tmpdir, "basic-A.grid")
+            grid_file = os.path.join(tmpdir, "basic_A.grid")
             self.assertTrue(os.path.exists(grid_file))
             with open(grid_file, encoding="utf-8") as fh:
                 contents = fh.read()

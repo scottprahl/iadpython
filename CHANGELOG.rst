@@ -17,6 +17,7 @@ Changelog for ``iadpython`` package
 * look for ``mc_lost`` and ``libiad`` in the ``iad`` repository next to this one, or in ``IAD_REPO``
 * fix ``iadplus`` and ``iadsum`` after a plain install, by adding ``nbformat`` as a dependency
 * add ``agrid``, ``double``, ``mc_lost``, ``port``, ``rxt``, and ``txt`` to the API documentation
+* use underscores instead of hyphens in the names of all notebooks, images, and test files
 * align build, packaging, CI, and docs infrastructure with miepython patterns
 * move JupyterLite configuration into package-managed location
 * integrate adaptive AGrid warm starts for inverse-search acceleration
