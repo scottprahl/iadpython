@@ -492,7 +492,7 @@ class Sphere:
             if r > 0:
                 return np.array([x, y, z]) * (self.d / 2) / r
 
-    def do_one_photon(self, double=False, weight=1):
+    def do_one_photon(self, double=False, weight=1, start=None):
         """
         Bounce photon inside sphere until it leaves.
 
@@ -500,77 +500,62 @@ class Sphere:
         the sample port (transmitted/absorbed by the sample), or be absorbed
         by the sphere walls.
 
-        This routine keeps propagating a photon until the weight drops to zero
-        unless double is True
+        The sample and detector are flat, so light leaving one of them cannot land
+        on it again.  A baffle between them is treated as part of the wall.
 
-        If double is True then
+        Args:
+            double: when True, a photon that is not reflected by the sample stops there
+                so that the caller can decide if it is transmitted or absorbed.
+            weight: weight of the photon at the start
+            start: the kind of port that the photon leaves first (default is the sample)
+
+        Returns:
+            (detected, transmitted, bounces) where transmitted is the weight of a photon
+            that was not reflected by the sample.  Light can be detected before that.
         """
         bounces = 0
         detected = 0
         transmitted = 0
+        flat = (iad.PortType.SAMPLE, iad.PortType.DETECTOR)
 
-        # photon is launched from sample
-        last_location = iad.PortType.SAMPLE
-        #        R = self.d/2
+        last_location = iad.PortType.SAMPLE if start is None else start
         while weight > 0:
-
-            # lastx = self.x
-            # lasty = self.y
-            # lastz = self.z
             self.x, self.y, self.z = self.uniform()
 
             if self.detector.hit():
-                # avoid hitting self
-                if last_location == iad.PortType.DETECTOR:
-                    continue
-
-                # sample --> detector prohibited
-                if last_location == iad.PortType.SAMPLE and self.baffle:
-                    continue
-
-                #                vx=self.x-lastx
-                #                vy=self.y-lasty
-                #                vz=self.z-lastz
-                #                RR = np.sqrt(vx*vx+vy*vy+vz*vz)
-                #                print("n = [%5.2f, %5.2f, %5.2f]" % (self.x/R, self.y/R, self.z/R))
-                #                print("v = [%5.2f, %5.2f, %5.2f]" % (vx/RR, vy/RR, vz/RR))
-                #                costheta = abs((vx * self.x) + (vy * self.y) + (vz * self.z))/R/RR
-                #                print(costheta)
-
-                # record detected light and update weight
-                d_transmitted = weight * (1 - self.detector.uru)
-                detected += d_transmitted
-                weight -= d_transmitted
-                last_location = iad.PortType.DETECTOR
-
+                location = iad.PortType.DETECTOR
             elif self.sample.hit():
-                # avoid hitting self
-                if last_location == iad.PortType.SAMPLE:
-                    continue
-
-                # detector --> sample prohibited
-                if last_location == iad.PortType.DETECTOR and self.baffle:
-                    continue
-
-                last_location = iad.PortType.SAMPLE
-                if not double:
-                    weight *= self.sample.uru  # photon stays in sphere
-                else:
-                    # in a double sphere setup, the photon may pass into the second sphere
-                    # the photon continues with equal weight if it is reflected
-                    # otherwise the photon wil be absorbed or transmitted.
-                    if random.random() > self.sample.uru:
-                        transmitted = weight
-                        weight = 0
-
+                location = iad.PortType.SAMPLE
             elif self.third.hit():
-                weight *= self.third.uru
-                last_location = iad.PortType.THIRD
-
+                location = iad.PortType.THIRD
             else:
-                # must have hit wall
+                location = iad.PortType.WALL
+
+            if location in flat:
+                # flat surfaces cannot see themselves
+                if location == last_location:
+                    continue
+
+                # the baffle is in the way
+                if self.baffle and last_location in flat:
+                    location = iad.PortType.WALL
+
+            if location == iad.PortType.DETECTOR:
+                absorbed = weight * (1 - self.detector.uru)
+                detected += absorbed
+                weight -= absorbed
+            elif location == iad.PortType.SAMPLE:
+                if not double:
+                    weight *= self.sample.uru
+                elif random.random() >= self.sample.uru:
+                    transmitted = weight
+                    weight = 0
+            elif location == iad.PortType.THIRD:
+                weight *= self.third.uru
+            else:
                 weight *= self.r_wall
-                last_location = iad.PortType.WALL
+
+            last_location = location
 
             if 0 < weight < 1e-4:
                 if random.random() < 0.1:

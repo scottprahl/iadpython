@@ -10,6 +10,8 @@ Changelog for ``iadpython`` package
 * use the curved area of each sphere port instead of the flat area of its opening (matters for large ports)
 * fix port areas after changing the diameter of a sphere
 * fix photon simulations after changing a port diameter, which made the port much too small
+* fix two-sphere photon simulations, which let too little light through the sample and lost some detected light
+* follow many photons at once in ``DoubleSphere.do_N_photons()``, and add ``DoubleSphere.photon_measured_rt()``
 * fix searches that stopped at zero absorption for measurements that can be matched exactly
 * fix ``w`` columns in ``.rxt`` files, which set only the reflection sphere wall when there was no ``W`` column
 * ``iadp`` marks a row that is out of range (``r``, ``R``, ``t``, ``T``) or has impossible ports (``P``) and continues

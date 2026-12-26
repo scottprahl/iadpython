@@ -4,6 +4,7 @@
 
 import random
 import unittest
+import numpy as np
 import iadpython
 
 
@@ -63,10 +64,11 @@ class TestDoubleSphere(unittest.TestCase):
         self.double.ut1 = 1
         self.double.uru = self.double.ur1
         self.double.utu = self.double.ut1
-        N = 1000
-        r, _, t, _ = self.double.do_N_photons(N)
-        self.assertAlmostEqual(r, 0.5, delta=0.06)
-        self.assertAlmostEqual(t, 0.5, delta=0.06)
+        r, r_err, t, t_err = self.double.do_N_photons(100000, seed=1)
+        self.assertLess(r_err, 0.002)
+        self.assertAlmostEqual(r, self.double.two_sphere_r(0, 0, 1, 1), delta=4 * r_err)
+        self.assertAlmostEqual(t, self.double.two_sphere_t(0, 0, 1, 1), delta=4 * t_err)
+        self.assertAlmostEqual(r + t, 1, places=5)  # nothing else absorbs light
 
     def test_mirror_sample(self):
         """Light passes unhindered between spheres."""
@@ -96,6 +98,55 @@ class TestDoubleSphere(unittest.TestCase):
         r, _, t, _ = self.double.do_N_photons(N)
         self.assertAlmostEqual(r, 1.0, places=5)
         self.assertAlmostEqual(t, 0.0, places=5)
+
+    def test_photons_with_reflecting_sample(self):
+        """A photon that is not reflected is transmitted with probability utu/(1-uru)."""
+        self.double.ur1, self.double.ut1 = 0, 1
+        self.double.uru, self.double.utu = 0.9, 0.1  # nothing absorbs light except the detectors
+        light = np.array([self.double.do_one_photon() for _ in range(500)])
+        np.testing.assert_allclose(light.sum(axis=1), 1, atol=1e-9)
+        light = self.double._follow_photons(500, np.random.default_rng(1), (0, 0.9, 1, 0.1))
+        np.testing.assert_allclose(light.sum(axis=0), 1, atol=1e-9)
+
+    def test_photons_keep_light_detected_before_crossing(self):
+        """Light absorbed by a reflecting detector counts even if the rest goes to the other sphere."""
+        spheres = [iadpython.Sphere(100, 60, d_detector=50, r_detector=0.5, r_wall=1) for _ in range(2)]
+        double = iadpython.DoubleSphere(*spheres)
+        double.ur1, double.ut1, double.uru, double.utu = 1, 0, 0, 1
+        light = np.array([double.do_one_photon() for _ in range(1000)])
+        light = np.vstack([light, double._follow_photons(1000, np.random.default_rng(1), (1, 0, 0, 1)).T])
+        # tiny weights are ended at random, so the sum is 1 only on average
+        np.testing.assert_allclose(light.sum(axis=1), 1, atol=0.05)
+        self.assertGreater(np.sum(np.all(light > 0, axis=1)), 500)
+
+    def test_photons_with_one_sphere_used_twice(self):
+        """The same Sphere object can describe both spheres."""
+        s = iadpython.Sphere(100, 30, d_detector=10, r_wall=0.9)
+        double = iadpython.DoubleSphere(s, s)
+        double.ur1, double.ut1, double.uru, double.utu = 0, 1, 0, 0
+        for _ in range(100):
+            self.assertEqual(double.do_one_photon()[0], 0)  # all light is in the transmission sphere
+
+    def test_photon_measured_rt(self):
+        """Simulated `M_R` and `M_T` agree with the equations when the sample faces differ."""
+        r_sphere = iadpython.Sphere(60, 25, d_third=10, d_detector=20, r_detector=0.2, r_wall=0.8, r_std=0.9)
+        t_sphere = iadpython.Sphere(80, 25, d_third=15, d_detector=25, r_detector=0.4, r_wall=0.7)
+        double = iadpython.DoubleSphere(r_sphere, t_sphere)
+        double.f_r = 0.2
+        double.ur1, double.ut1, double.uru, double.utu = 0.4, 0.3, 0.5, 0.4
+        m_r, r_err, m_t, t_err = double.photon_measured_rt(300000, seed=3, uru_t=0.2)
+        r_calc, t_calc = double.measured_rt(0.4, 0.5, 0.3, 0.4, uru_t=0.2)
+        self.assertLess(max(r_err, t_err), 0.004)
+        self.assertAlmostEqual(m_r, r_calc, delta=4 * r_err)
+        self.assertAlmostEqual(m_t, t_calc, delta=4 * t_err)
+
+    def test_photons_reject_sample_that_creates_light(self):
+        """More light cannot leave the sample than reached it."""
+        self.double.uru, self.double.utu = 0.6, 0.5
+        with self.assertRaises(ValueError):
+            self.double.do_one_photon()
+        with self.assertRaises(ValueError):
+            self.double.do_N_photons(10)
 
     def test_cweb_two_sphere_formulas(self):
         """Two-sphere gain/power formulas should match the equations in iad_calc.w exactly."""

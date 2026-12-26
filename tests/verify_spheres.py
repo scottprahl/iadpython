@@ -6,7 +6,8 @@
     physverify run tests/verify_spheres.py
     physverify mutate tests/verify_spheres.py --target iadpython/double.py --function first_bounce
 
-The expected values come from ``sphere_reference.py``, which does not use iadpython.
+The expected values come from ``sphere_reference.py`` and ``sphere_ray_trace.py``, which do
+not use iadpython.
 """
 
 from functools import partial
@@ -16,10 +17,13 @@ import random
 import sys
 import numpy as np
 from physverify import Check, Result, check_exact
+from physverify.stochastic.directions import check_direction_sampler
 import iadpython
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import sphere_reference as reference  # pylint: disable=wrong-import-position,wrong-import-order
+# pylint: disable=wrong-import-position,wrong-import-order,protected-access
+import sphere_ray_trace as ray_trace
+import sphere_reference as reference
 
 R_STD = 0.98
 # (ur1, uru, ut1, utu) from nearly transparent to strongly scattering
@@ -131,20 +135,74 @@ def photons_through_one_sphere(baffle):
     return Result("PASS" if error < allowed else "FAIL", f"difference {error} is allowed to be {allowed}")
 
 
-def photons_through_two_spheres():
-    """Follow single photons, which uses neither the formulas nor the power balance."""
-    double = iadpython.DoubleSphere(make_sphere(True, True, 12, 0.8), make_sphere(False, True, 12, 0.8))
-    double.ur1, double.ut1 = 0.3, 0.5
-    double.uru, double.utu = 0.3, 0.5
-    random.seed(20261226)
-    counts = np.array([double.do_one_photon() for _ in range(40000)])
+def _photons_agree(detected, expected, tolerance=0.0, resolution=0.02):
+    """Require the average of many photons to match, and the test to be precise enough to matter."""
+    average = detected.mean(axis=1)
+    stderr = detected.std(axis=1) / np.sqrt(detected.shape[1])
+    allowed = 4 * stderr + tolerance * expected
+    values = f"photons {average}, equations {expected}, allowed difference {allowed}"
+    if np.any(np.abs(average - expected) > allowed):
+        return Result("FAIL", values)
+    if np.any(allowed > resolution * expected):
+        return Result("INCONCLUSIVE", values)
+    return Result("PASS", values)
+
+
+def _detected_power(double, sample):
+    """Light absorbed by each detector according to the equations."""
     absorbed = 1 - np.array([double.r_sphere.detector.uru, double.t_sphere.detector.uru])
-    expected = absorbed * [double.two_sphere_r(0.3, 0.3, 0.5, 0.5), double.two_sphere_t(0.3, 0.3, 0.5, 0.5)]
-    error = np.abs(counts.mean(axis=0) - expected)
-    # the photons redistribute light blocked by the baffle slightly differently
-    allowed = 4 * counts.std(axis=0) / np.sqrt(len(counts)) + 0.01 * expected
-    status = "PASS" if np.all(error < allowed) else "FAIL"
-    return Result(status, f"difference {error} is allowed to be {allowed}")
+    return absorbed * [double.two_sphere_r(*sample), double.two_sphere_t(*sample)]
+
+
+def two_reflecting_detectors(baffles, f_wall=0.0):
+    """Two different spheres with detectors that reflect, so light is detected more than once.
+
+    The detectors are large so that fewer photons are needed.
+    """
+    r_sphere = iadpython.Sphere(60, 25, d_third=10, d_detector=30, r_detector=0.5, r_wall=0.9)
+    t_sphere = iadpython.Sphere(90, 25, d_third=20, d_detector=40, r_detector=0.3, r_wall=0.85)
+    r_sphere.baffle, t_sphere.baffle = baffles
+    double = iadpython.DoubleSphere(r_sphere, t_sphere)
+    double.f_r = f_wall
+    return double
+
+
+def photons_through_two_spheres(baffles, f_wall):
+    """Follow many photons, which use neither the formulas nor the power balance."""
+    double = two_reflecting_detectors(baffles, f_wall)
+    sample = (0.2, 0.5, 0.6, 0.4)
+    detected = double._follow_photons(600000, np.random.default_rng(20261226), sample)
+    # a baffle sends slightly different amounts of light to the third port than in the equations
+    return _photons_agree(detected, _detected_power(double, sample), 0.001 if any(baffles) else 0)
+
+
+def single_photons_through_two_spheres():
+    """The slow program that follows one photon at a time obeys the same rules."""
+    double = two_reflecting_detectors((True, False))
+    double.ur1, double.uru, double.ut1, double.utu = sample = (0.2, 0.5, 0.6, 0.4)
+    random.seed(20261226)
+    detected = np.array([double.do_one_photon() for _ in range(40000)]).T
+    return _photons_agree(detected, _detected_power(double, sample), 0.001, resolution=0.08)
+
+
+def rays_through_two_spheres():
+    """Trace rays with real geometry, which does not assume that light spreads evenly."""
+    double = two_reflecting_detectors((False, False))
+    spheres = [
+        ray_trace.RoundSphere(s.d, s.sample.d, s.detector.d, s.third.d, s.r_wall, s.detector.uru)
+        for s in (double.r_sphere, double.t_sphere)
+    ]
+    sample = (0.2, 0.5, 0.6, 0.4)
+    detected = ray_trace.trace(spheres, sample, 600000, np.random.default_rng(20261226))
+    return _photons_agree(detected, _detected_power(double, sample))
+
+
+def ray_directions():
+    """Rays must leave a surface with a cosine distribution."""
+    normal = np.array([0.6, 0, 0.8])
+    return check_direction_sampler(
+        lambda rng, n: ray_trace.lambertian(np.tile(normal, (n, 1)), rng), law="lambert", normal=normal
+    )
 
 
 def checks():
@@ -153,7 +211,9 @@ def checks():
     result = [
         Check("invariant", "reference conserves energy", reference_conserves_energy),
         Check("limit", "black walls", black_walls),
-        Check("reference", "photons through two spheres", photons_through_two_spheres),
+        Check("reference", "one photon at a time through two spheres", single_photons_through_two_spheres),
+        Check("reference", "rays through two spheres", rays_through_two_spheres),
+        Check("invariant", "ray directions", ray_directions),
     ]
     for baffle, name in onoff.items():
         result.append(Check("reference", f"M_R {name}", lambda b=baffle: one_sphere_reflectance(b)))
@@ -165,4 +225,8 @@ def checks():
         for t_baffle, t_name in onoff.items():
             run = partial(two_spheres, baffle, t_baffle)
             result.append(Check("reference", f"two spheres, {name} and {t_name}", run))
+            for f_wall in (0, 0.3):
+                run = partial(photons_through_two_spheres, (baffle, t_baffle), f_wall)
+                title = f"photons in two spheres, {name} and {t_name}, {f_wall:.0%} hits wall first"
+                result.append(Check("reference", title, run))
     return result
