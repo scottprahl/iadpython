@@ -18,6 +18,7 @@ everything in a port is curved to match the sphere.  Taylor and iadpython assume
 import unittest
 
 import numpy as np
+import sphere_reference as ref
 
 import iadpython
 
@@ -160,6 +161,39 @@ class PublishedSphereEquationsTest(unittest.TestCase):
             total = f_cap * rho_cap + f_d * rho_d
             r_wall = (1 - total - f_cap * rho_cap / (ratio - 1)) / (1 - f_cap - f_d - s.third.a)
             np.testing.assert_allclose(r_wall, s.r_wall, rtol=1e-9)
+
+    def test_wall_reflectance_in_manual(self):
+        """Equations in the manual and paper for the wall reflectance, with and without a baffle."""
+        for i in range(N_SPHERES):
+            s = random_sphere(self.rng)
+            s.baffle = i % 2 == 0
+            r_std = self.rng.uniform(0.5, 1)
+            a_s, a_d, r_d = s.sample.a, s.detector.a, s.detector.uru
+            geometry = ref.Geometry(a_s, s.third.a, a_d, s.r_wall, r_d, s.baffle)
+
+            # a baffle may or may not hide the place where the beam hits the wall
+            for start in (ref.WALL, geometry.beside_sample):
+                leaving = np.zeros(4)
+                leaving[start] = s.r_wall
+                p_0, p_std = (np.ravel(ref.detected([geometry], [leaving], r))[0] for r in (0, r_std))
+                np.testing.assert_allclose(p_0 / p_std, s.gain(0, 0) / s.gain(r_std, 0), rtol=1e-12)
+
+                gamma = p_std / (p_std - p_0)
+                if s.baffle:
+                    r_wall = 1 / (s.a_wall + (1 - s.third.a) * (a_d * r_d + a_s * r_std * gamma))
+                else:
+                    detector = a_d * r_d / (1 - a_d * (1 - r_d))
+                    sample = a_s * r_std / (1 - a_s * (1 - r_std))
+                    r_wall = (1 - detector - sample * gamma) / s.a_wall
+                np.testing.assert_allclose(r_wall, s.r_wall, rtol=1e-9)
+
+    def test_wall_reflectance_must_be_a_fraction(self):
+        """Every value in a column is checked."""
+        s = iadpython.Sphere(200, 20)
+        for bad in (1.2, -0.1, np.array([0.9, 1.2]), np.array([-0.1, 0.9])):
+            for name in ("r_wall", "r_std"):
+                with self.assertRaises(ValueError):
+                    setattr(s, name, bad)
 
     def test_taylor_flat_sample_lit_by_wall(self):
         """Karrer method 3: flat sample, compared with an empty port."""

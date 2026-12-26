@@ -703,11 +703,11 @@ def add_experiment_constraints(exp, args):
         if args.S is None:
             exp.num_spheres = 2
 
-    if getattr(args, "w", None) is not None and args.r_sphere is not None:
-        raise argparse.ArgumentTypeError("Commandline: -w is overridden by -1 option. omit.")
+    if getattr(args, "w", None) is not None and (args.r_sphere is not None or args.t_sphere is not None):
+        raise argparse.ArgumentTypeError("Commandline: -w cannot be used with -1 or -2, which include it. omit.")
 
-    if getattr(args, "W", None) is not None and args.t_sphere is not None:
-        raise argparse.ArgumentTypeError("Commandline: -W is overridden by -2 option. omit.")
+    if getattr(args, "W", None) is not None and (args.r_sphere is not None or args.t_sphere is not None):
+        raise argparse.ArgumentTypeError("Commandline: -W cannot be used with -1 or -2, which include it. omit.")
 
     if args.diameter is not None:
         exp.d_beam = args.diameter
@@ -1177,7 +1177,10 @@ def _ports_are_bad(exp):
     leave = exp.t_sphere.third.d
     if beam <= 0 or beam >= exp.r_sphere.sample.d or beam >= exp.t_sphere.sample.d:
         return True
-    if beam > entrance * (1 + 1e-9) or 0 < leave * (1 + 1e-9) < beam:
+    if beam > entrance * (1 + 1e-9):
+        return True
+    # if the exit port holds the standard then there is only a warning
+    if exp.fraction_of_tc_in_mt == 0 and 0 < leave * (1 + 1e-9) < beam:
         return True
     return exp.num_spheres == 2 and not np.isclose(exp.r_sphere.sample.d, exp.t_sphere.sample.d, rtol=1e-6, atol=0)
 
@@ -1422,27 +1425,52 @@ def print_result_row(exp, line=0, debug_lost_light=False, err=None):
     print()
 
 
-def _warn_closed_exit_port(exp, forward=False):
-    """Warn if unscattered light must leave through an exit port that is closed.
+def _warn_exit_port(exp, forward=False):
+    """Warn if the exit port does not suit the unscattered light.
+
+    If the light is lost (`-C 0`) then all of it must fit through an open port.  If it is
+    collected, then the standard in the port is assumed to reflect the entire beam.
 
     Args:
         exp: experiment for a single measurement
         forward: True if `M_T` will be calculated instead of read
 
     Returns:
-        True if there was a reason to print the warning
+        True if there was a reason to print a warning
     """
     if exp.t_sphere is None or not exp.num_spheres or exp.method in ("comparison", 1):
         return False
-    if exp.t_sphere.third.a != 0 or exp.fraction_of_tc_in_mt != 0:
-        return False
     if not forward and exp.num_spheres != 2 and not exp.m_t:
         return False
+
+    d_exit = exp.t_sphere.third.d
+    is_open = exp.fraction_of_tc_in_mt == 0
+    is_narrow = 0 < d_exit * (1 + 1e-9) < exp.d_beam
+    if is_open and d_exit == 0:
+        lines = (
+            "Warning: -C 0 means unscattered light leaves through the exit port,",
+            "    but the exit port of the transmission sphere is closed (0 mm).",
+            "    This light is discarded.  Use -C 1 if the port was closed, or",
+            "    give the diameter of the exit port if it was open.",
+        )
+    elif is_open and is_narrow:
+        lines = (
+            "Warning: -C 0 means unscattered light leaves through the exit port,",
+            f"    but the beam ({exp.d_beam:.1f} mm) is wider than the exit port ({d_exit:.1f} mm).",
+            "    Some of this light would stay in the sphere.  Check the diameters",
+            "    of the beam and the exit port.",
+        )
+    elif is_narrow:
+        lines = (
+            f"Warning: the beam ({exp.d_beam:.1f} mm) is wider than the exit port ({d_exit:.1f} mm).",
+            "    All the unscattered light is assumed to be reflected by the standard in",
+            "    the exit port (r_std), but some of it hits the wall around the port (r_w).",
+        )
+    else:
+        return False
+
     if exp.verbosity > 0:
-        print("Warning: -C 0 means unscattered light leaves through the exit port,", file=sys.stderr)
-        print("    but the exit port of the transmission sphere is closed (0 mm).", file=sys.stderr)
-        print("    This light is discarded.  Use -C 1 if the port was closed, or", file=sys.stderr)
-        print("    give the diameter of the exit port if it was open.", file=sys.stderr)
+        print("\n".join(lines), file=sys.stderr)
     return True
 
 
@@ -1475,7 +1503,7 @@ def invert_file(exp, args):
 
         for i in range(n_rows):
             point = _point_experiment(exp, i)
-            warned = warned or _warn_closed_exit_port(point)
+            warned = warned or _warn_exit_port(point)
             print_debug_data_point(point)
             if _cannot_be_inverted(point):
                 a, b, g = 0.0, 0.0, 0.0
@@ -1570,7 +1598,7 @@ def main():
                         )
 
                 if file_args.z:
-                    _warn_closed_exit_port(_point_experiment(exp, 0), forward=True)
+                    _warn_exit_port(_point_experiment(exp, 0), forward=True)
                     forward_calculation(exp)
 
                 invert_file(exp, file_args)
@@ -1599,16 +1627,16 @@ def main():
                 raise argparse.ArgumentTypeError("Commandline: Dual beam (-X) cannot be used when -f is non-zero.")
 
         if args.z:
-            _warn_closed_exit_port(exp, forward=True)
+            _warn_exit_port(exp, forward=True)
             forward_calculation(exp)
 
         if (exp.m_r is None) and (exp.m_t is None) and (exp.m_u is None):
             raise argparse.ArgumentTypeError("Commandline: One measurement needed or use '-z' for forward calc.")
 
         point = _point_experiment(_filter_experiment_by_wavelength(exp, getattr(args, "l", None)))
-        _warn_closed_exit_port(point)
+        _warn_exit_port(point)
         print_debug_data_point(point)
-        a, b, g = point.invert_rt()
+        a, b, g = (0.0, 0.0, 0.0) if _cannot_be_inverted(point) else point.invert_rt()
         point.sample.a = a
         point.sample.b = b
         point.sample.g = g

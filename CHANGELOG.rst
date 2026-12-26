@@ -7,7 +7,12 @@ Changelog for ``iadpython`` package
 * one-sphere ``M_T`` reads 1 when the sample port is empty, as in the ``iad`` manual and for two spheres
 * fix two-sphere ``M_R`` and ``M_T``, which left out the wall bounce of light passing between spheres
 * two-sphere ``M_R`` and ``M_T`` treat unscattered light as one-sphere measurements do, which matters most for an open exit port
-* ``iadp`` warns when ``-C 0`` is used but the exit port is closed, since light cannot leave
+* ``iadp`` warns when ``-C 0`` is used but the exit port is closed or is narrower than the beam
+* ``iadp`` allows a beam wider than an exit port that holds the standard (``-C 1``), and warns that the standard is assumed to reflect all of it
+* reject a wall or standard reflectance above 1 anywhere in a column
+* ``iadp`` refuses ``-w`` and ``-W`` with either ``-1`` or ``-2``, as ``iad`` does
+* notebook drawings and the unscattered light notebook work in JupyterLite
+* ``iadp`` shows zeros for impossible measurements on the command line, as it does for files
 * add a notebook with drawings of every way to collect or lose unscattered light (``-c`` and ``-C``)
 * fix ``M_R`` and ``M_T`` for spheres without a baffle, which let light leaving the flat sample fall back on it
 * use the curved area of each sphere port instead of the flat area of its opening (matters for large ports)

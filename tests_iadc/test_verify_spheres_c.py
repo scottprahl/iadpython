@@ -61,5 +61,8 @@ def test_two_spheres(r_baffle, t_baffle, f_wall):
     t_sphere, t_geometry = _sphere(False, t_baffle, 8, 0.9)
     for optics in SAMPLES:
         ur1, uru, ut1, utu = optics
-        expected = reference.two_sphere_rt(r_geometry, t_geometry, R_STD, ur1, ut1, uru, utu, f_wall=f_wall)
-        assert _c_measured(2, r_sphere, t_sphere, optics, 1, f_wall) == pytest.approx(expected, abs=1e-10)
+        expected = reference.two_sphere_rt(
+            r_geometry, t_geometry, R_STD, ur1, ut1, uru, utu, f_wall=f_wall, r_u=R_U, t_u=T_U
+        )
+        # the gain with a baffle is approximate when the exit port holds the standard
+        assert _c_measured(2, r_sphere, t_sphere, optics, 1, f_wall) == pytest.approx(expected, abs=1e-5)

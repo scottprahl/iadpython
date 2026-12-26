@@ -117,8 +117,8 @@ class UnscatteredLightTest(unittest.TestCase):
                 np.testing.assert_allclose(exp.invert_rt(), (0.8, 1, 0.5), atol=2e-3)
 
 
-class ClosedExitPortWarningTest(unittest.TestCase):
-    """`iadp` warns when light must leave through a closed port, and only then."""
+class ExitPortWarningTest(unittest.TestCase):
+    """`iadp` warns when the exit port does not suit the unscattered light, and only then."""
 
     def count_warnings(self, *options):
         """Run `iadp` and count the warnings."""
@@ -127,7 +127,7 @@ class ClosedExitPortWarningTest(unittest.TestCase):
             with contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
                 with contextlib.suppress(SystemExit):
                     iadcommand.main()
-        return errors.getvalue().count("Warning: -C 0")
+        return errors.getvalue().count("Warning:")
 
     def test_command_line(self):
         """These are the same cases as in the test for `iad`."""
@@ -135,6 +135,7 @@ class ClosedExitPortWarningTest(unittest.TestCase):
         inverse = ("-r", "0.1", "-t", "0.2")
         closed = ("-1", "100 20 10 5 0.97", "-2", "100 20 0 5 0.97")
         is_open = ("-1", "100 20 10 5 0.97", "-2", "100 20 20 5 0.97")
+        small = ("-1", "100 20 10 5 0.97", "-2", "100 20 5 5 0.97")
         lost = ("-C", "0")
         cases = [(0, ("-r", "0.1", "-S", "1", *closed, *lost)), (0, (*inverse, "-S", "1", *closed, *lost, "-X"))]
         for n in ("1", "2"):
@@ -142,10 +143,28 @@ class ClosedExitPortWarningTest(unittest.TestCase):
             cases.append((1, (*inverse, "-S", n, *closed, *lost)))
             cases.append((0, (*inverse, "-S", n, *closed)))
             cases.append((0, (*inverse, "-S", n, *is_open, *lost)))
+            cases.append((1, (*forward, "-S", n, *small, *lost, "-B", "8")))
+            cases.append((1, (*inverse, "-S", n, *small, *lost, "-B", "8")))
+            cases.append((1, (*forward, "-S", n, *small, "-C", "1", "-B", "8")))
+            cases.append((1, (*inverse, "-S", n, *small, "-B", "8")))
+            cases.append((0, (*inverse, "-S", n, *small, "-B", "5")))
+            cases.append((0, (*inverse, "-S", n, *small, *lost, "-B", "5")))
             cases.append((0, (*inverse, "-S", n, *closed, *lost, "-V", "0")))
         for expected, options in cases:
             with self.subTest(options=options):
                 self.assertEqual(self.count_warnings(*options), expected)
+
+    def test_wide_beam(self):
+        """The standard reflects the entire beam, but an open port must be wide enough."""
+        for n_spheres in (1, 2):
+            for f_tu, bad in ((1, False), (0, True)):
+                with self.subTest(n_spheres=n_spheres, f_tu=f_tu):
+                    exp = make_experiment(n_spheres, 5, 3, 1, f_tu)
+                    fits = exp.measured_rt()
+                    self.assertFalse(iadcommand._ports_are_bad(exp))  # pylint: disable=protected-access
+                    exp.d_beam = 8
+                    self.assertEqual(iadcommand._ports_are_bad(exp), bad)  # pylint: disable=protected-access
+                    np.testing.assert_array_equal(exp.measured_rt(), fits)
 
     def test_file(self):
         """A file with many rows has just one warning."""

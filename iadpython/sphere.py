@@ -462,10 +462,8 @@ class Sphere:
     @r_std.setter
     def r_std(self, value):
         """Change the reflectance standard used."""
-        if np.isscalar(value):
-            assert 0 <= value <= 1, "Reflectivity of standard must be between 0 and 1"
-        else:
-            assert 0 <= value.all() <= 1, "Reflectivity of standard must be between 0 and 1"
+        if not np.all((np.asarray(value) >= 0) & (np.asarray(value) <= 1)):
+            raise ValueError("Reflectivity of standard must be between 0 and 1")
         self._r_std = value
         self.gain_cal = self.gain(self.r_std)
 
@@ -477,10 +475,8 @@ class Sphere:
     @r_wall.setter
     def r_wall(self, value):
         """Change the wall reflectivity."""
-        if np.isscalar(value):
-            assert 0 <= value <= 1, "Reflectivity of standard must be between 0 and 1"
-        else:
-            assert 0 <= value.all() <= 1, "Reflectivity of standard must be between 0 and 1"
+        if not np.all((np.asarray(value) >= 0) & (np.asarray(value) <= 1)):
+            raise ValueError("Reflectivity of wall must be between 0 and 1")
         self._r_wall = value
 
     def uniform(self):
