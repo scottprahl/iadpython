@@ -24,8 +24,6 @@ Attributes:
     r_std (float): Reflectivity of the standard used for calibration.
 
 Methods:
-    cap_area: actual area of a spherical cap for a port
-    relative_cap_area: relative area of spherical cap to the sphere's area.
     gain: sphere gain relative to isotropic diffuse source in center of black sphere
 
 Example usage:
@@ -34,8 +32,8 @@ Example usage:
     >>> print(s)
 
     >>> s = iadpython.Sphere(200, 20, d_third=10, d_detector=10, r_detector=0.8, r_wall=0.99, r_std=0.99)
-    >>> print(sphere)
-    >>> area_sample = sphere.cap_area(sphere.d_sample)
+    >>> print(s)
+    >>> area_sample = s.sample.cap_area_exact()
     >>> print(f"Sample port area: {area_sample:.2f} mm²")
 """
 
@@ -160,10 +158,10 @@ class Sphere:
         If UX1 is the power passing through the sample UT1 or the power reflected by the
         sample UR1, then power falling on the detector port will be
 
-        P_detector = a_detector * gain * UX1 * P_0
+        P_detector = a_detector * gain * first_bounce * UX1 * P_0
 
-        where P_0 is the incident light.  The power detected will be reduced by the
-        reflectivity of the detector
+        where P_0 is the incident light and first_bounce depends on the baffle.  The
+        power detected will be reduced by the reflectivity of the detector
 
         P_detected = (1-r_detector) * P_detector
 
