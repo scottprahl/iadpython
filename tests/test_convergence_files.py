@@ -51,3 +51,32 @@ def test_same_result_as_iad(path, tmp_path, monkeypatch):
         if wanted[-1] == "*":
             assert float(found[5]) == pytest.approx(float(wanted[5]), abs=3e-4, rel=2e-3), found
             assert float(found[6]) == pytest.approx(float(wanted[6]), abs=3e-4, rel=2e-3), found
+
+
+def _command_line_row(capsys, monkeypatch, *options):
+    """Return the result row for a measurement on the command line."""
+    monkeypatch.setattr(sys, "argv", ["iadp", "-V", "1", *options])
+    with pytest.raises(SystemExit) as stop:
+        iadcommand.main()
+    assert stop.value.code == 0
+    return [row for row in _rows(capsys.readouterr().out) if len(row) > 5][-1]
+
+
+def test_more_light_out_than_in(capsys, monkeypatch):
+    """Without a sphere, M_R + M_T cannot exceed 1."""
+    row = _command_line_row(capsys, monkeypatch, "-r", "0.5", "-t", "0.501")
+    assert row[-1] == "!"
+    assert float(row[5]) == float(row[6]) == 0
+    assert _command_line_row(capsys, monkeypatch, "-r", "0.5", "-t", "0.5")[-1] == "*"
+
+
+def test_error_limit(monkeypatch, tmp_path):
+    """A miss of 0.4% is a match only when -e allows it."""
+    path = DATA / "medium_sample.rxt"
+    for limit, letter in (("0.000001", "+"), ("0.0001", "*")):
+        output = tmp_path / "limit.txt"
+        options = ["-e", limit, "-M", "0", "-V", "0", "-l", "800 800", "-o", str(output)]
+        monkeypatch.setattr(sys, "argv", ["iadp", *options, str(path)])
+        with pytest.raises(SystemExit):
+            iadcommand.main()
+        assert _rows(output.read_text(encoding="utf-8"))[-1][-1] == letter

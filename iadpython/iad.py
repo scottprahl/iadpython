@@ -606,7 +606,7 @@ class Experiment:
 
         self.search = "unknown"
         self.metric = 1
-        self.tolerance = 0.0001
+        self.tolerance = 1e-6  # largest squared relative error
         self.MC_tolerance = 0.01
         self.final_distance = 1
         self.iterations = 1

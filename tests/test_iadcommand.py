@@ -860,7 +860,7 @@ class TestAnalysisConstraints(unittest.TestCase):
         iadcommand.add_analysis_constraints(exp, args)
 
         self.assertEqual(exp.tolerance, 0.002)
-        self.assertEqual(exp.MC_tolerance, 0.002)
+        self.assertEqual(exp.MC_tolerance, 0.01)  # -e does not change this
         self.assertEqual(exp.f_r, 0.3)
         self.assertEqual(exp.max_mc_iterations, 4)
         self.assertEqual(exp.n_photons, -12345)

@@ -297,7 +297,7 @@ arg_specs = [
         "flags": ["-e"],
         "dest": "error",
         "type": validator_positive,
-        "help": "Error tolerance (default 0.0001)",
+        "help": "Largest squared relative error (default 0.000001)",
     },
     {
         "flags": ["-E"],
@@ -791,7 +791,6 @@ def add_analysis_constraints(exp, args):
 
     if getattr(args, "error", None) is not None:
         exp.tolerance = args.error
-        exp.MC_tolerance = args.error
 
     if args.M is not None:
         exp.max_mc_iterations = args.M
@@ -1091,8 +1090,8 @@ def print_file_header(exp, command_line=None):
     _print_sphere_correction_description(exp)
     _print_search_description(exp)
     print(f"#                 AD quadrature points = {int(_header_scalar(exp.sample.quad_pts)):3d}")
-    print(f"#             AD tolerance for success = {float(_header_scalar(exp.tolerance)):9.5f}")
-    print(f"#      MC tolerance for mu_a and mu_s' = {float(_header_scalar(exp.MC_tolerance)):7.3f} %")
+    print(f"#             AD tolerance for success = {float(_header_scalar(exp.tolerance)):9.7f}")
+    print(f"#      MC tolerance for mu_a and mu_s' = {float(_header_scalar(exp.MC_tolerance)):9.5f} 1/mm")
     photons = int(_header_scalar(exp.n_photons)) if int(_header_scalar(exp.max_mc_iterations)) > 0 else 0
     print(f"#  Photons used to estimate lost light =   {photons:d}")
     print("#")
@@ -1185,12 +1184,20 @@ def _ports_are_bad(exp):
     return exp.num_spheres == 2 and not np.isclose(exp.r_sphere.sample.d, exp.t_sphere.sample.d, rtol=1e-6, atol=0)
 
 
+def _too_much_light(exp):
+    """Return True when more light leaves the sample than hits it.
+
+    Sphere readings are relative to a standard and may add up to more than one.
+    """
+    return exp.num_spheres == 0 and (exp.m_r or 0) + (exp.m_t or 0) > 1
+
+
 def _cannot_be_inverted(exp):
     """Return True when a row should be reported without searching."""
     for measurement in (exp.m_r, exp.m_t, exp.m_u):
         if measurement is not None and not 0 <= measurement <= 1:
             return True
-    return _ports_are_bad(exp)
+    return _too_much_light(exp) or _ports_are_bad(exp)
 
 
 def _debug_input_error(exp):
@@ -1207,6 +1214,8 @@ def _debug_input_error(exp):
         return InputError.MR_TOO_SMALL
     if m_r > 1:
         return InputError.MR_TOO_BIG
+    if _too_much_light(exp):
+        return InputError.TOO_MUCH_LIGHT
 
     try:
         min_mr, _min_mt = _minimum_mr_mt(exp)

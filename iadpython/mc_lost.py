@@ -210,6 +210,10 @@ def run_mc_lost(
             raise RuntimeError(f"Expected 12 values from mc_lost -m, got {len(parts)}: {line!r}")
         return [float(p) for p in parts]
 
+    # a slide with the index of air is not there, and must not leave a gap where light escapes
+    if n_slide == 1:
+        t_slide = 0.0
+
     leg_photons = max(1, int(n_photons) // 2)
     substitution = str(method).lower() == "substitution"
 

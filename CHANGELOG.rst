@@ -12,6 +12,10 @@ Changelog for ``iadpython`` package
 * reject a wall or standard reflectance above 1 anywhere in a column
 * ``iadp`` refuses ``-w`` and ``-W`` with either ``-1`` or ``-2``, as ``iad`` does
 * notebook drawings and the unscattered light notebook work in JupyterLite
+* a fit must be within about 0.1% of the measurements to be called successful, not 1%.  Use ``-e 0.0001`` for the old limit
+* ``-e`` no longer changes how well lost light must settle
+* fix lost light without slides.  A 1 mm air gap was left on each side of the sample, which made ``mu_a`` about 10% too small
+* ``iadp`` reports ``!`` when ``M_R + M_T > 1`` without a sphere, as ``iad`` does
 * ``iadp`` shows zeros for impossible measurements on the command line, as it does for files
 * add a notebook with drawings of every way to collect or lose unscattered light (``-c`` and ``-C``)
 * fix ``M_R`` and ``M_T`` for spheres without a baffle, which let light leaving the flat sample fall back on it
