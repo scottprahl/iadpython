@@ -52,11 +52,7 @@ def _dlegendre(m, x):
     Only defined for |x| < 1, which is all the callers below need: the abscissas
     passed here are interior roots, never the endpoints.
     """
-    return (
-        m
-        * (x * scipy.special.eval_legendre(m, x) - scipy.special.eval_legendre(m - 1, x))
-        / (x * x - 1)
-    )
+    return m * (x * scipy.special.eval_legendre(m, x) - scipy.special.eval_legendre(m - 1, x)) / (x * x - 1)
 
 
 def _gauss_func(n, x):
