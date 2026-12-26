@@ -68,6 +68,7 @@ dev = [
   "pytest",
   "pytest-cov",
   "pytest-xdist",
+  "physverify>=0.11",
 
   # Lint / QA
   "ruff",

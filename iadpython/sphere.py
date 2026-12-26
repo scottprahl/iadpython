@@ -221,8 +221,9 @@ class Sphere:
         # sample port has known standard, third (entrance) port is empty
         gain_cal = self.gain(self.r_std, 0)
 
-        P_cal = gain_cal * (self.r_std * (1 - f_w) + f_w * self.r_wall)
-        P_0 = gain_0 * (f_w * self.r_wall)
+        # the first bounce is needed whatever is in the sample port
+        P_cal = gain_cal * r_first * (self.r_std * (1 - f_w) + f_w * self.r_wall)
+        P_0 = gain_0 * r_first * (f_w * self.r_wall)
 
         P_ss = r_first * (r_diffuse * (1 - f_w) + f_w * self.r_wall)
         P_su = self.r_wall * (1 - f_w) * f_u * R_u
@@ -288,7 +289,8 @@ class Sphere:
         P = (P_su + P_ss) * gain
         P_cal = r_cal * gain_cal
 
-        MT = r_cal * P / P_cal
+        # an empty sample port has MT=1
+        MT = P / P_cal
 
         #         print("UT1     =  %6.3f   URU   = %6.3f" % (sample_ut1, sample_uru))
         #         print("T_u     =  %6.3f   f_u   = %5.2f" % (T_u,f_u))

@@ -98,7 +98,7 @@ class TestDoubleSphere(unittest.TestCase):
         self.assertAlmostEqual(t, 0.0, places=5)
 
     def test_cweb_two_sphere_formulas(self):
-        """Two-sphere gain/power formulas should match CWEB algebra exactly."""
+        """Two-sphere gain/power formulas should match the equations in iad_calc.w exactly."""
         r_sphere = iadpython.Sphere(180, 25, d_third=12, d_detector=8, r_detector=0.08, r_wall=0.95, r_std=0.98)
         t_sphere = iadpython.Sphere(170, 22, d_third=9, d_detector=7, r_detector=0.05, r_wall=0.94, r_std=0.97)
         r_sphere.baffle = True
@@ -128,31 +128,21 @@ class TestDoubleSphere(unittest.TestCase):
 
         g = gain_manual(r_sphere, uru, 0.0)
         gp = gain_manual(t_sphere, uru, 0.0)
-        gain_denom = (
-            1
-            - r_sphere.sample.a
-            * t_sphere.sample.a
-            * r_sphere.a_wall
-            * t_sphere.a_wall
-            * (1 - r_sphere.third.a)
-            * (1 - t_sphere.third.a)
-            * g
-            * gp
-            * utu
-            * utu
-        )
+
+        # with a baffle, light from the sample must bounce before it reaches anything else
+        r_first = r_sphere.r_wall * (1 - r_sphere.third.a)
+        t_first = 1
+        gain_denom = 1 - r_sphere.sample.a * t_sphere.sample.a * r_first * t_first * g * gp * utu * utu
         g11 = g / gain_denom
         g22 = gp / gain_denom
 
-        r_expected = r_sphere.detector.a * (1 - r_sphere.third.a) * r_sphere.r_wall * g11
+        r_expected = r_sphere.detector.a * r_first * g11
         r_expected *= (
-            (1 - ds.f_r) * ur1
-            + r_sphere.r_wall * ds.f_r
-            + (1 - ds.f_r) * t_sphere.sample.a * (1 - t_sphere.third.a) * t_sphere.r_wall * ut1 * utu * gp
+            (1 - ds.f_r) * ur1 + r_sphere.r_wall * ds.f_r + (1 - ds.f_r) * t_sphere.sample.a * t_first * ut1 * utu * gp
         )
 
-        t_expected = t_sphere.detector.a * (1 - t_sphere.third.a) * t_sphere.r_wall * g22
-        t_expected *= (1 - ds.f_r) * ut1 + (1 - r_sphere.third.a) * r_sphere.r_wall * r_sphere.sample.a * utu * (
+        t_expected = t_sphere.detector.a * t_first * g22
+        t_expected *= (1 - ds.f_r) * ut1 + r_first * r_sphere.sample.a * utu * (
             ds.f_r * r_sphere.r_wall + (1 - ds.f_r) * ur1
         ) * g
 

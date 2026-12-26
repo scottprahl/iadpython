@@ -27,7 +27,7 @@ class ForwardOneBigSphere(unittest.TestCase):
         rsph = iad.Sphere(d_sphere, d_sample, d_third=1, r_wall=0)
         ur1a = rsph.MR(ur1, uru)
 
-        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0)
+        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0, r_std=1)
         ut1a = tsph.MT(ut1, uru)
         self.assertAlmostEqual(ur1, ur1a, delta=1e-4)
         self.assertAlmostEqual(ut1, ut1a, delta=1e-4)
@@ -42,7 +42,7 @@ class ForwardOneBigSphere(unittest.TestCase):
         rsph = iad.Sphere(d_sphere, d_sample, d_third=1, r_wall=0.9)
         ur1a = rsph.MR(ur1, uru)
 
-        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0.9)
+        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0.9, r_std=1)
         ut1a = tsph.MR(ut1, uru)
         self.assertAlmostEqual(ur1, ur1a, delta=1e-4)
         self.assertAlmostEqual(ut1, ut1a, delta=1e-4)
@@ -57,7 +57,7 @@ class ForwardOneBigSphere(unittest.TestCase):
         rsph = iad.Sphere(d_sphere, d_sample, d_third=1, r_wall=0.98)
         ur1a = rsph.MR(ur1, uru)
 
-        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0.98)
+        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0.98, r_std=1)
         ut1a = tsph.MT(ut1, uru)
         self.assertAlmostEqual(ur1, ur1a, delta=1e-4)
         self.assertAlmostEqual(ut1, ut1a, delta=1e-4)
@@ -72,7 +72,7 @@ class ForwardOneBigSphere(unittest.TestCase):
         rsph = iad.Sphere(d_sphere, d_sample, d_third=1, r_wall=1.0)
         ur1a = rsph.MR(ur1, uru)
 
-        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=1.0)
+        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=1.0, r_std=1)
         ut1a = tsph.MT(ut1, uru)
 
         # actual result is complicated.
@@ -93,7 +93,7 @@ class ForwardOneMediumSphere(unittest.TestCase):
         rsph = iad.Sphere(d_sphere, d_sample, d_third=1, r_wall=0)
         ur1a = rsph.MR(ur1, uru)
 
-        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0)
+        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0, r_std=1)
         ut1a = tsph.MT(ut1, uru)
         self.assertAlmostEqual(ur1, ur1a, delta=2e-4)
         self.assertAlmostEqual(ut1, ut1a, delta=2e-4)
@@ -108,7 +108,7 @@ class ForwardOneMediumSphere(unittest.TestCase):
         rsph = iad.Sphere(d_sphere, d_sample, d_third=1, r_wall=0.9)
         ur1a = rsph.MR(ur1, uru)
 
-        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0.9)
+        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0.9, r_std=1)
         ut1a = tsph.MT(ut1, uru)
         self.assertAlmostEqual(ur1, ur1a, delta=2e-3)
         self.assertAlmostEqual(ut1, ut1a, delta=2e-3)
@@ -123,7 +123,7 @@ class ForwardOneMediumSphere(unittest.TestCase):
         rsph = iad.Sphere(d_sphere, d_sample, d_third=1, r_wall=0.98)
         ur1a = rsph.MR(ur1, uru)
 
-        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0.98)
+        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0.98, r_std=1)
         ut1a = tsph.MT(ut1, uru)
         self.assertAlmostEqual(ur1, ur1a, delta=2e-2)
         self.assertAlmostEqual(ut1, ut1a, delta=2e-2)
@@ -138,7 +138,7 @@ class ForwardOneMediumSphere(unittest.TestCase):
         rsph = iad.Sphere(d_sphere, d_sample, d_third=1, r_wall=1)
         ur1a = rsph.MR(ur1, uru)
 
-        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=1)
+        tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=1, r_std=1)
         ut1a = tsph.MT(ut1, uru)
 
         # actual result is complicated.
@@ -186,7 +186,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MR = rsph.MR(ur1, uru)
 
         # iad -z -a 0.95 -b 1 -M 0 -z -1 '100 10 10 2 0.98' -R 0.9
-        self.assertAlmostEqual(MR, 0.2798, delta=1e-4)
+        self.assertAlmostEqual(MR, 0.2863, delta=1e-4)
 
     def test_MR_02(self):
         """No unscattered reflectance case, no baffle."""
@@ -242,7 +242,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MR = rsph.MR(ur1, uru, R_u=R_u)
 
         # iad -z -a 0.95 -b 1 -n 1.5 -M 0 -z -1 '100 10 10 2 0.98' -R 0.9 -q 12
-        self.assertAlmostEqual(MR, 0.2532, delta=1e-4)
+        self.assertAlmostEqual(MR, 0.2590, delta=1e-4)
 
     def test_MR_04(self):
         """Unscattered reflectance case, no baffle."""
@@ -300,7 +300,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MR = rsph.MR(ur1, uru, R_u=R_u, f_u=0)
 
         # iad -z -a 0.95 -b 1 -n 1.5 -M 0 -z -1 '100 10 10 2 0.98' -R 0.9 -q 12 -c 0
-        self.assertAlmostEqual(MR, 0.2117, delta=1e-4)
+        self.assertAlmostEqual(MR, 0.2165, delta=1e-4)
 
     def test_MR_06(self):
         """Some light hits wall first."""
@@ -329,7 +329,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MR = rsph.MR(ur1, uru, R_u=R_u, f_w=0.5)
 
         # iad -z -a 0.95 -b 1 -n 1.5 -M 0 -z -1 '100 10 10 2 0.98' -R 0.9 -q 12 -f 0.5
-        self.assertAlmostEqual(MR, 0.2396, delta=1e-4)
+        self.assertAlmostEqual(MR, 0.2638, delta=1e-4)
 
     def test_MT_01(self):
         """Standard present for sample and calibration. Also baffle."""
@@ -360,7 +360,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MT = tsph.MT(ut1, uru, T_u=T_u)
 
         # iad -z -a 0.95 -b 1 -M 0 -z -S 1 -1 '100 10 10 2 0.98' -T 0.9 -V 0
-        self.assertAlmostEqual(MT, 0.6065, delta=2e-4)
+        self.assertAlmostEqual(MT, 0.6739, delta=2e-4)
 
     def test_MT_02(self):
         """Third port closed for sample and calibration."""
@@ -392,7 +392,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MT = tsph.MT(ut1, uru, T_u=T_u)
 
         # iad -z -a 0.95 -b 1 -M 0 -z -S 1 -1 '100 10 0 2 0.98' -T 0.9 -V 0
-        self.assertAlmostEqual(MT, 0.6376, delta=2e-4)
+        self.assertAlmostEqual(MT, 0.6506, delta=2e-4)
 
     def test_MT_03(self):
         """Third port open for sample and standard for calibration."""
@@ -423,7 +423,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MT = tsph.MT(ut1, uru, T_u=T_u, f_u=0)
 
         # iad -z -a 0.95 -b 1 -M 0 -z -S 1 -1 '100 10 10 2 0.98' -T 0.9 -V 0 -C 0
-        self.assertAlmostEqual(MT, 0.2357, delta=2e-4)
+        self.assertAlmostEqual(MT, 0.2619, delta=2e-4)
 
 
 if __name__ == "__main__":

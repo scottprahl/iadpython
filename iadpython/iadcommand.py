@@ -866,8 +866,8 @@ def forward_calculation(exp):
     if num_spheres > 0:
         _populate_grid_lost_light(exp)
         m_r, m_t = exp.measured_rt_from_raw(ur1, ut1, uru, utu, include_lost=True, debug_sphere=False)
-        print("   M_R (sphere)    = %.3f" % m_r)
-        print("   M_T (sphere)    = %.3f" % m_t)
+        print("   M_R (sphere)    = %.4f" % m_r)
+        print("   M_T (sphere)    = %.4f" % m_t)
     sys.exit(0)
 
 

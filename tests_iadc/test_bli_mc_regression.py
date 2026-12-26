@@ -11,7 +11,7 @@ Reference values were produced by running::
 
     iad/iad -c 0 -H 1 tests/iad_problems/BLI/Polystyrene_Spheres/pairs/1060_d=1/1060_d=1.rxt
 
-using IAD version 3-16-3 (18 Jul 2025).
+using IAD version 4-0-0.
 """
 
 import os
@@ -62,43 +62,42 @@ def _mua_musp(a_arr, b_arr, g_arr, d_mm):
 # Phase 2.1 — 1060-d=1 vs C reference
 # ---------------------------------------------------------------------------
 
-# Reference produced by: iad/iad -c 0 -H 1 1060_d=1.rxt  (IAD 3-16-3, 18 Jul 2025)
+# Reference produced by: iad/iad -c 0 -H 1 1060_d=1.rxt  (IAD 4-0-0)
 # Columns: (mu_a, mu_s')  [1/mm].  Only the first 13 rows (0-indexed 0-12) are
 # used; rows 13-15 in 1060_d=1.rxt have c>0 (column c = 0.05/0.10/0.15) and the
-# C binary repeats row 12's answer verbatim for those rows, indicating it did not
-# converge.  Python correctly finds different solutions for c>0 rows.
+# C program gives almost the same answer for them as for row 12, but Python does not.
 _1060D1_REF_MUA = np.array(
     [
-        3.9121,
-        3.9132,
-        3.8930,
-        3.8947,
-        3.8815,
-        3.8727,
-        3.8911,
-        3.9007,
-        3.9087,
-        3.9048,
-        3.8995,
-        3.8984,
-        3.8727,
+        3.9616,
+        3.9629,
+        3.9640,
+        3.9654,
+        3.9666,
+        3.9678,
+        3.9222,
+        3.9418,
+        3.9525,
+        3.9593,
+        3.9641,
+        3.9675,
+        3.9678,
     ]
 )
 _1060D1_REF_MUSP = np.array(
     [
-        0.8330,
-        0.8321,
-        0.8302,
-        0.8317,
-        0.8279,
-        0.8258,
-        0.8698,
-        0.8442,
-        0.8355,
-        0.8330,
-        0.8331,
-        0.8385,
-        0.8258,
+        0.7930,
+        0.7926,
+        0.7924,
+        0.7922,
+        0.7919,
+        0.7917,
+        0.8525,
+        0.8237,
+        0.8078,
+        0.7978,
+        0.7909,
+        0.7858,
+        0.7917,
     ]
 )
 # Number of rows to compare (only the c=0 rows where C converged)
@@ -124,8 +123,8 @@ def test_1060d1_mc_matches_c_reference():
 
     assert len(mu_a) == 16, f"row count mismatch: got {len(mu_a)}, expected 16"
 
-    # Only compare the first 13 rows (c=0); rows 13-15 have c>0 and the C
-    # binary did not converge for those (repeats row 12 answer verbatim).
+    # Only compare the first 13 rows (c=0); rows 13-15 have c>0, where the C
+    # and Python answers differ.
     tol = 0.05  # 1/mm
     for i in range(_1060D1_N_COMPARE):
         assert abs(mu_a[i] - _1060D1_REF_MUA[i]) < tol, (

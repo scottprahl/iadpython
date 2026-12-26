@@ -48,6 +48,8 @@ _SIMPLEX_A_MIN_STEP = 1e-5
 _SIMPLEX_B_MIN_STEP = 1e-4
 _SIMPLEX_G_MIN_STEP = 1e-5
 _MINIMIZER_BOUNDARY_NUDGE = 1e-4
+_NUMBER_OF_RESTARTS = 3
+_CLOSE_MATCH = 1e-8
 
 
 def _nudge_bounded_start(search, a, b, g):
@@ -63,6 +65,50 @@ def _nudge_bounded_start(search, a, b, g):
             )
         )
     return a, b, g
+
+
+def _fold(x, bounds):
+    """Reflect values that have passed a boundary back inside."""
+    x = np.where(x > bounds.ub, 2 * bounds.ub - x, x)
+    x = np.where(x < bounds.lb, 2 * bounds.lb - x, x)
+    return np.minimum(x, bounds.ub)
+
+
+def _minimize_with_restarts(fn, start, exp, bounds, initial_simplex=None):
+    """Run a bounded 2-D Nelder-Mead search, and start again if it gets stuck.
+
+    A step that passes a boundary is moved back onto it.  Once every point of the
+    simplex is on the boundary (for example a=1), the search can never leave it.
+    The restarts reflect such a step back inside, so this cannot happen, and use
+    smaller steps and tolerances each time.  An answer on a boundary is accepted
+    only when it is a close match, because the squared distance can be within the
+    tolerance even when a search is stuck.
+
+    This matches ``search_with_restarts`` in ``iad_find.w``.
+    """
+    options = None if initial_simplex is None else {"initial_simplex": initial_simplex}
+    best = scipy.optimize.minimize(fn, start, args=(exp), bounds=bounds, method="Nelder-Mead", options=options)
+
+    scale = 1.0
+    for _ in range(_NUMBER_OF_RESTARTS):
+        on_boundary = np.any(best.x <= bounds.lb) or np.any(best.x >= bounds.ub)
+        if best.fun < (_CLOSE_MATCH if on_boundary else exp.tolerance):
+            break
+        step = 0.01 * scale * np.maximum(best.x, 1)
+        options = {
+            "initial_simplex": np.vstack([best.x, best.x + np.diag(step)]),
+            "xatol": exp.tolerance * scale,
+            "fatol": exp.tolerance * scale,
+        }
+        best = scipy.optimize.minimize(
+            lambda x: fn(_fold(x, bounds), exp), best.x, method="Nelder-Mead", options=options
+        )
+        best.x = _fold(best.x, bounds)
+        # leave the sample holding the best answer and not the last one tried
+        fn(best.x, exp)
+        scale /= 10
+
+    return best
 
 
 def _simplex_bounded_vertex(center, step, lower, upper):
@@ -1116,8 +1162,8 @@ class Experiment:
         gain_0 = _as_scalar_float(sphere.gain(0.0, 0.0), "G_0")
         gain = _as_scalar_float(sphere.gain(uru_calc, 0.0), "G")
         gain_cal = _as_scalar_float(sphere.gain(sphere.r_std, 0.0), "G_cal")
-        p_cal = gain_cal * (sphere.r_std * (1 - self.f_r) + self.f_r * sphere.r_wall)
-        p_0 = gain_0 * (self.f_r * sphere.r_wall)
+        p_cal = gain_cal * r_first * (sphere.r_std * (1 - self.f_r) + self.f_r * sphere.r_wall)
+        p_0 = gain_0 * r_first * (self.f_r * sphere.r_wall)
         p_ss = r_first * (ur1_calc * (1 - self.f_r) + self.f_r * sphere.r_wall)
         p_su = sphere.r_wall * (1 - self.f_r) * self.fraction_of_rc_in_mr * ru
         p = gain * (p_ss + p_su)
@@ -1181,12 +1227,13 @@ class Experiment:
         gain_cal = _as_scalar_float(sphere.gain(0.0, r_cal), "G_cal")
         p_su = r_third * tu * self.fraction_of_tc_in_mt
         p_ss = r_first * ut1_calc
+        p_cal = r_cal * gain_cal
 
         show_no_lost = include_lost and self.uru_lost > 0
         if show_no_lost:
             gain_none = _as_scalar_float(sphere.gain(uru, 0.0), "G_no_lost")
             p_none = p_ss + p_su
-            m_none = (p_su + p_ss) * gain_none / gain_cal
+            m_none = (p_su + p_ss) * gain_none / p_cal
 
         print("SPHERE: TRANSMISSION", file=stream)
         print("SPHERE:       baffle = %d" % int(bool(sphere.baffle)), file=stream)
@@ -1198,7 +1245,7 @@ class Experiment:
         print("SPHERE:         G = %7.3f          P = %7.3f" % (gain, p_su + p_ss), file=stream)
         if show_no_lost:
             print("SPHERE: G_no_lost = %7.3f  P_no_lost = %7.3f" % (gain_none, p_none), file=stream)
-        print("SPHERE:     G_cal = %7.3f      P_cal = %7.3f" % (gain_cal, 1.0), file=stream)
+        print("SPHERE:     G_cal = %7.3f      P_cal = %7.3f" % (gain_cal, p_cal), file=stream)
         print("SPHERE:   r_third = %7.3f      r_cal = %7.3f" % (r_third, r_cal), file=stream)
         print("SPHERE:   r_first = %7.3f" % r_first, file=stream)
         print("SPHERE:       Psu = %7.3f        Pss = %7.3f" % (p_su, p_ss), file=stream)
@@ -1585,30 +1632,21 @@ class Experiment:
 
         if self.search == "find_ab":
             x = scipy.optimize.Bounds(np.array([0, 0]), np.array([1, np.inf]))
-            nm_opts = {"initial_simplex": initial_simplex} if initial_simplex is not None else {}
-            result = scipy.optimize.minimize(
-                abfun, [a, b], args=(self), bounds=x, method="Nelder-Mead", options=nm_opts or None
-            )
+            result = _minimize_with_restarts(abfun, [a, b], self, x, initial_simplex)
 
         if self.search == "find_ag":
             x = scipy.optimize.Bounds(
                 np.array([0, -1 + G_BOUND_EPS]),
                 np.array([1, 1 - G_BOUND_EPS]),
             )
-            nm_opts = {"initial_simplex": initial_simplex} if initial_simplex is not None else {}
-            result = scipy.optimize.minimize(
-                agfun, [a, g], args=(self), bounds=x, method="Nelder-Mead", options=nm_opts or None
-            )
+            result = _minimize_with_restarts(agfun, [a, g], self, x, initial_simplex)
 
         if self.search == "find_bg":
             x = scipy.optimize.Bounds(
                 np.array([0, -1 + G_BOUND_EPS]),
                 np.array([np.inf, 1 - G_BOUND_EPS]),
             )
-            nm_opts = {"initial_simplex": initial_simplex} if initial_simplex is not None else {}
-            result = scipy.optimize.minimize(
-                bgfun, [b, g], args=(self), bounds=x, method="Nelder-Mead", options=nm_opts or None
-            )
+            result = _minimize_with_restarts(bgfun, [b, g], self, x, initial_simplex)
 
         if self.search == "find_ba":
             guess = max(self.sample.b - self.default_bs, 0.0)

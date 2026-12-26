@@ -1,5 +1,5 @@
-# Inverse Adding-Doubling 3-16-3 (18 Jul 2025) 
-# /Users/prahl/Documents/Code/git/iadpython/iad/iad -M 0 sample-G.rxt 
+# Inverse Adding-Doubling iad 4-0-0 (29 Jul 2026) 
+# ../../../iad/iad -M 0 -o sample_G.txt sample_G.rxt 
 #                        Beam diameter =     5.0 mm
 #                     Sample thickness =   1.000 mm
 #                  Top slide thickness =   1.000 mm
@@ -36,12 +36,12 @@
 # 
 #                 AD quadrature points =   8
 #             AD tolerance for success =   0.00010
-#      MC tolerance for mu_a and mu_s' =   0.010 %
+#      MC tolerance for mu_a and mu_s' =   0.01000 1/mm
 #  Photons used to estimate lost light =   0
 #
-#     	Measured 	   M_R   	Measured 	   M_T   	Estimated	Estimated	Estimated
-##wave	   M_R   	   fit   	   M_T   	   fit   	  mu_a   	  mu_s'  	    g    
-# [nm]	  [---]  	  [---]  	  [---]  	  [---]  	  1/mm   	  1/mm   	  [---]  
- 925.0	   0.4725	   0.4725	   0.4788	   0.4788	   0.0259	   2.6249	   0.0000	 * 
- 926.0	   0.4702	   0.4702	   0.4797	   0.4796	   0.0263	   2.6028	   0.0000	 * 
- 927.0	   0.4689	   0.4689	   0.4794	   0.4794	   0.0268	   2.5943	   0.0000	 * 
+#     	 Meas 	 Fit  	 Meas 	 Fit  	      	      	      	
+##wave	 M_R  	 M_R  	 M_T  	 M_T  	 mu_a 	 mu_s'	   g  	
+# [nm]	[---] 	[---] 	[---] 	[---] 	[1/mm]	[1/mm]	[---] 	
+ 925.0	0.4725	0.4725	0.4788	0.4788	0.0303	2.5146	0.0000	 * 
+ 926.0	0.4702	0.4702	0.4797	0.4797	0.0307	2.4935	0.0000	 * 
+ 927.0	0.4689	0.4689	0.4794	0.4794	0.0312	2.4860	0.0000	 * 
