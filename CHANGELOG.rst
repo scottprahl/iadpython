@@ -1,7 +1,7 @@
 Changelog for ``iadpython`` package
 ===================================
 
-0.7.0 (unreleased)
+0.7.0 (2026-12-25)
 ------------------
 * fix ``n`` and ``N`` columns in ``.rxt`` files, which were ignored instead of setting the sample and slide indices
 * allow ``Sample.n`` to be an array

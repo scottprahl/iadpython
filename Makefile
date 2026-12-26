@@ -2,10 +2,12 @@ PACKAGE         := iadpython
 
 BLACK_TARGETS   := $(PACKAGE) tests tests_iadc docs .github/scripts
 PYLINT_TARGETS  := $(PACKAGE)/*.py tests/*.py tests_iadc/*.py docs/images/*.py .github/scripts/*.py
-# the round-trip tests are slow, so run four at a time
-TEST_ARGS       := -n 4 tests --ignore=tests/test_all_notebooks.py
+# the round-trip tests are slow, so run four at a time.  Only files in tests/data
+# are tested here; tests/data2 has its own target below
+DATA2_TESTS     := tests/test_rxt2.py
+TEST_ARGS       := -n 4 tests --ignore=tests/test_all_notebooks.py --ignore=$(DATA2_TESTS)
 WHEEL_TEST_DEPS := pytest pytest-xdist
-# these notebooks need the C programs
+# these notebooks need the C programs or files in tests/iad-problems
 LITE_SKIP_NOTEBOOKS := $(filter %.ipynb,$(notdir $(shell cat .testignore)))
 EXTRA_RCHECKS   := iadplus-check
 
@@ -13,6 +15,11 @@ EXTRA_RCHECKS   := iadplus-check
 IAD_REPO        ?= ../iad
 
 include common.mk
+
+## data2-test     - Test the files in tests/data2 (not part of rcheck)
+.PHONY: data2-test
+data2-test:
+	$(RUN) pytest $(PYTEST_OPTS) -n 4 $(DATA2_TESTS)
 
 ## iadc-test      - Compare with the C programs in ../iad (local only, about 25 minutes)
 .PHONY: iadc-test

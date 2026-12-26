@@ -151,6 +151,9 @@ ignore = [
   "docs/*",
   "docs/**/*",
   "release.txt",
+  "tests/bench_mc_simplex.py",
+  "tests/data2/*",
+  "tests/test_rxt2.py",
   "tests_iadc/*",
   "todo.txt",
 ]

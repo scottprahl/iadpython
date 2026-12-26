@@ -165,18 +165,18 @@ Citation
 
 If you use ``iadpython`` in academic or technical work, please cite:
 
-Prahl, S. (2023). *iadpython: a python module implementation of adding-doubling* (Version 0.5.3) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.8361414
+Prahl, S. (2026). *iadpython: a python module implementation of adding-doubling* (Version 0.7.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.8361414
 
 BibTeX
 ~~~~~~
 
 .. code-block:: bibtex
 
-   @software{iadpython_prahl_2023,
+   @software{iadpython_prahl_2026,
      author    = {Scott Prahl},
      title     = {iadpython: a python module implementation of adding-doubling},
-     year      = {2023},
-     version   = {0.5.3},
+     year      = {2026},
+     version   = {0.7.0},
      doi       = {10.5281/zenodo.8361414},
      url       = {https://github.com/scottprahl/iadpython},
      publisher = {Zenodo}
