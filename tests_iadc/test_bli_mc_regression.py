@@ -9,7 +9,7 @@ Run with::
 
 Reference values were produced by running::
 
-    iad/iad -c 0 -H 1 tests/iad-problems/BLI/Polystyrene-Spheres/pairs/1060-d=1/1060-d=1.rxt
+    iad/iad -c 0 -H 1 tests/iad_problems/BLI/Polystyrene_Spheres/pairs/1060_d=1/1060_d=1.rxt
 
 using IAD version 3-16-3 (18 Jul 2025).
 """
@@ -27,7 +27,7 @@ from iadpython.mc_lost import find_mc_lost
 # ---------------------------------------------------------------------------
 
 _TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
-_BLI_DIR = os.path.join(_TEST_DIR, "iad-problems", "BLI")
+_BLI_DIR = os.path.join(_TEST_DIR, "iad_problems", "BLI")
 
 
 _MC_LOST_PATH = find_mc_lost()
@@ -62,9 +62,9 @@ def _mua_musp(a_arr, b_arr, g_arr, d_mm):
 # Phase 2.1 — 1060-d=1 vs C reference
 # ---------------------------------------------------------------------------
 
-# Reference produced by: iad/iad -c 0 -H 1 1060-d=1.rxt  (IAD 3-16-3, 18 Jul 2025)
+# Reference produced by: iad/iad -c 0 -H 1 1060_d=1.rxt  (IAD 3-16-3, 18 Jul 2025)
 # Columns: (mu_a, mu_s')  [1/mm].  Only the first 13 rows (0-indexed 0-12) are
-# used; rows 13-15 in 1060-d=1.rxt have c>0 (column c = 0.05/0.10/0.15) and the
+# used; rows 13-15 in 1060_d=1.rxt have c>0 (column c = 0.05/0.10/0.15) and the
 # C binary repeats row 12's answer verbatim for those rows, indicating it did not
 # converge.  Python correctly finds different solutions for c>0 rows.
 _1060D1_REF_MUA = np.array(
@@ -104,7 +104,7 @@ _1060D1_REF_MUSP = np.array(
 # Number of rows to compare (only the c=0 rows where C converged)
 _1060D1_N_COMPARE = 13
 
-_1060D1_RXT = os.path.join(_BLI_DIR, "Polystyrene-Spheres", "pairs", "1060-d=1", "1060-d=1.rxt")
+_1060D1_RXT = os.path.join(_BLI_DIR, "Polystyrene_Spheres", "pairs", "1060_d=1", "1060_d=1.rxt")
 
 
 @requires_mc_lost
@@ -141,9 +141,9 @@ def test_1060d1_mc_matches_c_reference():
 # ---------------------------------------------------------------------------
 # Phase 2.2 — il-unconstrained-T vs C reference  (PENDING)
 # ---------------------------------------------------------------------------
-# The C reference ``il-unconstrained-T.txt`` was generated with:
+# The C reference ``il_unconstrained_T.txt`` was generated with:
 #   iad -a 0 il-unconstrained-T
-# The corresponding input file ``il-unconstrained-T.rxt`` is not in the repo.
+# The corresponding input file ``il_unconstrained_T.rxt`` is not in the repo.
 # Using ``il.rxt`` with default_a=0 does not reproduce the reference values
 # (Python gives mu_a ≈ 0.46 vs C reference ≈ 0.57 at row 0).
-# TODO: locate or reconstruct ``il-unconstrained-T.rxt`` and add the test.
+# TODO: locate or reconstruct ``il_unconstrained_T.rxt`` and add the test.

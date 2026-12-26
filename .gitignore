@@ -20,12 +20,12 @@ docs/_build/
 docs/.ipynb_checkpoints/
 docs/.jupyter/
 docs/*.graffle
-docs/ad-simple.nb
+docs/ad_simple.nb
 docs/api/
 docs/doi.org/
 docs/IAD_paper/
 docs/manual/
-docs/sphere-refs/
+docs/sphere_refs/
 
 iad/
 iadpython/__pycache__/
@@ -34,7 +34,7 @@ iadpython/.ipynb_checkpoints/
 iadp
 
 tests/.ipynb_checkpoints/
-tests/iad-problems/
+tests/iad_problems/
 # output from iad and iadp
 tests/**/*[-_]iadc.txt
 tests/**/*[-_]iadp.txt
@@ -45,4 +45,4 @@ uv.lock
 htmlcov/
 
 # made by iadplus
-*-notebook/
+*[-_]notebook/

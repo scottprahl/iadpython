@@ -127,7 +127,7 @@ ignored-modules = ["scipy.special"]
 
 [tool.ruff]
 line-length = 120
-exclude = ["docs", ".venv", "iad", "tests/iad-problems"]
+exclude = ["docs", ".venv", "iad", "tests/iad_problems"]
 lint.select = ["D", "E", "F", "W"]
 lint.ignore = ["D200", "D212", "F403"]
 lint.pydocstyle.convention = "google"

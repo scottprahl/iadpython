@@ -17,7 +17,7 @@ Run with::
 
 Background on convergence:
   Python MC outperforms the CWEB C binary on hard cases — e.g., for
-  Polystyrene-Spheres/d=1060nm_0.87%_1mm.rxt the C binary reports not-converged
+  Polystyrene_Spheres/d=1060nm_0.87%_1mm.rxt the C binary reports not-converged
   with a 1.7% M_T error, while Python gives a 0.014% error.  Fit residuals
   (|fit_R - m_R|, |fit_T - m_T|) must be < 0.01 on tested rows.
 """
@@ -36,7 +36,7 @@ from iadpython.mc_lost import run_mc_lost_with_stderr
 # ---------------------------------------------------------------------------
 
 _TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
-_BLI_DIR = os.path.join(_TEST_DIR, "iad-problems", "BLI")
+_BLI_DIR = os.path.join(_TEST_DIR, "iad_problems", "BLI")
 
 _EXCLUDED = {
     "dataOut_forSP_20240118.rxt",  # no IAD1 header
@@ -46,20 +46,20 @@ _EXCLUDED = {
 # Files where the fit check is skipped — either physically inconsistent
 # constraints or suspect measurement data.
 _SKIP_FIT_CHECK = {
-    "mua-bad.rxt",
+    "mua_bad.rxt",
     "r_and_t_and_mua.rxt",
     # All biopix 851 nm phantom data is suspect; skip fit checks entirely.
-    "biopix_851nm-A.rxt",
-    "biopix_851nm-C.rxt",
-    "biopix_851nm-D.rxt",
-    "biopix_851nm-E.rxt",
+    "biopix_851nm_A.rxt",
+    "biopix_851nm_C.rxt",
+    "biopix_851nm_D.rxt",
+    "biopix_851nm_E.rxt",
     "bw_biopix_851nm.rxt",
     # High-albedo (a≈1) near-boundary cases: 10k photons is insufficient for
     # MC convergence; both iadp and iad/iad report not-converged (+).
     "il2.rxt",
     # 890nm intralipid (first row): MC loop does not converge with 10k photons; fit check is meaningless.
-    "02%-1mm-test_rw.rxt",
-    "02%-1mm.rxt",
+    "02%_1mm_test_rw.rxt",
+    "02%_1mm.rxt",
 }
 
 

@@ -32,7 +32,7 @@ exclude_patterns = [
     ".ipynb_checkpoints",
     "IAD_paper",
     "manual",
-    "option-F2-notebook",
+    "option_F2_notebook",
 ]
 
 nbsphinx_execute = "never"

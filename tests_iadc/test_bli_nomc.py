@@ -21,7 +21,7 @@ import iadpython
 # ---------------------------------------------------------------------------
 
 _TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
-_BLI_DIR = os.path.join(_TEST_DIR, "iad-problems", "BLI")
+_BLI_DIR = os.path.join(_TEST_DIR, "iad_problems", "BLI")
 
 # Files that cannot be inverted: not valid .rxt files or contain no data rows.
 _EXCLUDED = {
@@ -33,7 +33,7 @@ _EXCLUDED = {
 # with the measured R/T at some rows, so fit residuals can be large.
 # These still run (no exception, finite results) but the fit check is skipped.
 _SKIP_FIT_CHECK = {
-    "mua-bad.rxt",  # explicitly bad mu_a=1e-6 at first row
+    "mua_bad.rxt",  # explicitly bad mu_a=1e-6 at first row
     "r_and_t_and_mua.rxt",  # mu_a=1e-6 at first row; inconsistent with sphere measurement
 }
 

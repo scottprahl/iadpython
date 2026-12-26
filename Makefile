@@ -7,7 +7,7 @@ PYLINT_TARGETS  := $(PACKAGE)/*.py tests/*.py tests_iadc/*.py docs/images/*.py .
 DATA2_TESTS     := tests/test_rxt2.py
 TEST_ARGS       := -n 4 tests --ignore=tests/test_all_notebooks.py --ignore=$(DATA2_TESTS)
 WHEEL_TEST_DEPS := pytest pytest-xdist
-# these notebooks need the C programs or files in tests/iad-problems
+# these notebooks need the C programs or files in tests/iad_problems
 LITE_SKIP_NOTEBOOKS := $(filter %.ipynb,$(notdir $(shell cat .testignore)))
 EXTRA_RCHECKS   := iadplus-check
 
