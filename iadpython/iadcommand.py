@@ -49,6 +49,7 @@ class InputError(Enum):
     MU_TOO_BIG = 6
     MU_TOO_SMALL = 7
     TOO_MUCH_LIGHT = 8
+    BAD_PORTS = 9
 
 
 def print_error_legend():
@@ -63,6 +64,7 @@ def print_error_legend():
     print("   U  ==> M_U is too big   ")
     print("   u  ==> M_U is too small")
     print("   !  ==> M_R + M_T > 1    ")
+    print("   P  ==> Beam does not fit through a port, or sample ports differ")
     print("   +  ==> Did not converge\n")
     sys.exit(0)
 
@@ -87,6 +89,8 @@ def what_char(err):
         return "u"
     if err == InputError.TOO_MUCH_LIGHT:
         return "!"
+    if err == InputError.BAD_PORTS:
+        return "P"
     return "?"
 
 
@@ -1164,6 +1168,28 @@ def _minimum_mr_mt(exp):
         exp.debug_level = original_debug
 
 
+def _ports_are_bad(exp):
+    """Return True when the beam or the ports are impossible, as in CWEB `measure_OK()`."""
+    if exp.num_spheres == 0 or exp.r_sphere is None or exp.t_sphere is None:
+        return False
+    beam = exp.d_beam
+    entrance = exp.r_sphere.third.d
+    leave = exp.t_sphere.third.d
+    if beam <= 0 or beam >= exp.r_sphere.sample.d or beam >= exp.t_sphere.sample.d:
+        return True
+    if beam > entrance * (1 + 1e-9) or 0 < leave * (1 + 1e-9) < beam:
+        return True
+    return exp.num_spheres == 2 and not np.isclose(exp.r_sphere.sample.d, exp.t_sphere.sample.d, rtol=1e-6, atol=0)
+
+
+def _cannot_be_inverted(exp):
+    """Return True when a row should be reported without searching."""
+    for measurement in (exp.m_r, exp.m_t, exp.m_u):
+        if measurement is not None and not 0 <= measurement <= 1:
+            return True
+    return _ports_are_bad(exp)
+
+
 def _debug_input_error(exp):
     """Approximate CWEB `measure_OK()` for long debug status output."""
     m_r = 0.0 if exp.m_r is None else float(exp.m_r)
@@ -1190,6 +1216,8 @@ def _debug_input_error(exp):
         return InputError.MU_TOO_SMALL
     if 0 < m_t < m_u:
         return InputError.MU_TOO_BIG
+    if _ports_are_bad(exp):
+        return InputError.BAD_PORTS
     if not getattr(exp, "found", False):
         return InputError.TOO_MANY_ITERATIONS
     return InputError.NO_ERROR
@@ -1213,6 +1241,8 @@ def _print_long_error(err):
         print("Failed Search, M_U is too snall", file=sys.stderr)
     if err == InputError.TOO_MUCH_LIGHT:
         print("Failed Search, Total light bigger than 1", file=sys.stderr)
+    if err == InputError.BAD_PORTS:
+        print("Failed Search, beam does not fit through a port, or sample ports differ", file=sys.stderr)
     if err == InputError.NO_ERROR:
         print("Successful Search", file=sys.stderr)
     print(file=sys.stderr)
@@ -1358,12 +1388,15 @@ def print_result_row(exp, line=0, debug_lost_light=False, err=None):
     """Print one scalar result row."""
     if err is None:
         err = _result_input_error(exp)
-    original_debug = getattr(exp, "debug_level", 0)
-    try:
-        exp.debug_level = 0
-        m_r_fit, m_t_fit = exp.measured_rt()
-    finally:
-        exp.debug_level = original_debug
+    if _cannot_be_inverted(exp):
+        m_r_fit, m_t_fit = 0.0, 0.0
+    else:
+        original_debug = getattr(exp, "debug_level", 0)
+        try:
+            exp.debug_level = 0
+            m_r_fit, m_t_fit = exp.measured_rt()
+        finally:
+            exp.debug_level = original_debug
     wavelength = exp.lambda0
     mu_a = min(float(exp.sample.mu_a()), 199.9999)
     mu_sp = min(float(exp.sample.mu_sp()), 999.9999)
@@ -1418,8 +1451,11 @@ def invert_file(exp, args):
         for i in range(n_rows):
             point = _point_experiment(exp, i)
             print_debug_data_point(point)
-            a, b, g = point.invert_rt()
-            exp.grid = point.grid
+            if _cannot_be_inverted(point):
+                a, b, g = 0.0, 0.0, 0.0
+            else:
+                a, b, g = point.invert_rt()
+                exp.grid = point.grid
             point.sample.a = a
             point.sample.b = b
             point.sample.g = g

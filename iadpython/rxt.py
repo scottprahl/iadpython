@@ -128,6 +128,8 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
             exp.m_u = data_in_columns[:, col]
         elif letter == "w":
             exp.r_sphere.r_wall = data_in_columns[:, col]
+            if "W" not in column_letters_str:
+                exp.t_sphere.r_wall = data_in_columns[:, col]
         elif letter == "W":
             exp.t_sphere.r_wall = data_in_columns[:, col]
         else:

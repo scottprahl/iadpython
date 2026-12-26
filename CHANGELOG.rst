@@ -3,6 +3,12 @@ Changelog for ``iadpython`` package
 
 0.7.0 (2026-12-25)
 ------------------
+* fix one-sphere ``M_R`` with a baffle, which left the first bounce out of the standard and the open port
+* one-sphere ``M_T`` reads 1 when the sample port is empty, as in the ``iad`` manual and for two spheres
+* fix two-sphere ``M_R`` and ``M_T``, which left out the wall bounce of light passing between spheres
+* fix searches that stopped at zero absorption for measurements that can be matched exactly
+* fix ``w`` columns in ``.rxt`` files, which set only the reflection sphere wall when there was no ``W`` column
+* ``iadp`` marks a row that is out of range (``r``, ``R``, ``t``, ``T``) or has impossible ports (``P``) and continues
 * fix ``n`` and ``N`` columns in ``.rxt`` files, which were ignored instead of setting the sample and slide indices
 * fix ``radau`` and ``lobatto`` quadrature, which gave wrong results or errors above about 30 points (thanks to nestor98)
 * allow ``Sample.n`` to be an array

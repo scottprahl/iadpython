@@ -186,6 +186,17 @@ L A a b B c C d D E e g i M n N r R S T t u w W
         np.testing.assert_allclose(exp.r_sphere.r_wall, [0.91, 0.93])
         np.testing.assert_allclose(exp.t_sphere.r_wall, [0.92, 0.94])
 
+    def test_w_column_sets_both_walls_unless_there_is_a_W_column(self):
+        """As in iad, `w` alone describes the walls of both spheres."""
+        header = "IAD1\n1.33 1.46 2 1.25 3 0.98\n1\n101.6 12.7 12.7 0.6 0.93\n101.6 12.7 12.7 0.6 0.93\n"
+        for columns, row, expected in [("L r w", "500 0.4 0.91", 0.91), ("L r W w", "500 0.4 0.95 0.91", 0.95)]:
+            with tempfile.NamedTemporaryFile("w", suffix=".rxt", encoding="utf-8") as handle:
+                handle.write(f"{header}\n{columns}\n{row}\n")
+                handle.flush()
+                exp = iadpython.read_rxt(handle.name)
+            np.testing.assert_allclose(exp.r_sphere.r_wall, 0.91)
+            np.testing.assert_allclose(exp.t_sphere.r_wall, expected)
+
 
 # ---------------------------------------------------------------------------
 # Stage A and grid-policy helpers
