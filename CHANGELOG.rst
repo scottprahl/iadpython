@@ -4,6 +4,7 @@ Changelog for ``iadpython`` package
 0.7.0 (2026-12-25)
 ------------------
 * fix ``n`` and ``N`` columns in ``.rxt`` files, which were ignored instead of setting the sample and slide indices
+* fix ``radau`` and ``lobatto`` quadrature, which gave wrong results or errors above about 30 points (thanks to nestor98)
 * allow ``Sample.n`` to be an array
 * ``iadp -1`` describes both spheres unless ``-2`` is also given, and spheres have baffles by default, as in ``iad``
 * ``iadp -z`` shows the transmission sphere only when there are two spheres
