@@ -19,7 +19,7 @@ Releasing a new version (X.Y.Z)
   git push
 
 # 6. make sure that nothing is left uncommitted, then test on github and wait
-#    until linux and windows pass.  don't wait for macos, rcheck tested it here
+#    until linux passes.  rcheck tested macos here
   git status
   gh workflow run test.yaml
   open https://github.com/scottprahl/iadpython/actions

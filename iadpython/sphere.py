@@ -166,6 +166,9 @@ class Sphere:
         reflectivity of the detector
 
         P_detected = (1-r_detector) * P_detector
+
+        Without a baffle, light from the flat sample can reach the detector directly but
+        it cannot return directly to the sample.  The same is true for the detector.
         """
         if sample_uru is None:
             sample_uru = self.sample.uru
@@ -178,13 +181,55 @@ class Sphere:
             r = self.r_wall + (self.third.a / self._a_wall) * third_uru
             denom = 1 - r * (self._a_wall + (1 - self.third.a) * tmp)
         else:
+            detector = self._leaves_flat_port(self.detector.a, self.detector.uru)
+            sample = self._leaves_flat_port(self.sample.a, sample_uru)
             denom = 1 - self._a_wall * self.r_wall
-            denom -= self.detector.a * self.detector.uru
-            denom -= self.sample.a * sample_uru
+            denom -= self.detector.a * self.detector.uru * detector
+            denom -= self.sample.a * sample_uru * sample
             denom -= self.third.a * third_uru
+            denom /= (1 - self.detector.a) * detector
 
         denom = np.asarray(denom)
         return np.where(denom == 0, np.inf, 1 / denom)
+
+    @staticmethod
+    def _leaves_flat_port(area, uru):
+        """Increase in light from a flat port because none of it returns directly to the port."""
+        return 1 / (1 - area * (1 - uru))
+
+    def first_bounce(self, sample_uru, third_uru=0):
+        """Return the fraction of light leaving the sample that starts multiple reflections.
+
+        With a baffle, light from the sample must be reflected before it can reach the
+        detector or return to the sample.  Without one, it is slightly more than 1
+        because none of the light lands on the flat sample that it came from.
+        """
+        if self.baffle:
+            return self.r_wall * (1 - self.third.a) + third_uru * self.third.a
+        return self._leaves_flat_port(self.sample.a, sample_uru)
+
+    def first_bounce_from_wall(self):
+        """Return the same fraction for light reflected by the wall beside the sample.
+
+        A baffle hides this part of the wall from the detector.  Without one, the light
+        reaches everything in the sphere.
+        """
+        return self.r_wall * (1 - self.third.a) if self.baffle else 1.0
+
+    def wall_to_sample(self, sample_uru):
+        """Return the light reaching the sample for each unit reflected by the wall beside it."""
+        gain = self.gain(sample_uru, 0)
+        if self.baffle:
+            return self.sample.a * self.first_bounce_from_wall() * gain
+        gain = gain / ((1 - self.detector.a) * self._leaves_flat_port(self.detector.a, self.detector.uru))
+        return self.sample.a * (1 - self.sample.a) * self.first_bounce(sample_uru) * gain
+
+    def sample_to_sample(self, sample_uru):
+        """Return the light that comes back to the sample for each unit that leaves it."""
+        returned = self.wall_to_sample(sample_uru)
+        if self.baffle:
+            return returned
+        return self.first_bounce(sample_uru) * (returned - self.sample.a)
 
     def MR(self, sample_ur1, sample_uru=None, R_u=0, f_u=1, f_w=0):
         """
@@ -206,12 +251,6 @@ class Sphere:
 
         r_diffuse = sample_ur1 - R_u
 
-        r_first = 1
-        if self.baffle:
-            # light cannot hit detector and must bounce once
-            # however, some light can exit the entrance port
-            r_first = self.r_wall * (1 - self.third.a)
-
         # nothing in sample port or third (entrance) port
         gain_0 = self.gain(0, 0)
 
@@ -221,11 +260,12 @@ class Sphere:
         # sample port has known standard, third (entrance) port is empty
         gain_cal = self.gain(self.r_std, 0)
 
-        # the first bounce is needed whatever is in the sample port
-        P_cal = gain_cal * r_first * (self.r_std * (1 - f_w) + f_w * self.r_wall)
-        P_0 = gain_0 * r_first * (f_w * self.r_wall)
+        # light that hits the wall first is there whatever is in the sample port
+        P_w = self.first_bounce_from_wall() * f_w * self.r_wall
+        P_cal = gain_cal * (self.first_bounce(self.r_std) * self.r_std * (1 - f_w) + P_w)
+        P_0 = gain_0 * P_w
 
-        P_ss = r_first * (r_diffuse * (1 - f_w) + f_w * self.r_wall)
+        P_ss = self.first_bounce(sample_uru) * r_diffuse * (1 - f_w) + P_w
         P_su = self.r_wall * (1 - f_w) * f_u * R_u
         P = gain * (P_ss + P_su)
 
@@ -275,9 +315,7 @@ class Sphere:
             r_cal = self.r_std
             r_third = self.r_std
 
-        r_first = 1
-        if self.baffle:
-            r_first = self.r_wall * (1 - self.third.a) + r_third * self.third.a
+        r_first = self.first_bounce(sample_uru, r_third)
 
         ut1_diffuse = sample_ut1 - T_u
 
@@ -384,7 +422,11 @@ class Sphere:
         assert self.sample.d <= value, "sphere must be bigger than sample port"
         assert self.third.d <= value, "sphere must be bigger than third port"
         assert self.detector.d <= value, "sphere must be bigger than detector port"
+        scale = value / self._d
         self._d = value
+        for port in (self.sample, self.third, self.detector):
+            port.set_center(port.x * scale, port.y * scale, port.z * scale)
+            port.d = port.d  # updates everything that depends on the size of the sphere
         self._a_wall = 1 - self.sample.a - self.third.a - self.detector.a
 
     @property
@@ -567,8 +609,7 @@ class Sphere:
 
         # convert from detected to gain
         scale = self.detector.a * (1 - self.detector.uru)
-        if self.baffle:
-            scale *= (1 - self.third.a) * self.r_wall + self.third.a * self.third.uru
+        scale *= self.first_bounce(self.sample.uru, self.third.uru)
 
         gains = detected / scale
         return gains, bounces

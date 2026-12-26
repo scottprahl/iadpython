@@ -118,6 +118,19 @@ def reference_conserves_energy():
     return _exact(errors)
 
 
+def photons_through_one_sphere(baffle):
+    """Follow single photons that leave a very large sample port."""
+    sphere = iadpython.Sphere(100, 70, d_third=20, d_detector=40, r_detector=0.1, r_wall=0.5)
+    sphere.baffle = baffle
+    sphere.sample.uru = 0.4
+    random.seed(20261226)
+    detected = np.array([sphere.do_one_photon()[0] for _ in range(40000)])
+    expected = sphere.detector.a * (1 - 0.1) * sphere.first_bounce(0.4) * sphere.gain(0.4, 0)
+    error = abs(detected.mean() - expected)
+    allowed = 4 * detected.std() / np.sqrt(len(detected)) + 0.01 * expected
+    return Result("PASS" if error < allowed else "FAIL", f"difference {error} is allowed to be {allowed}")
+
+
 def photons_through_two_spheres():
     """Follow single photons, which uses neither the formulas nor the power balance."""
     double = iadpython.DoubleSphere(make_sphere(True, True, 12, 0.8), make_sphere(False, True, 12, 0.8))
@@ -144,6 +157,7 @@ def checks():
     ]
     for baffle, name in onoff.items():
         result.append(Check("reference", f"M_R {name}", lambda b=baffle: one_sphere_reflectance(b)))
+        result.append(Check("reference", f"photons {name}", lambda b=baffle: photons_through_one_sphere(b)))
         result.append(Check("limit", f"calibration {name}", lambda b=baffle: calibration_points(b)))
         for d_third, f_u, port in ((0, 1, "covered"), (12, 1, "standard"), (12, 0, "open")):
             run = partial(one_sphere_transmittance, baffle, d_third, f_u)

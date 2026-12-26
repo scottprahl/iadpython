@@ -380,7 +380,7 @@ class TestIadFile(unittest.TestCase):
             self.assertIn("BEST:  0     0.96636    0.72615   -0.50000    0.00019", debug_output)
             self.assertIn("BEST: <1>    0.96636    0.72615   -0.50000    0.00019", debug_output)
             self.assertIn("BEST: <2>    0.97200    0.72615   -0.50000    0.00035", debug_output)
-            self.assertIn("BEST: <3>    0.96026    0.85214   -0.50000    0.00700", debug_output)
+            self.assertIn("BEST: <3>    0.96026    0.85214   -0.50000    0.00697", debug_output)
             self.assertIn("Successful Search", debug_output)
             self.assertNotIn("grid constant", debug_output)
             self.assertNotIn("GRID: Fill", debug_output)
@@ -473,7 +473,7 @@ class TestIadFile(unittest.TestCase):
             self.assertIn("SEARCH:      and with 1 constraint(s)", debug_output)
             self.assertIn("            anisotropy constrained", debug_output)
             self.assertIn("SEARCH: m_r =  0.31509 m_t =  0.60672 m_u =  0.00000", debug_output)
-            self.assertIn("SEARCH:  rt =  0.31509  rd =  0.29078  ru =  0.02431", debug_output)
+            self.assertIn("SEARCH:  rt =  0.31509  rd =  0.29078  ru =  0.02430", debug_output)
             self.assertIn("SEARCH:  tt =  0.60672  td =  0.60672  tu =  0.00000", debug_output)
             self.assertIn("SEARCH: ending with 2 measurement(s)", debug_output)
             self.assertIn("SEARCH:    and with 1 constraint(s)", debug_output)
@@ -542,12 +542,12 @@ class TestIadFile(unittest.TestCase):
             )
             self.assertIn(
                 "g   0   0    0.00000     0.0003   -0.50000 |"
-                "    0.31509    0.04752 |    0.60672    0.95663 |     1.054",
+                "    0.31509    0.04752 |    0.60672    0.95666 |     1.054",
                 debug_output,
             )
             self.assertIn(
                 "g  48  94    0.98963     0.7261   -0.50000 |"
-                "    0.31509    0.33617 |    0.60672    0.63364 |     0.006",
+                "    0.31509    0.33613 |    0.60672    0.63369 |     0.006",
                 debug_output,
             )
             grid_rows = [line for line in debug_output.splitlines() if line.startswith("g ")]
@@ -579,12 +579,12 @@ class TestIadFile(unittest.TestCase):
             self.assertIn("SPHERE:       hits sphere wall first =   0.0%", debug_output)
             self.assertIn("SPHERE:       UR1 =   0.025   UR1_calc =   0.000", debug_output)
             self.assertIn("SPHERE:       URU =   0.068   URU_calc =   0.068", debug_output)
-            self.assertIn("SPHERE:       G_0 =  14.847        P_0 =   0.000", debug_output)
+            self.assertIn("SPHERE:       G_0 =  14.841        P_0 =   0.000", debug_output)
             self.assertIn("SPHERE:       T_u collected = 100.0%", debug_output)
             self.assertIn("SPHERE:       UT1 =   0.000   UT1_calc =   0.000", debug_output)
             self.assertIn("SPHERE:       Psu =   0.000        Pss =   0.000", debug_output)
-            self.assertEqual(debug_output.count("SPHERE: REFLECTION"), 42)
-            self.assertEqual(debug_output.count("SPHERE: TRANSMISSION"), 42)
+            self.assertEqual(debug_output.count("SPHERE: REFLECTION"), 41)
+            self.assertEqual(debug_output.count("SPHERE: TRANSMISSION"), 41)
             self.assertNotIn("reflectance sphere MR=", debug_output)
             self.assertNotIn("transmission sphere MT=", debug_output)
             self.assertNotIn("double sphere:", debug_output)

@@ -30,6 +30,22 @@ class SimpleSphere(unittest.TestCase):
         np.testing.assert_allclose(s.third.d, 10, atol=1e-5)
         np.testing.assert_allclose(s.detector.d, 5, atol=1e-5)
 
+    def test_changed_portsize_is_hit_as_often(self):
+        """A port must catch the same light whether its size is set now or later."""
+        s = iadpython.Sphere(60, 5)
+        s.sample.d = 20
+        np.testing.assert_allclose(s.sample.chord2, iadpython.Sphere(60, 20).sample.chord2)
+
+    def test_changed_sphere_size(self):
+        """Changing the size of a sphere must update its ports."""
+        s = iadpython.Sphere(200, 20, d_third=10, d_detector=5)
+        s.d = 60
+        expected = iadpython.Sphere(60, 20, d_third=10, d_detector=5)
+        np.testing.assert_allclose(s.a_wall, expected.a_wall)
+        for name in ("sample", "third", "detector"):
+            for value in ("a", "chord2", "x", "z"):
+                np.testing.assert_allclose(getattr(getattr(s, name), value), getattr(getattr(expected, name), value))
+
     def test_03_cap(self):
         """Spherical cap calculations."""
         R = 100
@@ -62,7 +78,7 @@ class SphereGain(unittest.TestCase):
         g = s.gain(sample_uru=0)
         p = iadpython.Port(s, d_sample)
         Asphere = 4 * np.pi * (d_sphere / 2) ** 2
-        gg = Asphere / p.cap_area()
+        gg = Asphere / p.cap_area_exact()
         np.testing.assert_allclose(g, gg, atol=1e-4)
 
     def test_03_gain(self):

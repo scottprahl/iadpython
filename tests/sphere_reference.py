@@ -6,7 +6,8 @@ light goes:
 
 * light leaving the wall or the third port reaches every surface in proportion to
   its share of the area of the sphere,
-* the same holds for light leaving the sample or detector when there is no baffle,
+* the sample and detector are flat, so light leaving one of them never returns directly
+  to it.  Without a baffle it reaches the others in proportion to their areas,
 * with a baffle, light leaving the sample or detector cannot reach either of them.
   It reaches the third port in proportion to its area, and the wall gets the rest,
 * each surface reflects a fixed fraction of the light that reaches it, and
@@ -46,7 +47,19 @@ class Geometry:
             blocked = np.array([1 - self.a_third, 0, 0, self.a_third])
             go[:, SAMPLE] = blocked
             go[:, DETECTOR] = blocked
+        else:
+            for flat in (SAMPLE, DETECTOR):
+                go[flat, flat] = 0
+                go[:, flat] /= go[:, flat].sum()
         return go
+
+    @property
+    def beside_sample(self):
+        """Where light starts after hitting the wall next to the sample.
+
+        A baffle hides that part of the wall from the detector, as it hides the sample.
+        """
+        return SAMPLE if self.baffle else WALL
 
 
 def detected(spheres, leaving, uru, utu=0.0, r_third=0.0):
@@ -80,12 +93,11 @@ def one_sphere_mr(sphere, r_std, ur1, uru, r_u=0.0, f_u=1.0, f_wall=0.0):
     """Measured reflectance: r_std (sample - open) / (standard - open)."""
 
     def signal(direct, diffuse, unscattered):
-        # light that misses the sample hits the wall beside it, on the same side of
-        # the baffle, so it spreads like light from the sample
         leaving = np.zeros(4)
-        leaving[SAMPLE] = (1 - f_wall) * (direct - unscattered) + f_wall * sphere.r_wall
+        leaving[SAMPLE] = (1 - f_wall) * (direct - unscattered)
+        leaving[sphere.beside_sample] += f_wall * sphere.r_wall
         # unscattered light that is collected is reflected by the wall it lands on
-        leaving[WALL] = (1 - f_wall) * f_u * unscattered * sphere.r_wall
+        leaving[WALL] += (1 - f_wall) * f_u * unscattered * sphere.r_wall
         return detected([sphere], leaving, diffuse)[0]
 
     empty = signal(0, 0, 0)
@@ -112,7 +124,8 @@ def two_sphere_rt(r_sphere, t_sphere, r_std, ur1, ut1, uru, utu, uru_bottom=None
 
     def signals(r_direct, t_direct, r_diffuse, r_bottom, t_diffuse):
         leaving = np.zeros((2, 4))
-        leaving[0, SAMPLE] = (1 - f_wall) * r_direct + f_wall * r_sphere.r_wall
+        leaving[0, SAMPLE] = (1 - f_wall) * r_direct
+        leaving[0, r_sphere.beside_sample] += f_wall * r_sphere.r_wall
         leaving[1, SAMPLE] = (1 - f_wall) * t_direct
         return detected([r_sphere, t_sphere], leaving, [r_diffuse, r_bottom], t_diffuse)
 

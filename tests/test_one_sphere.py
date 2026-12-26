@@ -96,7 +96,8 @@ class ForwardOneMediumSphere(unittest.TestCase):
         tsph = iad.Sphere(d_sphere, d_sample, d_third=10, r_wall=0, r_std=1)
         ut1a = tsph.MT(ut1, uru)
         self.assertAlmostEqual(ur1, ur1a, delta=2e-4)
-        self.assertAlmostEqual(ut1, ut1a, delta=2e-4)
+        # none of the light lands on the flat sample, so slightly more reaches the detector
+        self.assertAlmostEqual(ut1 / (1 - tsph.sample.a * (1 - uru)), ut1a, delta=2e-4)
 
     def test_forward_02(self):
         """Big gray sphere."""
@@ -213,7 +214,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MR = rsph.MR(ur1, uru)
 
         # iad -z -a 0.95 -b 1 -M 0 -z -H 0 -1 '100 10 10 2 0.98' -R 0.9 -q 12
-        self.assertAlmostEqual(MR, 0.2859, delta=1e-4)
+        self.assertAlmostEqual(MR, 0.2863, delta=1e-4)
 
     def test_MR_03(self):
         """Unscattered reflectance case, with baffle."""
@@ -271,7 +272,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         MR = rsph.MR(ur1, uru, R_u=R_u)
 
         # iad -z -a 0.95 -b 1 -n 1.5 -M 0 -z -1 '100 10 10 2 0.98' -R 0.9 -q 12 -H 0
-        self.assertAlmostEqual(MR, 0.2577, delta=1e-4)
+        self.assertAlmostEqual(MR, 0.2580, delta=1e-4)
 
     def test_MR_05(self):
         """No unscattered reflectance case that is not collected."""

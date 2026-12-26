@@ -123,7 +123,11 @@ class TestDoubleSphere(unittest.TestCase):
                 inv_gain *= aw_x + (1 - at_x) * (ad_x * rd_x + as_x * uru_sample)
                 inv_gain = 1.0 - inv_gain
             else:
-                inv_gain = 1.0 - aw_x * rw_x - ad_x * rd_x - as_x * uru_sample - at_x * uru_third
+                # none of the light leaving a flat port returns directly to it
+                inv_gain = 1.0 - aw_x * rw_x - at_x * uru_third
+                inv_gain -= ad_x * rd_x / (1 - ad_x * (1 - rd_x))
+                inv_gain -= as_x * uru_sample / (1 - as_x * (1 - uru_sample))
+                inv_gain *= (1 - ad_x * (1 - rd_x)) / (1 - ad_x)
             return 1.0 / inv_gain
 
         g = gain_manual(r_sphere, uru, 0.0)
@@ -131,20 +135,20 @@ class TestDoubleSphere(unittest.TestCase):
 
         # with a baffle, light from the sample must bounce before it reaches anything else
         r_first = r_sphere.r_wall * (1 - r_sphere.third.a)
-        t_first = 1
-        gain_denom = 1 - r_sphere.sample.a * t_sphere.sample.a * r_first * t_first * g * gp * utu * utu
+        r_returns = r_sphere.sample.a * r_first * g
+        # without one, none of it lands on the flat sample that it came from
+        t_first = 1 / (1 - t_sphere.sample.a * (1 - uru))
+        t_uniform = gp * (1 - t_sphere.detector.a * (1 - 0.05)) / (1 - t_sphere.detector.a)
+        t_returns = t_first * t_sphere.sample.a * ((1 - t_sphere.sample.a) * t_first * t_uniform - 1)
+        gain_denom = 1 - r_returns * t_returns * utu * utu
         g11 = g / gain_denom
         g22 = gp / gain_denom
 
         r_expected = r_sphere.detector.a * r_first * g11
-        r_expected *= (
-            (1 - ds.f_r) * ur1 + r_sphere.r_wall * ds.f_r + (1 - ds.f_r) * t_sphere.sample.a * t_first * ut1 * utu * gp
-        )
+        r_expected *= (1 - ds.f_r) * ur1 + r_sphere.r_wall * ds.f_r + (1 - ds.f_r) * t_returns * ut1 * utu
 
         t_expected = t_sphere.detector.a * t_first * g22
-        t_expected *= (1 - ds.f_r) * ut1 + r_first * r_sphere.sample.a * utu * (
-            ds.f_r * r_sphere.r_wall + (1 - ds.f_r) * ur1
-        ) * g
+        t_expected *= (1 - ds.f_r) * ut1 + r_returns * utu * (ds.f_r * r_sphere.r_wall + (1 - ds.f_r) * ur1)
 
         self.assertAlmostEqual(ds.gain_single(ds.REFLECTION_SPHERE, uru, 0.0), g, places=12)
         self.assertAlmostEqual(ds.gain_single(ds.TRANSMISSION_SPHERE, uru, 0.0), gp, places=12)

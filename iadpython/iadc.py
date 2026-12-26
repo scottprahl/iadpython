@@ -1135,7 +1135,8 @@ class Experiment:
 
         for side, sphere in (("r", self.r_sphere), ("t", self.t_sphere)):
             sample, empty, detector = (
-                (d / sphere.d_sphere / 2.0) ** 2 for d in (sphere.d_sample, sphere.d_empty, sphere.d_detector)
+                (1.0 - (1.0 - (d / sphere.d_sphere) ** 2) ** 0.5) / 2.0
+                for d in (sphere.d_sample, sphere.d_empty, sphere.d_detector)
             )
             setattr(m, f"d_sphere_{side}", sphere.d_sphere)
             setattr(m, f"as_{side}", sample)

@@ -1155,16 +1155,13 @@ class Experiment:
         ur1_calc = max(ur1 - ru - ur1_lost, 0.0)
         uru_calc = max(uru - uru_lost, 0.0)
 
-        r_first = 1.0
-        if sphere.baffle:
-            r_first = sphere.r_wall * (1 - sphere.third.a)
-
         gain_0 = _as_scalar_float(sphere.gain(0.0, 0.0), "G_0")
         gain = _as_scalar_float(sphere.gain(uru_calc, 0.0), "G")
         gain_cal = _as_scalar_float(sphere.gain(sphere.r_std, 0.0), "G_cal")
-        p_cal = gain_cal * r_first * (sphere.r_std * (1 - self.f_r) + self.f_r * sphere.r_wall)
-        p_0 = gain_0 * r_first * (self.f_r * sphere.r_wall)
-        p_ss = r_first * (ur1_calc * (1 - self.f_r) + self.f_r * sphere.r_wall)
+        p_w = sphere.first_bounce_from_wall() * self.f_r * sphere.r_wall
+        p_cal = gain_cal * (sphere.first_bounce(sphere.r_std) * sphere.r_std * (1 - self.f_r) + p_w)
+        p_0 = gain_0 * p_w
+        p_ss = sphere.first_bounce(uru_calc) * ur1_calc * (1 - self.f_r) + p_w
         p_su = sphere.r_wall * (1 - self.f_r) * self.fraction_of_rc_in_mr * ru
         p = gain * (p_ss + p_su)
 
@@ -1219,9 +1216,7 @@ class Experiment:
             r_cal = sphere.r_std
             r_third = 0.0
 
-        r_first = 1.0
-        if sphere.baffle:
-            r_first = sphere.r_wall * (1 - sphere.third.a) + r_third * sphere.third.a
+        r_first = sphere.first_bounce(uru_calc, r_third)
 
         gain = _as_scalar_float(sphere.gain(uru_calc, r_third), "G")
         gain_cal = _as_scalar_float(sphere.gain(0.0, r_cal), "G_cal")

@@ -20,7 +20,7 @@ Functions:
     - relative_cap_area: Calculates the approximate relative area of the spherical cap.
     - calculate_sagitta: Determines the sagitta (or height) of the spherical cap.
     - max_center_chord: Computes the maximum distance from the port's center to its edge.
-    - cap_area_exact: Calculates the exact relative area of the spherical cap.
+    - relative_cap_area_exact: Calculates the exact relative area of the spherical cap.
     - hit: Checks if a point on the sphere falls within the port's boundaries.
 
 Example:
@@ -113,7 +113,7 @@ class Port:
         self.y = y
         self.z = z
 
-        self.a = self.relative_cap_area()
+        self.a = self.relative_cap_area_exact()
         self.sagitta = self.calculate_sagitta()
         self.chord2 = self.max_center_chord() ** 2
 
@@ -154,9 +154,9 @@ class Port:
         """
         assert self.sphere.d >= value, "Sphere must be bigger than the port."
         self._d = value
-        self.a = self.relative_cap_area()
+        self.a = self.relative_cap_area_exact()
         self.sagitta = self.calculate_sagitta()
-        self.chord2 = self.max_center_chord()
+        self.chord2 = self.max_center_chord() ** 2
         self.sphere._a_wall = 1 - self.sphere.sample.a - self.sphere.third.a - self.sphere.detector.a
 
     def cap_area(self):
@@ -189,9 +189,13 @@ class Port:
         return np.sqrt(r**2 + s**2)
 
     def relative_cap_area_exact(self):
-        """Calculate relative area of spherical cap."""
-        h = (self.sphere.d - np.sqrt(self.sphere.d**2 - self.d**2)) / 2
-        return h / self.sphere.d
+        """Calculate relative area of spherical cap.
+
+        This is the area used for sphere calculations.  Light that crosses the flat
+        opening is the light that would have landed on the cap behind it.
+        """
+        x = (self.d / self.sphere.d) ** 2
+        return x / (2 * (1 + np.sqrt(1 - x)))
 
     def hit(self):
         """Determine if point on the sphere within the port."""

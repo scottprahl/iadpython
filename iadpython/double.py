@@ -197,10 +197,7 @@ class DoubleSphere:
         gr, gt = self.gain()
         print("r_average detected   = %.3f ± %.3f" % (ave_r, stderr_r))
         scale = self.r_sphere.detector.a * (1 - self.r_sphere.detector.uru)
-        if self.r_sphere.baffle:
-            scale *= (
-                1 - self.r_sphere.third.a
-            ) * self.r_sphere.r_wall + self.r_sphere.third.a * self.r_sphere.third.uru
+        scale *= self.r_sphere.first_bounce(self.uru, self.r_sphere.third.uru)
         ave_g = ave_r / scale
         std_g = std_r / scale
         stderr_g = std_g / np.sqrt(num_trials)
@@ -210,10 +207,7 @@ class DoubleSphere:
 
         print("t_average detected   = %.3f ± %.3f" % (ave_t, stderr_t))
         scale = self.t_sphere.detector.a * (1 - self.t_sphere.detector.uru)
-        if self.t_sphere.baffle:
-            scale *= (
-                1 - self.t_sphere.third.a
-            ) * self.t_sphere.r_wall + self.t_sphere.third.a * self.t_sphere.third.uru
+        scale *= self.t_sphere.first_bounce(self.uru, self.t_sphere.third.uru)
         ave_g = ave_t / scale
         std_g = std_t / scale
         stderr_g = std_g / np.sqrt(num_trials)
@@ -231,52 +225,22 @@ class DoubleSphere:
             return float(result)
         return result
 
-    def _sphere_terms(self, sphere):
-        """Return CWEB gain terms for reflection or transmission sphere."""
+    def _sphere(self, sphere):
+        """Return the reflection or transmission sphere."""
         if sphere == self.REFLECTION_SPHERE:
-            s = self.r_sphere
-        elif sphere == self.TRANSMISSION_SPHERE:
-            s = self.t_sphere
-        else:
-            raise ValueError(f"Unknown sphere selector: {sphere}")
-
-        return (
-            s.sample.a,
-            s.detector.a,
-            s.third.a,
-            s.a_wall,
-            s.detector.uru,
-            s.r_wall,
-            s.baffle,
-        )
+            return self.r_sphere
+        if sphere == self.TRANSMISSION_SPHERE:
+            return self.t_sphere
+        raise ValueError(f"Unknown sphere selector: {sphere}")
 
     def gain_single(self, sphere, uru_sample, uru_third):
-        """
-        Single-sphere gain from CWEB `Gain()`.
+        """Single-sphere gain from CWEB `Gain()`."""
+        gain = self._sphere(sphere).gain(uru_sample, uru_third)
+        return float(gain) if np.ndim(gain) == 0 else gain
 
-        This is the exact algebra used in `iad/src/iad_calc.c`.
-        """
-        as_x, ad_x, at_x, aw_x, rd_x, rw_x, baffle_x = self._sphere_terms(sphere)
-
-        if baffle_x:
-            inv_gain = rw_x + (at_x / aw_x) * uru_third
-            inv_gain *= aw_x + (1 - at_x) * (ad_x * rd_x + as_x * uru_sample)
-            inv_gain = 1.0 - inv_gain
-        else:
-            inv_gain = 1.0 - aw_x * rw_x - ad_x * rd_x - as_x * uru_sample - at_x * uru_third
-
-        return self._safe_inverse(inv_gain)
-
-    def first_bounce(self, sphere):
-        """
-        Fraction of the light leaving the sample that starts multiple reflections.
-
-        With a baffle, light from the sample must be reflected by the wall before
-        it can reach the detector or return to the sample, and some of it leaves
-        through the open third port instead.  Without a baffle no bounce is needed.
-        """
-        _, _, at_x, _, _, rw_x, baffle_x = self._sphere_terms(sphere)
-        return (1 - at_x) * rw_x if baffle_x else 1.0
+    def first_bounce(self, sphere, uru_sample):
+        """Fraction of the light leaving the sample that starts multiple reflections."""
+        return self._sphere(sphere).first_bounce(uru_sample)
 
     def _coupling(self, uru, tdiffuse, uru_t=None):
         """Return both single-sphere gains and the feedback from passing through both spheres."""
@@ -284,8 +248,8 @@ class DoubleSphere:
             uru_t = uru
         g = self.gain_single(self.REFLECTION_SPHERE, uru, 0.0)
         gp = self.gain_single(self.TRANSMISSION_SPHERE, uru_t, 0.0)
-        coupling = self.r_sphere.sample.a * self.first_bounce(self.REFLECTION_SPHERE) * g * tdiffuse
-        coupling = coupling * self.t_sphere.sample.a * self.first_bounce(self.TRANSMISSION_SPHERE) * gp * tdiffuse
+        coupling = self.r_sphere.sample_to_sample(uru) * tdiffuse
+        coupling = coupling * self.t_sphere.sample_to_sample(uru_t) * tdiffuse
         return g, gp, self._safe_inverse(1.0 - coupling)
 
     def gain_11(self, uru, tdiffuse, uru_t=None):
@@ -317,21 +281,24 @@ class DoubleSphere:
 
     def two_sphere_r(self, ur1, uru, ut1, utu, uru_t=None):
         """Exact CWEB `Two_Sphere_R()` power expression."""
-        _, gp, _ = self._coupling(uru, utu, uru_t)
-        first_r = self.first_bounce(self.REFLECTION_SPHERE)
-        first_t = self.first_bounce(self.TRANSMISSION_SPHERE)
-        x = (1 - self.f_r) * ur1 + self.f_r * self.r_sphere.r_wall
-        x = x + (1 - self.f_r) * ut1 * first_t * gp * self.t_sphere.sample.a * utu
-        return self.r_sphere.detector.a * first_r * self.gain_11(uru, utu, uru_t) * x
+        if uru_t is None:
+            uru_t = uru
+        wall = self.f_r * self.r_sphere.r_wall
+        # light that enters the transmission sphere and comes back through the sample
+        returns = (1 - self.f_r) * ut1 + utu * self.r_sphere.wall_to_sample(uru) * wall
+        returns = returns * self.t_sphere.sample_to_sample(uru_t) * utu
+        x = self.gain_11(uru, utu, uru_t) * self.r_sphere.first_bounce(uru) * ((1 - self.f_r) * ur1 + returns)
+        x = x + self.gain_single(self.REFLECTION_SPHERE, uru, 0) * self.r_sphere.first_bounce_from_wall() * wall
+        return self.r_sphere.detector.a * x
 
     def two_sphere_t(self, ur1, uru, ut1, utu, uru_t=None):
         """Exact CWEB `Two_Sphere_T()` power expression."""
-        g, _, _ = self._coupling(uru, utu, uru_t)
-        first_r = self.first_bounce(self.REFLECTION_SPHERE)
-        first_t = self.first_bounce(self.TRANSMISSION_SPHERE)
-        x = (1 - self.f_r) * ur1 + self.f_r * self.r_sphere.r_wall
-        x = (1 - self.f_r) * ut1 + x * first_r * g * self.r_sphere.sample.a * utu
-        return self.t_sphere.detector.a * first_t * self.gain_22(uru, utu, uru_t) * x
+        if uru_t is None:
+            uru_t = uru
+        x = self.r_sphere.sample_to_sample(uru) * (1 - self.f_r) * ur1
+        x = x + self.r_sphere.wall_to_sample(uru) * self.f_r * self.r_sphere.r_wall
+        x = (1 - self.f_r) * ut1 + utu * x
+        return self.t_sphere.detector.a * self.t_sphere.first_bounce(uru_t) * self.gain_22(uru, utu, uru_t) * x
 
     def measured_rt(self, ur1, uru, ut1, utu, uru_t=None):
         """
