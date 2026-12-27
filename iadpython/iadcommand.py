@@ -391,7 +391,7 @@ arg_specs = [
     {
         "flags": ["-T"],
         "type": validator_01,
-        "help": "Actual transmission for 100%% measurement (only for M_T)",
+        "help": "Reflectance of the standard in the exit port (only for M_T, unused if it is closed)",
     },
     {
         "flags": ["-u"],
