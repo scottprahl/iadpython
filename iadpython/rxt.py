@@ -103,7 +103,10 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
         elif letter == "g":
             exp.default_g = data_in_columns[:, col]
         elif letter == "i":
-            exp._row_quad_pts = data_in_columns[:, col].astype(int)  # pylint: disable=protected-access
+            angle = data_in_columns[:, col]
+            if np.any(angle < 0) or np.any(angle > 90):
+                raise ValueError("incident angles must be between 0 and 90 degrees")
+            exp._row_nu_0 = np.cos(np.radians(angle))  # pylint: disable=protected-access
         elif letter == "t":
             exp.m_t = data_in_columns[:, col]
         elif letter == "L":

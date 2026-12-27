@@ -1,0 +1,172 @@
+"""Run `iad` and `iadp` on the same measurements and compare the results.
+
+Every data file in the `iad` repository is used, but only a few rows from the long ones.  The
+command-line cases cover options that no data file needs.  They leave out cases with too many
+constraints, which the two programs handle differently (see PLAN.md in the iad repository).
+Use ``make parity``.  The name of
+this file keeps ``make iadc-test`` from collecting it.
+"""
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+IAD_REPO = Path(os.environ.get("IAD_REPO", ROOT.parent / "iad"))
+RXT = IAD_REPO / "tests" / "rxt"
+IADP = [sys.executable, "-c", "from iadpython.iadcommand import main; main()"]
+
+ROWS = 12  # rows from each file without lost light
+LOST_LIGHT_ROWS = 2  # rows from each file with lost light, which is much slower
+
+# iad distinguishes a search that stopped early (x) from one with too many iterations (+)
+SAME_MARK = {"x": "+"}
+
+
+def tracked_files():
+    """Return data files that are in the iad repository, and not others that happen to be there."""
+    names = subprocess.run(
+        ["git", "ls-files", "tests/rxt"], cwd=IAD_REPO, capture_output=True, text=True, check=True
+    ).stdout.split("\n")
+    return [name.removeprefix("tests/rxt/") for name in names if name.endswith(".rxt")]
+
+
+# iad finds nothing in this file because the data are on the same line as the header
+KNOWN = {"1_sphere/terse_A.rxt"}
+
+FILES = [name for name in tracked_files() if name not in KNOWN]
+SPHERE_FILES = [name for name in FILES if not name.startswith("0_sphere")]
+
+SAMPLE = "-V 1 -r 0.16 -t 0.36 -g 0.8 -n 1.4 -d 2 -B 5"
+SLIDES = SAMPLE + " -N 1.5 -D 1"
+ONE = " -S 1 -1 100,20,13,2,0.95 -2 100,20,0,2,0.95"
+TWO = " -S 2 -1 100,20,13,2,0.95 -2 100,20,0,2,0.95"
+
+OPTIONS = [
+    SAMPLE + " -S 0",
+    "-V 1 -r 0.4 -S 0",
+    "-V 1 -r 0.4 -t 0.1 -u 0.002 -S 0",
+    "-V 1 -r 0.2262 -t 0.4996 -u 0.2413 -n 1.4 -S 0 -i 60 -q 12",
+    "-V 1 -r 0.2 -t 0.4 -n 1.6 -N 1.45 -D 1 -S 0",
+    SLIDES + " -S 0 -i 40",
+    SLIDES + " -S 0 -E 0.05",
+    SLIDES + " -S 0 -G t -E 0.05",
+    SAMPLE + " -S 0 -A 0.05",
+    SAMPLE + " -S 0 -F 0.5",
+    "-V 1 -r 0.223 -t 0 -S 0",
+    "-V 1 -r 0.223 -t 0 -b 3 -S 0",
+    "-V 1 -r 0.223 -t 0 -a 0.9 -S 0",
+    "-V 1 -r 0.16 -b 3 -g 0.8 -n 1.4 -S 0",
+    "-V 1 -r 0.4 -A 0.2 -S 0",
+    "-V 1 -r 0.4 -F 3 -g 0.5 -S 0",
+    "-V 1 -r 0.4 -j 1.5 -g 0.5 -S 0",
+    "-V 1 -r 0.4 -t 0.2 -a 0.95 -S 0",
+    "-V 1 -r 0.4 -t 0.2 -b 6 -S 0",
+    *[SLIDES + ONE + f" -G {side}" for side in "02tbnf"],
+    *[SAMPLE + ONE + f" -H {baffle}" for baffle in range(4)],
+    SAMPLE + ONE + " -c 0 -C 1",
+    SAMPLE + ONE + " -X",
+    SAMPLE + ONE + " -f 0.1",
+    SAMPLE + ONE + " -R 0.95 -T 0.97",
+    SAMPLE + ONE + " -i 40",
+    SAMPLE + TWO,
+    SLIDES + TWO + " -G t",
+]
+LOST_LIGHT_OPTIONS = [
+    SAMPLE + ONE,
+    SAMPLE + " -S 1 -1 100,25,13,2,0.95 -2 100,13,0,2,0.95",
+    SLIDES + ONE + " -G t -E 0.02",
+    SLIDES + ONE + " -G f",
+    SLIDES + ONE + " -i 40",
+    SAMPLE + ONE + " -X",
+    SAMPLE + TWO,
+]
+
+
+def shorten(name, rows, folder):
+    """Copy a data file with only some of its rows and return any options that it recommends."""
+    lines = (RXT / name).read_text(encoding="latin1").splitlines()
+    # the data follow a line of column letters or else the first 18 numbers
+    first, numbers = 0, 0
+    for first, line in enumerate(lines, start=1):
+        fields = line.split("#")[0].replace("IAD1", "").split()
+        numbers += len(fields)
+        if numbers >= 18 or (fields and all(len(field) == 1 and field.isalpha() for field in fields)):
+            break
+    header = lines[:first]
+    data = [line for line in lines[first:] if line.split("#")[0].strip()]
+    assert data, f"no data rows found in {name}"
+    if len(data) > rows:
+        data = [data[int((i + 0.5) * len(data) / rows)] for i in range(rows)]
+    path = folder / "data.rxt"
+    path.write_text("\n".join(header + data) + "\n", encoding="latin1")
+
+    # iadp uses these by itself, but iad does not
+    match = re.search(r"Use iad options(.*)", "\n".join(header))
+    return path, len(data), match.group(1).split() if match else []
+
+
+def results(command, options, folder):
+    """Return the rows of numbers and the mark at the end of each."""
+    options = [value for option in options for value in ([option.replace(",", " ")])]
+    done = subprocess.run(command + options, capture_output=True, text=True, timeout=300, cwd=folder, check=False)
+    out = folder / "out.txt"
+    text = out.read_text(encoding="utf-8") if "-o" in options else done.stdout
+    rows = []
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) >= 9 and re.fullmatch(r"-?[\d.]+", fields[0]):
+            rows.append(([float(x) for x in fields[1:8]], SAME_MARK.get(fields[8], fields[8])))
+    assert rows, f"no results from {command[0]} {options}: {done.stderr[-500:]}"
+    return rows
+
+
+def compare(iad_options, iadp_options, folder, tolerance, count=1):
+    """Fail if the two programs disagree on any row."""
+    c_rows = results([str(IAD_REPO / "iad")], iad_options, folder)
+    p_rows = results(IADP, iadp_options, folder)
+    assert len(c_rows) == len(p_rows) == count
+
+    problems = []
+    for i, ((c, c_mark), (p, p_mark)) in enumerate(zip(c_rows, p_rows)):
+        same = c_mark == p_mark
+        if same and c_mark == "*":
+            same = p[4:6] == pytest.approx(c[4:6], rel=tolerance, abs=0.0005)
+        if same and c_mark in "*+":
+            same = p[:4] == pytest.approx(c[:4], rel=tolerance, abs=0.0005)
+        if not same:
+            problems.append(f"row {i + 1}\n  iad  {c} {c_mark}\n  iadp {p} {p_mark}")
+    assert not problems, "\n" + "\n".join(problems)
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_file(name, tmp_path):
+    """Data files without lost light."""
+    path, count, extra = shorten(name, ROWS, tmp_path)
+    options = ["-M", "0", "-V", "0", "-o", "out.txt", str(path)]
+    compare(extra + options, options, tmp_path, 0.002, count)
+
+
+@pytest.mark.parametrize("name", SPHERE_FILES)
+def test_file_with_lost_light(name, tmp_path):
+    """Data files with lost light."""
+    path, count, extra = shorten(name, LOST_LIGHT_ROWS, tmp_path)
+    options = ["-V", "0", "-o", "out.txt", str(path)]
+    compare(extra + options, options, tmp_path, 0.01, count)
+
+
+@pytest.mark.parametrize("options", OPTIONS)
+def test_options(options, tmp_path):
+    """Command-line options without lost light."""
+    options = options.split() + ["-M", "0"]
+    compare(options, options, tmp_path, 0.002)
+
+
+@pytest.mark.parametrize("options", LOST_LIGHT_OPTIONS)
+def test_options_with_lost_light(options, tmp_path):
+    """Command-line options with lost light."""
+    compare(options.split(), options.split(), tmp_path, 0.01)

@@ -171,7 +171,10 @@ L A a b B c C d D E e g i M n N r R S T t u w W
         np.testing.assert_allclose(exp.sample.b_below, [0.07, 0.08])
         np.testing.assert_allclose(exp.error, [0.0005, 0.0006])
         np.testing.assert_allclose(exp.default_g, [0.6, 0.5])
-        np.testing.assert_array_equal(exp._row_quad_pts, [12, 16])  # pylint: disable=protected-access,no-member
+        angles = np.cos(np.radians([12, 16]))
+        np.testing.assert_allclose(exp._row_nu_0, angles)  # pylint: disable=protected-access,no-member
+        self.assertAlmostEqual(exp.point_at(1).sample.nu_0, angles[1])
+        self.assertEqual(exp.point_at(1).sample.quad_pts, 12)
         np.testing.assert_allclose(exp.default_mus, [1.2, 1.3])
         np.testing.assert_allclose(exp.default_bs, [2.04, 2.34])
         np.testing.assert_allclose(exp.sample.n, [1.31, 1.32])

@@ -572,6 +572,8 @@ def _filter_experiment_by_wavelength(exp, limits):
     ]
     for attr in exp_attrs:
         setattr(filtered, attr, _slice_if_matching_length(getattr(filtered, attr), mask))
+    if getattr(filtered, "_row_nu_0", None) is not None:
+        filtered._row_nu_0 = _slice_if_matching_length(filtered._row_nu_0, mask)  # pylint: disable=protected-access
 
     sample_attrs = ["d", "n", "n_above", "n_below", "d_above", "d_below", "b_above", "b_below"]
     for attr in sample_attrs:
@@ -655,6 +657,7 @@ def add_sample_constraints(exp, args):
         if args.i < 0 or args.i > 90:
             raise argparse.ArgumentTypeError("Commandline: Bad argument to -i, value must be between 0 and 90")
         exp.sample.nu_0 = np.cos(np.radians(args.i))
+        exp._row_nu_0 = None  # pylint: disable=protected-access
 
     if args.q is None:
         exp.sample.quad_pts = 8  # becomes 12 for oblique incidence
@@ -1328,6 +1331,10 @@ def _point_experiment(exp, index=None):
         sphere.r_wall = _point_value(source.r_wall, index)
         sphere.r_std = _point_value(source.r_std, index)
 
+    row_nu_0 = getattr(exp, "_row_nu_0", None)
+    if row_nu_0 is not None:
+        point.sample.nu_0 = _point_value(row_nu_0, index)
+
     point.grid = exp.grid
     point.include_measurements = False
     return point
@@ -1396,8 +1403,9 @@ def print_result_row(exp, line=0, debug_lost_light=False, err=None):
         finally:
             exp.debug_level = original_debug
     wavelength = exp.lambda0
-    mu_a = min(float(exp.sample.mu_a()), 199.9999)
-    mu_sp = min(float(exp.sample.mu_sp()), 999.9999)
+    mu_a, _, mu_sp = exp.coefficients()
+    mu_a = min(float(mu_a), 199.9999)
+    mu_sp = min(float(mu_sp), 999.9999)
     m_r = 0.0 if exp.m_r is None else float(exp.m_r)
     m_t = 0.0 if exp.m_t is None else float(exp.m_t)
 

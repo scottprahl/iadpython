@@ -27,6 +27,12 @@ iadc-test:
 	$(MAKE) -C $(IAD_REPO) iad mc_lost lib
 	IAD_REPO=$(abspath $(IAD_REPO)) $(RUN) pytest $(PYTEST_OPTS) -n 8 -m "not slow" tests_iadc
 
+## parity         - Compare iadp with iad on the same measurements (local only, about a minute)
+.PHONY: parity
+parity:
+	$(MAKE) -C $(IAD_REPO) iad mc_lost
+	IAD_REPO=$(abspath $(IAD_REPO)) $(RUN) pytest $(PYTEST_OPTS) -n 7 tests_iadc/parity.py
+
 ## note-test-local - Run notebooks that note-test skips, except lost light (local only)
 .PHONY: note-test-local
 note-test-local:

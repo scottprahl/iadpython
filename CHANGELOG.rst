@@ -4,6 +4,9 @@ Changelog for ``iadpython`` package
 0.7.0 (2026-12-25)
 ------------------
 * fix light incident at an angle (``-i``), which never worked.  The angle replaced the index of refraction and the sample was ignored, so ``iadp -i 40`` did not finish
+* the ``i`` column in a data file is the angle of incidence, as in ``iad``.  It was used as the number of quadrature points
+* a sample is taken to be very thick when no transmission is given or it is zero, as in ``iad``.  This fixes fits to reflection alone with ``-A``, ``-F``, or ``-j``
+* add ``make parity`` to compare ``iadp`` with ``iad`` on the same measurements
 * fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``
 * unscattered light includes every reflection inside the sample and absorption by the slides, and is right for oblique light without slides
 * ``iadp -G`` works without ``-N`` by using the slides in the file, and a slide that is removed no longer absorbs light

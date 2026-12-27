@@ -714,6 +714,27 @@ class Experiment:
         if self.m_u is not None:
             self.num_measurements += 1
 
+        # nothing transmitted means the sample is thick, and only the albedo can be found
+        values = (self.m_r, self.m_t, self.m_u)
+        if all(value is None or np.isscalar(value) for value in values):
+            if self.m_r and self.m_t is not None and not self.m_t and not self.m_u:
+                self.num_measurements = 1
+
+    def coefficients(self):
+        """Return mu_a, mu_s, and mu_s' in 1/mm.
+
+        Only the albedo of an infinitely thick sample can be measured.  A known
+        absorption or scattering coefficient is then used to find the other one.
+        """
+        s = self.sample
+        if s.b is not None and np.isscalar(s.b) and np.isinf(s.b) and 0 < s.a < 1:
+            mu_s = self.default_mus
+            if mu_s is None and self.default_mua is not None:
+                mu_s = self.default_mua * s.a / (1 - s.a)
+            if mu_s is not None:
+                return mu_s * (1 - s.a) / s.a, mu_s, mu_s * (1 - s.g)
+        return s.mu_a(), s.mu_s(), s.mu_sp()
+
     def determine_one_parameter_search(self):
         """Establish proper search when only one measurement is available."""
         if self.default_a is not None:
@@ -729,6 +750,9 @@ class Experiment:
             else:
                 self.search = "find_b"
         elif self.default_b is not None:
+            self.search = "find_a"
+        elif self.m_r is not None and not self.m_t:
+            # nothing is transmitted, so assume that the sample is infinitely thick
             self.search = "find_a"
         elif self.default_bs is not None:
             self.search = "find_ba"
@@ -1056,8 +1080,9 @@ class Experiment:
         m_r_fit, m_t_fit = self.measured_rt()
         wavelength = self.lambda0
         label = f"{float(wavelength):6.1f}" if wavelength not in (None, 0) else f"{int(line):6d}"
-        mu_a = min(float(self.sample.mu_a()), 199.9999)
-        mu_sp = min(float(self.sample.mu_sp()), 999.9999)
+        mu_a, _, mu_sp = self.coefficients()
+        mu_a = min(float(mu_a), 199.9999)
+        mu_sp = min(float(mu_sp), 999.9999)
         m_r = 0.0 if self.m_r is None else float(self.m_r)
         m_t = 0.0 if self.m_t is None else float(self.m_t)
         status = "*" if self.found else "+"
@@ -1144,9 +1169,9 @@ class Experiment:
             sphere.r_wall = _point_value(source.r_wall, index)
             sphere.r_std = _point_value(source.r_std, index)
 
-        row_quad_pts = getattr(self, "_row_quad_pts", None)
-        if row_quad_pts is not None:
-            point.sample.quad_pts = int(_point_value(row_quad_pts, index))
+        row_nu_0 = getattr(self, "_row_nu_0", None)
+        if row_nu_0 is not None:
+            point.sample.nu_0 = _point_value(row_nu_0, index)
 
         point.grid = None
         point.include_measurements = False
@@ -1379,7 +1404,8 @@ class Experiment:
         delta = 0.0
         if self.m_r is not None:
             delta += self._scaled_l2_component(m_r, self.m_r)
-        if self.m_t is not None:
+        # as in iad, a transmission of zero says nothing more once there is a reflection
+        if self.m_t is not None and (self.m_t or not self.m_r):
             delta += self._scaled_l2_component(m_t, self.m_t)
         return delta
 
@@ -1416,9 +1442,7 @@ class Experiment:
 
         measured_r = 0.0 if self.m_r is None else float(self.m_r)
         measured_t = 0.0 if self.m_t is None else float(self.m_t)
-        mu_a = 0.0 if self.sample.mu_a() is None else float(self.sample.mu_a())
-        mu_s = 0.0 if self.sample.mu_s() is None else float(self.sample.mu_s())
-        mu_sp = 0.0 if self.sample.mu_sp() is None else float(self.sample.mu_sp())
+        mu_a, mu_s, mu_sp = (0.0 if x is None else float(x) for x in self.coefficients())
 
         print(
             f"AD iterations= {int(self.iterations):3d}   MC iterations={int(self._mc_iterations):3d}"
@@ -1506,11 +1530,14 @@ class Experiment:
         self.sample.b = self.what_is_b() if self.default_b is None else self.default_b
         self.sample.g = 0 if self.default_g is None else self.default_g
 
-        if self.default_bs is not None and self.default_ba is None:
+        # when only the albedo is sought, the thickness is already known
+        needs_guess = self.search != "find_a"
+
+        if needs_guess and self.default_bs is not None and self.default_ba is None:
             guess_ba = max(self._positive_guess(self.sample.b) - self.default_bs, 0.0)
             self._set_sample_from_ba_bs(guess_ba, self.default_bs)
 
-        if self.default_ba is not None and self.default_bs is None:
+        if needs_guess and self.default_ba is not None and self.default_bs is None:
             guess_bs = max(self._positive_guess(self.sample.b) - self.default_ba, 0.0)
             self._set_sample_from_ba_bs(self.default_ba, guess_bs)
 
@@ -1859,7 +1886,8 @@ class Experiment:
 
     def _current_optical_coefficients(self):
         """Return the current `(mu_a, mu_s')` implied by the sample state."""
-        return self.sample.mu_a(), self.sample.mu_sp()
+        mu_a, _, mu_sp = self.coefficients()
+        return mu_a, mu_sp
 
     def _photons_wanted(self, lost_change, n_photons):
         """Return photons for the next pass, which is never fewer than in the last one."""

@@ -146,7 +146,9 @@ def test_bli_mc_fast(rxt_path):
     g_arr = np.atleast_1d(np.asarray(g, dtype=float))
 
     assert np.all(np.isfinite(a_arr)), f"non-finite albedo: {a_arr}"
-    assert np.all(np.isfinite(b_arr)), f"non-finite optical thickness: {b_arr}"
+    # a sample that transmits nothing is infinitely thick
+    opaque = np.zeros(len(b_arr), dtype=bool) if exp.m_t is None else np.atleast_1d(exp.m_t) == 0
+    assert np.all(np.isfinite(b_arr) | opaque), f"non-finite optical thickness: {b_arr}"
     assert np.all(np.isfinite(g_arr)), f"non-finite anisotropy: {g_arr}"
 
     # Fit-residual check on first and last row (skip for inconsistent files)
@@ -182,7 +184,9 @@ def test_bli_mc_slow(rxt_path):
     g_arr = np.atleast_1d(np.asarray(g, dtype=float))
 
     assert np.all(np.isfinite(a_arr)), f"non-finite albedo: {a_arr}"
-    assert np.all(np.isfinite(b_arr)), f"non-finite optical thickness: {b_arr}"
+    # a sample that transmits nothing is infinitely thick
+    opaque = np.zeros(len(b_arr), dtype=bool) if exp.m_t is None else np.atleast_1d(exp.m_t) == 0
+    assert np.all(np.isfinite(b_arr) | opaque), f"non-finite optical thickness: {b_arr}"
     assert np.all(np.isfinite(g_arr)), f"non-finite anisotropy: {g_arr}"
 
     if os.path.basename(rxt_path) in _SKIP_FIT_CHECK:
