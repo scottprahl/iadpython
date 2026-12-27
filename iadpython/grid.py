@@ -32,6 +32,8 @@ def _grid_stale_context(exp, search, default):
         "slab_cos_angle": sample.nu_0,
         "top_slide_index": sample.n_above,
         "bottom_slide_index": sample.n_below,
+        "slide_absorption": (sample.b_above, sample.b_below),
+        "quad_pts": sample.quad_pts,
         "fixed_g": sample.g if search == "find_ab" else None,
         "fixed_b": sample.b if search == "find_ag" else None,
         "fixed_a": sample.a if search == "find_bg" else None,
@@ -59,6 +61,10 @@ def _grid_context_is_stale(context, exp, search, default):
     if sample.n_above != context["top_slide_index"]:
         return True
     if sample.n_below != context["bottom_slide_index"]:
+        return True
+    if (sample.b_above, sample.b_below) != context["slide_absorption"]:
+        return True
+    if sample.quad_pts != context["quad_pts"]:
         return True
 
     if search == "find_ab" and sample.g != context["fixed_g"]:

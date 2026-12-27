@@ -456,9 +456,10 @@ class Specular(unittest.TestCase):
         n_slab = 1.5
         n_bot = 1.0
         b_slab = 1
-        nu_in = np.array([0.01, 0.2, 0.5, 0.8, 1.0])
+        nu_i = np.array([0.01, 0.2, 0.5, 0.8, 1.0])  # in air
+        nu_in = iad.cos_snell(1, nu_i, n_slab)  # in slab
         r, t = iad.specular_rt(n_top, n_slab, n_bot, b_slab, nu_in)
-        rr, tt = iad.absorbing_glass_RT(1, n_slab, 1, nu_in, b_slab)
+        rr, tt = iad.absorbing_glass_RT(1, n_slab, 1, nu_i, b_slab)
         np.testing.assert_allclose(r, rr, atol=1e-5)
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
@@ -468,9 +469,10 @@ class Specular(unittest.TestCase):
         n_slab = 1.5
         n_bot = 1.5
         b_slab = 1
-        nu_in = np.array([0.01, 0.2, 0.5, 0.8, 1.0])
+        nu_i = np.array([0.01, 0.2, 0.5, 0.8, 1.0])  # in air
+        nu_in = iad.cos_snell(1, nu_i, n_slab)  # in slab
         r, t = iad.specular_rt(n_top, n_slab, n_bot, b_slab, nu_in)
-        rr, tt = iad.absorbing_glass_RT(1, n_slab, 1, nu_in, b_slab)
+        rr, tt = iad.absorbing_glass_RT(1, n_slab, 1, nu_i, b_slab)
         np.testing.assert_allclose(r, rr, atol=1e-5)
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
@@ -480,9 +482,10 @@ class Specular(unittest.TestCase):
         n_slab = 1.5
         n_bot = 1.5
         b_slab = np.inf
-        nu_in = np.array([0.01, 0.2, 0.5, 0.8, 1.0])
+        nu_i = np.array([0.01, 0.2, 0.5, 0.8, 1.0])  # in air
+        nu_in = iad.cos_snell(1, nu_i, n_slab)  # in slab
         r, t = iad.specular_rt(n_top, n_slab, n_bot, b_slab, nu_in)
-        rr, tt = iad.absorbing_glass_RT(1, n_slab, 1, nu_in, b_slab)
+        rr, tt = iad.absorbing_glass_RT(1, n_slab, 1, nu_i, b_slab)
         np.testing.assert_allclose(r, rr, atol=1e-5)
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
@@ -492,9 +495,10 @@ class Specular(unittest.TestCase):
         n_slab = 1.5
         n_bot = 1.5
         b_slab = np.inf
-        nu_in = np.array([0.01, 0.2, 0.5, 0.8, 1.0])
+        nu_i = np.array([0.01, 0.2, 0.5, 0.8, 1.0])  # in air
+        nu_in = iad.cos_snell(1, nu_i, n_slab)  # in slab
         r, t = iad.specular_rt(n_top, n_slab, n_bot, b_slab, nu_in, flip=True)
-        rr, tt = iad.absorbing_glass_RT(1, n_slab, 1, nu_in, b_slab)
+        rr, tt = iad.absorbing_glass_RT(1, n_slab, 1, nu_i, b_slab)
         np.testing.assert_allclose(r, rr, atol=1e-5)
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
@@ -540,21 +544,13 @@ class Specular(unittest.TestCase):
         np.testing.assert_allclose(r, rr, atol=1e-4)
         np.testing.assert_allclose(t, tt, atol=1e-4)
 
-
-#     def test_09_specular(self):
-#         """Slide on bottom and top with oblique incidence."""
-#         n_top = 1.5
-#         n_slab = 1.4
-#         n_bot = 1.5
-#         b_slab = 1
-#         nu_i = 0.5
-#         nu_in = iad.cos_snell(1, nu_i, n_slab) # in slab
-#         r, t = iad.specular_rt(n_top, n_slab, n_bot, b_slab, nu_in)
-#         s = iad.Sample(b=b_slab, n=n_slab, n_above=n_top, n_below=n_bot, quad_pts=32)
-#         s.nu_0 = nu_i
-#         rr, tt, _, _ = s.rt()
-#         np.testing.assert_allclose(r, rr, atol=1e-4)
-#         np.testing.assert_allclose(t, tt, atol=1e-4)
+    def test_09_specular(self):
+        """Absorbing slides with oblique incidence match a sample that does not scatter."""
+        s = iad.Sample(a=0, b=0.5, n=1.4, n_above=1.5, n_below=1.6, quad_pts=24)
+        s.b_above, s.b_below = 0.2, 0.1
+        for angle in (0, 30, 60, 75):
+            s.nu_0 = np.cos(np.radians(angle))
+            np.testing.assert_allclose(s.unscattered_rt(), s.rt()[:2], atol=2e-4)
 
 
 if __name__ == "__main__":

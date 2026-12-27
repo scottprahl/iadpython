@@ -929,6 +929,34 @@ class TestSampleConstraints(unittest.TestCase):
         self.assertEqual(exp.sample.n_above, 1.5)
         self.assertEqual(exp.sample.n_below, 1.5)
 
+    def test_slides_from_file(self):
+        """`-G` without `-N` keeps the index already known and removes everything else."""
+        for G, above, below in (
+            ("0", 1, 1),
+            ("t", 1.45, 1),
+            ("b", 1, 1.45),
+            ("2", 1.45, 1.45),
+            ("n", 1.45, 1),
+            ("f", 1, 1.45),
+        ):
+            exp = iadcommand.iadpython.Experiment()
+            exp.sample.n_above = exp.sample.n_below = 1.45
+            exp.sample.b_above = exp.sample.b_below = 0.1
+            iadcommand.add_sample_constraints(exp, self._base_sample_args(G=G))
+            self.assertEqual((exp.sample.n_above, exp.sample.n_below), (above, below))
+            self.assertEqual((exp.sample.b_above > 0, exp.sample.b_below > 0), (above > 1, below > 1))
+            self.assertEqual(bool(exp.flip_sample), G in "nf")
+
+    def test_oblique_incidence_sets_angle(self):
+        """`-i` changes the angle, not the index, and uses 12 quadrature points."""
+        exp = iadcommand.iadpython.Experiment()
+        iadcommand.add_sample_constraints(exp, self._base_sample_args(i=60, nslab=1.4))
+        self.assertAlmostEqual(exp.sample.nu_0, 0.5)
+        self.assertEqual(exp.sample.n, 1.4)
+        self.assertEqual(exp.sample.quad_pts, 12)
+        with self.assertRaises(argparse.ArgumentTypeError):
+            iadcommand.add_sample_constraints(exp, self._base_sample_args(i=60, q=8))
+
     def test_oblique_incidence_requires_nonnegative_angle(self):
         """`-i` should reject negative angles like the CWEB CLI."""
         exp = iadcommand.iadpython.Experiment()

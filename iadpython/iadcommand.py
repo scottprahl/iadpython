@@ -357,8 +357,7 @@ arg_specs = [
     {
         "flags": ["-q"],
         "type": int,
-        "default": 8,
-        "help": "Number of quadrature points (default=8)",
+        "help": "Number of quadrature points (default=8, or 12 with -i)",
     },
     {"flags": ["-r"], "type": validator_01, "help": "Total reflection measurement"},
     {
@@ -644,35 +643,22 @@ def add_sample_constraints(exp, args):
         exp.sample.n_below = args.nslide
 
     if args.G is not None:
-        if args.nslide is None:
-            raise argparse.ArgumentTypeError("Commandline: Cannot use -G without also specifing slide index with -N")
-        if args.G == "0":
-            exp.sample.n_above = 1
-            exp.sample.n_below = 1
-        elif args.G == "t":
-            exp.sample.n_above = args.nslide
-            exp.sample.n_below = 1
-        elif args.G == "b":
-            exp.sample.n_above = 1
-            exp.sample.n_below = args.nslide
-        elif args.G == "2":
-            exp.sample.n_above = args.nslide
-            exp.sample.n_below = args.nslide
-        elif args.G == "n":
+        # slides not removed keep the index from the file or from -N
+        if args.G in "nf":
             exp.flip_sample = True
-            exp.sample.n_above = args.nslide
-            exp.sample.n_below = 1
-        else:  # must be 'f'
-            exp.flip_sample = True
-            exp.sample.n_above = 1
-            exp.sample.n_below = args.nslide
+        if args.G in "0bf":
+            exp.sample.n_above, exp.sample.d_above, exp.sample.b_above = 1, 0, 0
+        if args.G in "0tn":
+            exp.sample.n_below, exp.sample.d_below, exp.sample.b_below = 1, 0, 0
 
     if args.i is not None:
         if args.i < 0 or args.i > 90:
             raise argparse.ArgumentTypeError("Commandline: Bad argument to -i, value must be between 0 and 90")
         exp.sample.nu_0 = np.cos(np.radians(args.i))
 
-    if args.q is not None:
+    if args.q is None:
+        exp.sample.quad_pts = 8  # becomes 12 for oblique incidence
+    else:
         if args.q % 4:
             raise argparse.ArgumentTypeError("Commandline: Number of quadrature points must be a multiple of 4")
         if exp.sample.nu_0 != 1 and args.q % 12:

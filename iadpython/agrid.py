@@ -2,7 +2,8 @@
 
 `AGrid` builds an adaptive 2D grid for the two-parameter search modes:
 `find_ab`, `find_ag`, and `find_bg`. Corner values are recursively sampled until
-the local variation in corrected measured-space values falls below a tolerance,
+the local variation in corrected measured-space values falls below a tolerance.
+Cells whose values span the measurements are always refined, as in `iad`,
 which typically requires fewer RT evaluations than a dense uniform grid.
 """
 
@@ -68,6 +69,7 @@ class AGrid:
         self.search = search
         self.default = default
         self._stale_context = None
+        self._target = (None, None)
         self.tol = tol
         self.max_depth = max_depth
         self.min_depth = min_depth
@@ -114,8 +116,21 @@ class AGrid:
         self._set_mode(search)
         self.default = self._default_for_search() if default is None else default
         self.cache = Cache()
+        self._target = self._measurement(exp)
         self.build()
         self._stale_context = _grid_stale_context(self.exp, self.search, self.default)
+
+    @staticmethod
+    def _measurement(exp):
+        """Return the measurements that the grid is refined around."""
+        return getattr(exp, "m_r", None), getattr(exp, "m_t", None)
+
+    def _may_hold_answer(self, m_r, m_t):
+        """Return True if both measurements are within the range of values in a cell."""
+        for target, values in zip(self._target, (m_r, m_t)):
+            if target is None or not min(values) <= target <= max(values):
+                return False
+        return True
 
     def __str__(self):
         """Return basic details as a string for printing."""
@@ -174,7 +189,9 @@ class AGrid:
         interp_r = 0.25 * (mr00 + mr10 + mr01 + mr11)
         interp_t = 0.25 * (mt00 + mt10 + mt01 + mt11)
         err = np.abs(mrcc - interp_r) + np.abs(mtcc - interp_t)
-        need_split = (depth < self.min_depth) or (err > self.tol and depth < self.max_depth)
+        # refine where the model bends, and also where the answer may be
+        refine = err > self.tol or self._may_hold_answer((mr00, mr10, mr01, mr11, mrcc), (mt00, mt10, mt01, mt11, mtcc))
+        need_split = (depth < self.min_depth) or (refine and depth < self.max_depth)
 
         if need_split:
             # recurse into four sub-quads
@@ -248,7 +265,15 @@ class AGrid:
             self.eval_f(a, b, g)
 
     def min_abg(self, mr, mt, exp=None):
-        """Find closest a, b, g closest to mr and mt."""
+        """Find closest a, b, g closest to mr and mt.
+
+        A grid made for other measurements is kept and only refined further.
+        """
+        if exp is not None and len(self.cache) and self._measurement(exp) != self._target:
+            self._target = self._measurement(exp)
+            self.exp = exp
+            self.build()
+
         ranked = []
         for a, b, g, ur1, ut1, uru, utu in self.cache:
             ranked.append((self._distance(mr, mt, a, b, g, ur1, ut1, uru, utu, exp), a, b, g))

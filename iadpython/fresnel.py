@@ -324,13 +324,15 @@ def _specular_rt(n_top, n_slab, n_bot, b_slab, nu, b_top=0, b_bot=0):
 
     If r_top and r_bottom are the reflectances for the top and bottom then
 
-    r = r_top + r_bottom*t_top**2*expo**2 / [1-r_top*r_bottom*expo**2]
+    r = r_front + r_bottom*t_top**2*expo**2 / [1-r_top*r_bottom*expo**2]
 
     and the transmission is
 
     t = t_top*t_bottom*expo / [1-r_top*r_bottom*expo**2]
 
-    where expo = exp(-b_slab/nu)
+    where expo = exp(-b_slab/nu).  Here r_front is the reflectance of the top for light
+    from the air.  It differs from r_top, for light from the slab, when the top slide
+    absorbs light.
 
     Args:
         n_top: index of glass slide on top
@@ -343,16 +345,13 @@ def _specular_rt(n_top, n_slab, n_bot, b_slab, nu, b_top=0, b_bot=0):
     Returns
         r, t: unscattered reflectance(s) and transmission(s)
     """
-    # simplest case of no glass slides
-    if (n_top == 1 and n_bot == 1) or (n_top == n_slab and n_bot == n_slab):
-        return absorbing_glass_RT(1, n_slab, 1, nu, b_slab)
-
     # backwards because nu is measured in the slab
     r_top, t_top = absorbing_glass_RT(n_slab, n_top, 1.0, nu, b_top)
+    r_front, _ = absorbing_glass_RT(1.0, n_top, n_slab, cos_snell(n_slab, nu, 1.0), b_top)
 
     # avoid underflow errors and division by zero.
     if b_slab > iadpython.AD_MAX_THICKNESS:
-        return r_top, 0
+        return r_front, 0
 
     r_bottom, t_bottom = absorbing_glass_RT(n_slab, n_bot, 1.0, nu, b_bot)
 
@@ -375,12 +374,12 @@ def _specular_rt(n_top, n_slab, n_bot, b_slab, nu, b_top=0, b_bot=0):
     denom = 1 - r_top * r_bottom * expo**2
     numer = r_bottom * t_top**2 * expo**2
 
-    if np.isscalar(denom):
-        denom = 1
-    else:
+    if not np.isscalar(denom):
         np.place(denom, denom == 0, 1)
+    elif denom == 0:
+        denom = 1
 
-    r = r_top + numer / denom
+    r = r_front + numer / denom
     t = t_bottom * t_top * expo / denom
     return r, t
 

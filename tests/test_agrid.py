@@ -2,6 +2,8 @@
 # pylint: disable=invalid-name
 """Tests for adaptive grid helper."""
 
+import os
+import tempfile
 import unittest
 import numpy as np
 import iadpython
@@ -160,6 +162,20 @@ class AGridTest(unittest.TestCase):
         changed_angle = _make_find_ag_exp(include_u=True)
         changed_angle.sample.nu_0 = 0.7
         self.assertTrue(grid.is_stale(changed_angle, changed_angle.sample.b, search=changed_angle.search))
+
+    def test_search_does_not_stop_at_smallest_anisotropy(self):
+        """These measurements of ink used to end at g=-1 without matching."""
+        lines = ["IAD1", 1.33, 1.507, 1, 1, 2, 0.99, 1, 203.2, 20.3, 47.2, 1, 0.91323, 203.2, 20.3, 47.2, 1, 0.91323, 3]
+        lines += ["0.05304 0.30408 0.29784", ""]
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "ink.rxt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(str(line) for line in lines))
+            exp = iadpython.read_rxt(path).point_at(0)
+        exp.max_mc_iterations = 0
+        exp.invert_scalar_rt()
+        self.assertTrue(exp.found)
+        self.assertAlmostEqual(exp.sample.g, 0.106, delta=0.005)
 
 
 if __name__ == "__main__":

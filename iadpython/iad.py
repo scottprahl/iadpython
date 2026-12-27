@@ -1279,7 +1279,7 @@ class Experiment:
 
         try:
             nu_inside = iad.cos_snell(1, s.nu_0, s.n)
-            r_u, t_u = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, nu_inside)
+            r_u, t_u = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, nu_inside, s.b_above, s.b_below)
 
             if self.num_spheres == 0 or not include_lost:
                 ur1_actual = ur1
@@ -1387,7 +1387,7 @@ class Experiment:
         """Return direct `M_R/M_T` with optional lost-light terms."""
         s = self.sample
         nu_inside = iad.cos_snell(1, s.nu_0, s.n)
-        r_u, t_u = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, nu_inside)
+        r_u, t_u = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, nu_inside, s.b_above, s.b_below)
         ur1_lost = self.ur1_lost if include_lost else 0.0
         ut1_lost = self.ut1_lost if include_lost else 0.0
         m_r = ur1 - (1.0 - self.fraction_of_rc_in_mr) * r_u - ur1_lost
@@ -2027,10 +2027,9 @@ class Experiment:
         s = self.sample
         t_u = self.m_u or 0
 
-        r1, t1 = iad.absorbing_glass_RT(1.0, s.n_above, s.n, s.nu_0, s.b_above)
-
+        # both reflections are for light that is already inside the sample
         mu = iad.cos_snell(1.0, s.nu_0, s.n)
-
+        r1, t1 = iad.absorbing_glass_RT(s.n, s.n_above, 1.0, mu, s.b_above)
         r2, t2 = iad.absorbing_glass_RT(s.n, s.n_below, 1.0, mu, s.b_below)
 
         if t_u <= 0:
@@ -2046,7 +2045,7 @@ class Experiment:
         else:
             ratio = (tt + np.sqrt(tt**2 + 4 * t_u**2 * r1 * r2)) / (2 * t_u)
 
-        return s.nu_0 * np.log(ratio)
+        return mu * np.log(ratio)
 
     def measured_rt(self):
         r"""Calculate measured reflection and transmission.

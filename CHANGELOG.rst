@@ -3,6 +3,10 @@ Changelog for ``iadpython`` package
 
 0.7.0 (2026-12-25)
 ------------------
+* fix light incident at an angle (``-i``), which never worked.  The angle replaced the index of refraction and the sample was ignored, so ``iadp -i 40`` did not finish
+* fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``
+* unscattered light includes every reflection inside the sample and absorption by the slides, and is right for oblique light without slides
+* ``iadp -G`` works without ``-N`` by using the slides in the file, and a slide that is removed no longer absorbs light
 * fix slides with a smaller index of refraction than the sample.  Light that could not enter the slide was reflected twice, which made ``mu_a`` too large (0.057 instead of 0.038 per mm in one data file)
 * lost light comes from the same calculation as ``iad``, so both programs now find the same properties.  This matters when the sample ports differ, a slide is only on one side, slides absorb, the beam is oblique, or the sample is flipped
 * lost light is found more accurately, because all of the losses must settle and not only the direct ones

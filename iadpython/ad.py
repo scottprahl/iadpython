@@ -134,18 +134,19 @@ class Sample:
 
     @property
     def nu_0(self):
-        """Getter property for index of refraction."""
+        """Getter property for cosine of the angle of incidence."""
         return self._nu_0
 
     @nu_0.setter
     def nu_0(self, value):
-        """When index is changed quadrature becomes invalid."""
+        """When the angle of incidence is changed quadrature becomes invalid."""
         if value != self._nu_0:
             self.nu = None
             self.twonuw = None
             self.hp = None
             self.hm = None
-            self._n = value
+            self._nu_0 = value
+            self._quad_pts = self._allowed_quad_pts(self._quad_pts)
 
     @property
     def g(self):
@@ -168,9 +169,16 @@ class Sample:
         """Getter property for number of quadrature points."""
         return self._quad_pts
 
+    def _allowed_quad_pts(self, value):
+        """Oblique incidence needs a multiple of 12 quadrature points, as in `iad`."""
+        if self._nu_0 == 1:
+            return value
+        return max(12, 12 * (value // 12))
+
     @quad_pts.setter
     def quad_pts(self, value):
         """When quadrature points are changed everything is invalid."""
+        value = self._allowed_quad_pts(value)
         if value != self._quad_pts:
             self.nu = None
             self.twonuw = None
@@ -419,12 +427,6 @@ class Sample:
         integrated reflection and transmission.   Similarly, if the top and
         bottom slides are similar, then quickly calculate these.
         """
-        # cone not implemented yet
-        if self.nu_0 != 1.0:
-            #            RT_Cone(n,sample,OBLIQUE,UR1,UT1,URU,UTU);
-            r, t = iadpython.start.zero_layer(self.quad_pts)
-            return r, r, t, t
-
         R12, T12 = iadpython.simple_layer_matrices(self)
 
         # all done if boundaries are not an issue
@@ -465,7 +467,13 @@ class Sample:
         URU = np.dot(self.twonuw[k:], URx) * self.n**2
         UTU = np.dot(self.twonuw[k:], UTx) * self.n**2
 
-        return URx[-1], UTx[-1], URU, UTU
+        # the column for the beam is the last one unless light is incident obliquely
+        beam = -1
+        if self.nu_0 != 1:
+            nu_inside = iadpython.fresnel.cos_snell(1.0, self.nu_0, self.n)
+            beam = np.argmin(np.abs(self.nu[k:] - nu_inside))
+
+        return URx[beam], UTx[beam], URU, UTU
 
     def rt(self):
         """Find the total reflected and transmitted flux for a sample.
@@ -535,7 +543,7 @@ class Sample:
         n_bot = self.n_below
         b_slab = self.b
         nu_in = iadpython.fresnel.cos_snell(1, self.nu_0, n_slab)
-        return iadpython.fresnel.specular_rt(n_top, n_slab, n_bot, b_slab, nu_in)
+        return iadpython.fresnel.specular_rt(n_top, n_slab, n_bot, b_slab, nu_in, self.b_above, self.b_below)
 
     def unscattered_rt(self):
         """Find unscattered r and t."""
