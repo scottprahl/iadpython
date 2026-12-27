@@ -1,49 +1,38 @@
 # pylint: disable=broad-exception-caught
-"""Tests for data2/*.rxt files — second batch of real-data validation.
+"""Tests for measurements in the private repository iad_rxt.
 
-Covers all files in tests/data2/ that are not already tested in test_rxt.py.
-Files already covered by test_rxt.py (basic_A–E, sample_A–G) are skipped.
+These files are not shipped, so the tests are skipped when ``../iad_rxt`` is missing.  The
+environment variable ``RXT_REPO`` gives another location.
 
 Run convergence report::
 
     .venv/bin/python tests/test_rxt2.py
 """
 
-import re
+import os
 import sys
 import unittest
 from pathlib import Path
 import numpy as np
 import iadpython
 
-test_dir = Path(__file__).resolve().parent
-data2_dir = test_dir / "data2"
+RXT_REPO = Path(os.environ.get("RXT_REPO", Path(__file__).resolve().parents[2] / "iad_rxt"))
 
-# Already covered by test_rxt.py — skip to avoid duplication.
-_ALREADY_TESTED = frozenset(
-    [
-        "basic_A.rxt",
-        "basic_B.rxt",
-        "basic_C.rxt",
-        "basic_D.rxt",
-        "basic_E.rxt",
-        "sample_A.rxt",
-        "sample_B.rxt",
-        "sample_C.rxt",
-        "sample_D.rxt",
-        "sample_E.rxt",
-        "sample_F.rxt",
-        "sample_G.rxt",
-    ]
-)
 
-# New files that have matching .txt references and are expected to converge.
+def _find(name):
+    """Return the path of a file, whichever folder it is in."""
+    paths = list(RXT_REPO.glob(f"[012]_sphere/*/{name}"))
+    if len(paths) != 1:
+        raise FileNotFoundError(f"expected one {name} in {RXT_REPO}, but found {len(paths)}")
+    return paths[0]
+
+
+# Files that are expected to converge.
 # x_bad_data is tested separately because some of its rows have invalid inputs.
-# terse_A is tested separately because the C .txt has no data rows.
 _SMOKE_FILES = [
     "510nm_phantom.rxt",
     "basic_F.rxt",
-    "d=746nm_0.90%_2mm.rxt",
+    "d_746nm_0pt90pct_2mm.rxt",
     "double.rxt",
     "example2.rxt",
     "fairway_A.rxt",
@@ -58,8 +47,6 @@ _SMOKE_FILES = [
     "ink_B.rxt",
     "ink_C.rxt",
     "kenlee_A.rxt",
-    "kenlee_B.rxt",
-    "kenlee_C.rxt",
     "mayna.rxt",
     "newton.rxt",
     "royston1.rxt",
@@ -74,40 +61,11 @@ _SMOKE_FILES = [
     "royston9_C.rxt",
     "royston9_D.rxt",
     "terse_A.rxt",
-    "terse_B.rxt",
     "tio2_vis.rxt",
     "ville1.rxt",
     "vio_A.rxt",
     "vio_B.rxt",
 ]
-
-_PHOTON_RE = re.compile(r"Photons used to estimate lost light =\s*(\d+)")
-
-
-def _reference_txt_path(fname):
-    """Return the .txt path for an .rxt fixture in data2."""
-    return data2_dir / Path(fname).with_suffix(".txt")
-
-
-def _reference_photons(fname):
-    """Return the MC photon count from the .txt reference, or None if missing."""
-    txt = _reference_txt_path(fname)
-    if not txt.exists():
-        return None
-    with txt.open(encoding="utf-8") as fh:
-        for line in fh:
-            m = _PHOTON_RE.search(line)
-            if m:
-                return int(m.group(1))
-    return None
-
-
-def _reference_kind(fname):
-    """Return 'no-mc', 'mc-derived', or 'unknown' for a fixture."""
-    photons = _reference_photons(fname)
-    if photons is None:
-        return "unknown"
-    return "no-mc" if photons == 0 else "mc-derived"
 
 
 def _prepare_no_mc(exp):
@@ -147,36 +105,13 @@ def _row_indices_for_smoke(exp):
     return [0, n - 1]
 
 
-def _parse_txt_coefficients(txt_path):
-    """Parse mu_a and mu_s' from a .txt file by reading data rows directly.
-
-    Works even when the header contains non-numeric calibration values
-    (e.g. tio2_vis.txt uses '(varies with input row)').
-    Returns two numpy arrays: (mua, musp).
-    """
-    mua, musp = [], []
-    with txt_path.open(encoding="utf-8") as fh:
-        for line in fh:
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
-                continue
-            parts = stripped.split()
-            if len(parts) >= 7:
-                try:
-                    mua.append(float(parts[5]))
-                    musp.append(float(parts[6]))
-                except ValueError:
-                    pass
-    return np.array(mua), np.array(musp)
-
-
 def run_convergence_report():
     """Print a no-MC convergence summary for all smoke files."""
-    hdr = f"{'file':30s}  {'rows':5s}  {'ref':10s}  {'dist[0]':10s}  {'dist[-1]':10s}"
+    hdr = f"{'file':30s}  {'rows':5s}  {'dist[0]':10s}  {'dist[-1]':10s}"
     print(hdr)
     print("-" * len(hdr))
     for fname in _SMOKE_FILES:
-        fpath = data2_dir / fname
+        fpath = _find(fname)
         try:
             exp = iadpython.read_rxt(fpath)
         except Exception as exc:
@@ -194,16 +129,17 @@ def run_convergence_report():
                 dists.append(f"ERR:{exc}")
         while len(dists) < 2:
             dists.append("—")
-        print(f"{fname:30s}  {n:5d}  {_reference_kind(fname):10s}  {dists[0]:10s}  {dists[-1]:10s}")
+        print(f"{fname:30s}  {n:5d}  {dists[0]:10s}  {dists[-1]:10s}")
 
 
-class TestData2Convergence(unittest.TestCase):
-    """No-MC convergence smoke tests for data2 fixtures."""
+@unittest.skipUnless(RXT_REPO.is_dir(), f"no {RXT_REPO}")
+class TestConvergence(unittest.TestCase):
+    """No-MC convergence smoke tests."""
 
     def test_no_mc_convergence_smoke(self):
-        """All data2 smoke files should converge through the no-MC path."""
+        """All smoke files should converge through the no-MC path."""
         for fname in _SMOKE_FILES:
-            fpath = data2_dir / fname
+            fpath = _find(fname)
             exp_base = iadpython.read_rxt(fpath)
             for index in _row_indices_for_smoke(exp_base):
                 with self.subTest(file=fname, row=index):
@@ -215,7 +151,7 @@ class TestData2Convergence(unittest.TestCase):
 
     def test_x_bad_data_invalid_rows_raise_on_inversion(self):
         """x_bad_data rows with negative transmittance should raise on inversion."""
-        exp_base = iadpython.read_rxt(data2_dir / "x_bad_data.rxt")
+        exp_base = iadpython.read_rxt(_find("x_bad_data.rxt"))
         for index in [0, 1]:
             with self.subTest(row=index):
                 point = _scalar_exp_at(exp_base, index)
@@ -224,14 +160,15 @@ class TestData2Convergence(unittest.TestCase):
 
     def test_x_bad_data_valid_row_converges(self):
         """x_bad_data row 2 (valid data) should converge."""
-        exp_base = iadpython.read_rxt(data2_dir / "x_bad_data.rxt")
+        exp_base = iadpython.read_rxt(_find("x_bad_data.rxt"))
         point = _scalar_exp_at(exp_base, 2)
         point.invert_rt()
         self.assertLess(point.final_distance, 5e-2)
 
 
-class TestData2NoMCCoefficients(unittest.TestCase):
-    """Coefficient comparison against no-MC C references for data2 files.
+@unittest.skipUnless(RXT_REPO.is_dir(), f"no {RXT_REPO}")
+class TestNoMCCoefficients(unittest.TestCase):
+    """Coefficient comparison against no-MC C references.
 
     Only tio2_vis.rxt is included here: it was generated with ``iad -M 0``
     and no other special flags, so Python and C should agree closely.
@@ -244,21 +181,20 @@ class TestData2NoMCCoefficients(unittest.TestCase):
 
     def test_tio2_vis_no_mc_coefficients_match_c_reference(self):
         """tio2_vis no-MC Python inversion should match C iad -M 0 reference."""
-        txt_path = _reference_txt_path("tio2_vis.rxt")
-        mua_ref, musp_ref = _parse_txt_coefficients(txt_path)
-
-        exp_base = iadpython.read_rxt(data2_dir / "tio2_vis.rxt")
-        for index in _row_indices_for_smoke(exp_base):
+        # mu_a and mu_s' in the first and last rows from iad -M 0
+        expected = [(0.0164, 1.4852), (0.0059, 1.3523)]
+        exp_base = iadpython.read_rxt(_find("tio2_vis.rxt"))
+        for index, (mu_a, mu_sp) in zip(_row_indices_for_smoke(exp_base), expected):
             with self.subTest(row=index):
                 point = _scalar_exp_at(exp_base, index)
                 point.invert_rt()
-                self.assertAlmostEqual(point.sample.mu_a(), mua_ref[index], delta=0.008)
-                self.assertAlmostEqual(point.sample.mu_sp(), musp_ref[index], delta=0.02)
+                self.assertAlmostEqual(point.sample.mu_a(), mu_a, delta=0.008)
+                self.assertAlmostEqual(point.sample.mu_sp(), mu_sp, delta=0.02)
 
 
 if __name__ == "__main__":
     if "--report" in sys.argv or len(sys.argv) == 1:
-        print("No-MC convergence report for data2 fixtures\n")
+        print("No-MC convergence report\n")
         run_convergence_report()
     else:
         unittest.main()

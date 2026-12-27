@@ -22,9 +22,9 @@ Background on convergence:
   (|fit_R - m_R|, |fit_T - m_T|) must be < 0.01 on tested rows.
 """
 
-from pathlib import Path
 import numpy as np
 import pytest
+from rxt_repo import RXT_REPO, rxt_files
 
 import iadpython
 from iadpython.mc_lost import find_mc_lost
@@ -34,19 +34,10 @@ from iadpython.mc_lost import run_mc_lost_with_stderr
 # Setup
 # ---------------------------------------------------------------------------
 
-_TEST_DIR = Path(__file__).resolve().parents[1] / "tests"
-_BLI_DIR = _TEST_DIR / "iad_problems" / "BLI"
-
-_EXCLUDED = {
-    "dataOut_forSP_20240118.rxt",  # no IAD1 header
-    "headerFile_forSP_20240118.rxt",  # valid header but zero data rows
-}
-
 # Files where the fit check is skipped — either physically inconsistent
 # constraints or suspect measurement data.
 _SKIP_FIT_CHECK = {
     "mua_bad.rxt",
-    "r_and_t_and_mua.rxt",
     # All biopix 851 nm phantom data is suspect; skip fit checks entirely.
     "biopix_851nm_A.rxt",
     "biopix_851nm_C.rxt",
@@ -57,8 +48,8 @@ _SKIP_FIT_CHECK = {
     # MC convergence; both iadp and iad/iad report not-converged (+).
     "il2.rxt",
     # 890nm intralipid (first row): MC loop does not converge with 10k photons; fit check is meaningless.
-    "02%_1mm_test_rw.rxt",
-    "02%_1mm.rxt",
+    "02pct_1mm_test_rw.rxt",
+    "02pct_1mm.rxt",
 }
 
 
@@ -97,17 +88,12 @@ def _collect_sphere_rxt_files():
     """Return parametrized sphere-containing .rxt files, partitioned by size."""
     fast = []  # ≤ 50 rows
     slow = []  # > 50 rows
-    for full in _BLI_DIR.rglob("*.rxt"):
-        if full.name in _EXCLUDED:
-            continue
-        try:
-            exp = iadpython.read_rxt(full)
-        except Exception:
-            continue
+    for full in rxt_files("iad_problems/BLI"):
+        exp = iadpython.read_rxt(full)
         if not _has_spheres(exp):
             continue
         n = _row_count(exp)
-        label = str(full.relative_to(_TEST_DIR))
+        label = str(full.relative_to(RXT_REPO))
         param = pytest.param(full, id=label)
         if n <= 50:
             fast.append(param)

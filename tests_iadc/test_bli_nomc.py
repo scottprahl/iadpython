@@ -9,24 +9,15 @@ Run with::
 
 """
 
-from pathlib import Path
 import numpy as np
 import pytest
+from rxt_repo import RXT_REPO, rxt_files
 
 import iadpython
 
 # ---------------------------------------------------------------------------
 # File discovery
 # ---------------------------------------------------------------------------
-
-_TEST_DIR = Path(__file__).resolve().parents[1] / "tests"
-_BLI_DIR = _TEST_DIR / "iad_problems" / "BLI"
-
-# Files that cannot be inverted: not valid .rxt files or contain no data rows.
-_EXCLUDED = {
-    "dataOut_forSP_20240118.rxt",  # no IAD1 header — raw data file
-    "headerFile_forSP_20240118.rxt",  # IAD1 header but zero data rows
-}
 
 # Files where the per-row mu_a constraint (column A) is physically inconsistent
 # with the measured R/T at some rows, so fit residuals can be large.
@@ -35,21 +26,10 @@ _SKIP_FIT_CHECK = {
     "both.rxt",  # the columns for mu_a and g do not agree with M_R and M_T
     "biopix_851nm_C.rxt",  # only M_T and M_U, which cannot both be matched when g=0
     "mua_bad.rxt",  # explicitly bad mu_a=1e-6 at first row
-    "r_and_t_and_mua.rxt",  # mu_a=1e-6 at first row; inconsistent with sphere measurement
 }
 
 
-def _collect_bli_rxt_files():
-    """Return sorted list of pytest.param for all valid BLI .rxt files."""
-    paths = []
-    for full in _BLI_DIR.rglob("*.rxt"):
-        if full.name not in _EXCLUDED:
-            label = str(full.relative_to(_TEST_DIR))
-            paths.append(pytest.param(full, id=label))
-    return sorted(paths, key=lambda p: p.values[0])
-
-
-_BLI_RXT_FILES = _collect_bli_rxt_files()
+_BLI_RXT_FILES = [pytest.param(path, id=str(path.relative_to(RXT_REPO))) for path in rxt_files("iad_problems/BLI")]
 
 
 # ---------------------------------------------------------------------------

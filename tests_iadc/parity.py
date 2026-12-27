@@ -1,10 +1,10 @@
 """Run `iad` and `iadp` on the same measurements and compare the results.
 
-Every data file in the `iad` repository is used, but only a few rows from the long ones.  The
-command-line cases cover options that no data file needs.  They leave out cases with too many
-constraints, which the two programs handle differently (see PLAN.md in the iad repository).
-Use ``make parity``.  The name of
-this file keeps ``make iadc-test`` from collecting it.
+Every file that has been used to test `iad` is used, from `../iad_rxt` if it is there, but only
+a few rows from the long ones.  The command-line cases cover options that no data file needs.  They
+leave out cases with too many constraints, which the two programs handle differently (see
+PLAN.md in the iad repository).  Use ``make parity``.  The name of this file keeps
+``make iadc-test`` from collecting it.
 """
 
 import os
@@ -15,9 +15,10 @@ from pathlib import Path
 
 import pytest
 
+from rxt_repo import rxt_files
+
 ROOT = Path(__file__).resolve().parent.parent
 IAD_REPO = Path(os.environ.get("IAD_REPO", ROOT.parent / "iad"))
-RXT = IAD_REPO / "tests" / "rxt"
 IADP = [sys.executable, "-c", "from iadpython.iadcommand import main; main()"]
 
 ROWS = 12  # rows from each file without lost light
@@ -27,16 +28,13 @@ LOST_LIGHT_ROWS = 2  # rows from each file with lost light, which is much slower
 SAME_MARK = {"x": "+"}
 
 
-def tracked_files():
-    """Return data files that are in the iad repository, and not others that happen to be there."""
-    names = subprocess.run(
-        ["git", "ls-files", "tests/rxt"], cwd=IAD_REPO, capture_output=True, text=True, check=True
-    ).stdout.split("\n")
-    return [name.removeprefix("tests/rxt/") for name in names if name.endswith(".rxt")]
+def data_files():
+    """Return files used to test iad, or just those in iad if there is no iad_rxt."""
+    return rxt_files("iad/tests/rxt/") or sorted((IAD_REPO / "tests" / "rxt").glob("[012]_sphere/*.rxt"))
 
 
-FILES = tracked_files()
-SPHERE_FILES = [name for name in FILES if not name.startswith("0_sphere")]
+FILES = data_files()
+SPHERE_FILES = [path for path in FILES if "0_sphere" not in path.parts]
 
 SAMPLE = "-V 1 -r 0.16 -t 0.36 -g 0.8 -n 1.4 -d 2 -B 5"
 SLIDES = SAMPLE + " -N 1.5 -D 1"
@@ -113,9 +111,9 @@ LOST_LIGHT_OPTIONS = [
 ]
 
 
-def shorten(name, rows, folder):
+def shorten(source, rows, folder):
     """Copy a data file with only some of its rows and return any options that it recommends."""
-    lines = (RXT / name).read_text(encoding="latin1").splitlines()
+    lines = source.read_text(encoding="latin1").splitlines()
     # the data follow a line of column letters or else the first 18 numbers
     first, numbers = 0, 0
     for first, line in enumerate(lines, start=1):
@@ -129,7 +127,7 @@ def shorten(name, rows, folder):
     if not data and numbers > 18:
         # the header and all of the data are on one line
         count = (numbers - 18) // int(fields[17])
-    assert count, f"no data rows found in {name}"
+    assert count, f"no data rows found in {source}"
     if len(data) > rows:
         data = [data[int((i + 0.5) * len(data) / rows)] for i in range(rows)]
         count = rows
@@ -174,18 +172,20 @@ def compare(iad_options, iadp_options, folder, tolerance, count=1):
     assert not problems, "\n" + "\n".join(problems)
 
 
-@pytest.mark.parametrize("name", FILES)
-def test_file(name, tmp_path):
+@pytest.mark.parametrize("source", FILES, ids=lambda path: path.stem)
+def test_file(source, tmp_path):
     """Data files without lost light."""
-    path, count, extra = shorten(name, ROWS, tmp_path)
+    if source.stem == "ville2":
+        pytest.xfail("M_T is too big and M_R + M_T > 1.  iad reports the first (T) and iadp the second (!)")
+    path, count, extra = shorten(source, ROWS, tmp_path)
     options = ["-M", "0", "-V", "0", "-o", "out.txt", str(path)]
     compare(extra + options, options, tmp_path, 0.002, count)
 
 
-@pytest.mark.parametrize("name", SPHERE_FILES)
-def test_file_with_lost_light(name, tmp_path):
+@pytest.mark.parametrize("source", SPHERE_FILES, ids=lambda path: path.stem)
+def test_file_with_lost_light(source, tmp_path):
     """Data files with lost light."""
-    path, count, extra = shorten(name, LOST_LIGHT_ROWS, tmp_path)
+    path, count, extra = shorten(source, LOST_LIGHT_ROWS, tmp_path)
     options = ["-V", "0", "-o", "out.txt", str(path)]
     compare(extra + options, options, tmp_path, 0.01, count)
 

@@ -11,7 +11,7 @@ include iadpython/data/*.csv
 recursive-include tests *.py
 recursive-include tests/data *.rxt *.txt
 
-# never shipped: tests/data2 and the scripts that read it, tests/iad_problems, and
+# never shipped: scripts that read iad_rxt, tests/data2, tests/iad_problems, and
 # output from iad, iadp, and iadplus
 prune tests/data2
 exclude tests/test_rxt2.py tests/bench_mc_simplex.py

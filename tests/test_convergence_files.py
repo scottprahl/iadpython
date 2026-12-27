@@ -1,8 +1,8 @@
 """Rows from measurements that have been hard to invert.
 
-The files in ``tests/data/convergence`` and the expected results are copies of those in
-``iad``, so this also checks that both programs find the same properties.  Lost light is
-not included.  Rows that no sample can match must keep failing.
+The files and ``tests/data/convergence_expected.txt`` are copies of those in ``iad``, so this
+also checks that both programs find the same properties.  Lost light is not included.
+Rows that no sample can match must keep failing.
 """
 
 import pathlib
@@ -12,8 +12,7 @@ import pytest
 
 from iadpython import iadcommand
 
-DATA = pathlib.Path(__file__).parent / "data" / "convergence"
-FILES = sorted(DATA.glob("*.rxt"))
+DATA = pathlib.Path(__file__).parent / "data"
 
 
 def _rows(text):
@@ -23,13 +22,11 @@ def _rows(text):
 
 def _expected():
     """Return the expected rows for each file."""
-    sections = (DATA / "expected.txt").read_text(encoding="utf-8").split("# ")[1:]
+    sections = (DATA / "convergence_expected.txt").read_text(encoding="utf-8").split("# ")[1:]
     return {section.split("\n", 1)[0].strip(): _rows(section.split("\n", 1)[1]) for section in sections}
 
 
-def test_every_file_has_expected_results():
-    """No file may be skipped because its results are missing."""
-    assert sorted(_expected()) == [path.stem for path in FILES]
+FILES = [DATA / f"{name}.rxt" for name in _expected()]
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.stem)

@@ -9,14 +9,14 @@ Run with::
 
 Reference values were produced by running::
 
-    iad/iad -c 0 -H 1 tests/iad_problems/BLI/Polystyrene_Spheres/pairs/1060_d=1/1060_d=1.rxt
+    iad/iad -c 0 -H 1 ../iad_rxt/1_sphere/working/1060_d_1.rxt
 
 using IAD version 4-0-0.
 """
 
-from pathlib import Path
 import numpy as np
 import pytest
+from rxt_repo import RXT_REPO
 
 import iadpython
 from iadpython.mc_lost import find_mc_lost
@@ -24,10 +24,6 @@ from iadpython.mc_lost import find_mc_lost
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-_TEST_DIR = Path(__file__).resolve().parents[1] / "tests"
-_BLI_DIR = _TEST_DIR / "iad_problems" / "BLI"
-
 
 _MC_LOST_PATH = find_mc_lost()
 
@@ -102,10 +98,11 @@ _1060D1_REF_MUSP = np.array(
 # Number of rows to compare (only the c=0 rows where C converged)
 _1060D1_N_COMPARE = 13
 
-_1060D1_RXT = _BLI_DIR / "Polystyrene_Spheres" / "pairs" / "1060_d=1" / "1060_d=1.rxt"
+_1060D1_RXT = RXT_REPO / "1_sphere" / "working" / "1060_d_1.rxt"
 
 
 @requires_mc_lost
+@pytest.mark.skipif(not _1060D1_RXT.exists(), reason=f"no {_1060D1_RXT}")
 def test_1060d1_mc_matches_c_reference():
     """Python MC inversion of 1060-d=1 must agree with C reference within 0.05/mm.
 

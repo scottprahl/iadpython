@@ -170,7 +170,7 @@ class ExitPortWarningTest(unittest.TestCase):
         """A file with many rows has just one warning."""
         with tempfile.TemporaryDirectory() as folder:
             out = str(pathlib.Path(folder) / "out.txt")
-            name = str(DATA / "convergence" / "two_sphere.rxt")
+            name = str(DATA / "two_sphere.rxt")
             self.assertEqual(self.count_warnings("-C", "0", "-o", out, name), 1)
             self.assertGreater(len(np.loadtxt(out, usecols=(0,))), 1)
 

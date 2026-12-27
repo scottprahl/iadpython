@@ -233,7 +233,6 @@ _GRID_CONFIGS = [
 _GRID_POLICY_FILES = [
     "sample_D.rxt",
     "sample_E.rxt",
-    "sample_G.rxt",
     "basic_B.rxt",
     "basic_C.rxt",
     "basic_D.rxt",
@@ -249,7 +248,6 @@ _STAGE_A_SAMPLE_FILES = [
     "sample_D.rxt",
     "sample_E.rxt",
     "sample_F.rxt",
-    "sample_G.rxt",
 ]
 
 # Files that have integrating-sphere configs (num_spheres > 0) and are
@@ -259,7 +257,6 @@ _MC_SAMPLE_FILES = [
     "sample_D.rxt",
     "sample_E.rxt",
     "sample_F.rxt",
-    "sample_G.rxt",
 ]
 
 _FIRST_MC_PHOTONS = 100_000
@@ -459,7 +456,7 @@ def run_grid_comparison():
 
 
 def run_stage_a_report():
-    """Print a no-MC Stage A report for `sample_A` through `sample_G`."""
+    """Print a no-MC Stage A report for `sample_A` through `sample_F`."""
     hdr = (
         f"{'row':>4s}  {'search':8s}  {'ref':10s}  {'grid':8s}  {'dist':8s}  "
         f"{'first a':7s}  {'first b':7s}  {'first g':7s}"
@@ -560,10 +557,9 @@ class TestRXTStageA(unittest.TestCase):
         self.assertEqual(_reference_kind("sample_C.rxt"), "no-mc")
         self.assertEqual(_reference_kind("sample_D.rxt"), "no-mc")
         self.assertEqual(_reference_kind("sample_E.rxt"), "no-mc")
-        self.assertEqual(_reference_kind("sample_G.rxt"), "no-mc")
 
     def test_stage_a_sample_sweep_smoke_without_mc(self):
-        """sample_A through sample_G should converge through the no-MC path."""
+        """sample_A through sample_F should converge through the no-MC path."""
         for fname in _STAGE_A_SAMPLE_FILES:
             exp_base = iadpython.read_rxt(data_dir / fname)
             for index in _row_indices_for_smoke(exp_base):
@@ -594,10 +590,6 @@ class TestRXTStageA(unittest.TestCase):
     def test_sample_e_no_mc_coefficients_match_c_reference(self):
         """Python no-MC inversion for sample_E should match C iad -M 0 within tolerance."""
         self._run_no_mc_coeff_comparison("sample_E.rxt", delta_mu_a=0.008, delta_mu_sp=0.02)
-
-    def test_sample_g_no_mc_coefficients_match_c_reference(self):
-        """Python no-MC inversion for sample_G should match C iad -M 0 within tolerance."""
-        self._run_no_mc_coeff_comparison("sample_G.rxt", delta_mu_a=0.008, delta_mu_sp=0.02)
 
     def test_basic_c_row_3_coarse_agrid_closure_finds_the_interior_basin(self):
         """Coarse AGrid should fill the missing local cross-combinations for row 3."""

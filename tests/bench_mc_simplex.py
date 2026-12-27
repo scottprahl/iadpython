@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import os
 import pathlib
 from collections import defaultdict
 from unittest.mock import patch
@@ -33,51 +34,47 @@ import numpy as np
 import iadpython
 
 TEST_DIR = pathlib.Path(__file__).resolve().parent
-DATA_DIR = TEST_DIR
+RXT_REPO = pathlib.Path(os.environ.get("RXT_REPO", TEST_DIR.parents[1] / "iad_rxt"))
 MC_SAMPLE_FILES = [
-    "data/sample_C.rxt",
-    "data/sample_D.rxt",
-    "data/sample_E.rxt",
-    "data/sample_F.rxt",
-    "data/sample_G.rxt",
-    "data2/510nm_phantom.rxt",
-    "data2/basic_F.rxt",
-    "data2/d=746nm_0.90%_2mm.rxt",
-    "data2/double.rxt",
-    "data2/example2.rxt",
-    "data2/fairway_A.rxt",
-    "data2/fairway_B.rxt",
-    "data2/fairway_C.rxt",
-    "data2/fairway_D.rxt",
-    "data2/fairway_E.rxt",
-    "data2/il_A.rxt",
-    "data2/il_B.rxt",
-    "data2/il_C.rxt",
-    "data2/ink_A.rxt",
-    "data2/ink_B.rxt",
-    "data2/ink_C.rxt",
-    "data2/kenlee_A.rxt",
-    "data2/kenlee_B.rxt",
-    "data2/kenlee_C.rxt",
-    "data2/mayna.rxt",
-    "data2/newton.rxt",
-    "data2/royston1.rxt",
-    "data2/royston2.rxt",
-    "data2/royston3_A.rxt",
-    "data2/royston3_B.rxt",
-    "data2/royston3_C.rxt",
-    "data2/royston3_D.rxt",
-    "data2/royston3_E.rxt",
-    "data2/royston9_A.rxt",
-    "data2/royston9_B.rxt",
-    "data2/royston9_C.rxt",
-    "data2/royston9_D.rxt",
-    "data2/terse_A.rxt",
-    "data2/terse_B.rxt",
-    "data2/tio2_vis.rxt",
-    "data2/ville1.rxt",
-    "data2/vio_A.rxt",
-    "data2/vio_B.rxt",
+    "sample_C.rxt",
+    "sample_D.rxt",
+    "sample_E.rxt",
+    "sample_F.rxt",
+    "510nm_phantom.rxt",
+    "basic_F.rxt",
+    "d_746nm_0pt90pct_2mm.rxt",
+    "double.rxt",
+    "example2.rxt",
+    "fairway_A.rxt",
+    "fairway_B.rxt",
+    "fairway_C.rxt",
+    "fairway_D.rxt",
+    "fairway_E.rxt",
+    "il_A.rxt",
+    "il_B.rxt",
+    "il_C.rxt",
+    "ink_A.rxt",
+    "ink_B.rxt",
+    "ink_C.rxt",
+    "kenlee_A.rxt",
+    "mayna.rxt",
+    "newton.rxt",
+    "royston1.rxt",
+    "royston2.rxt",
+    "royston3_A.rxt",
+    "royston3_B.rxt",
+    "royston3_C.rxt",
+    "royston3_D.rxt",
+    "royston3_E.rxt",
+    "royston9_A.rxt",
+    "royston9_B.rxt",
+    "royston9_C.rxt",
+    "royston9_D.rxt",
+    "terse_A.rxt",
+    "tio2_vis.rxt",
+    "ville1.rxt",
+    "vio_A.rxt",
+    "vio_B.rxt",
 ]
 G_BOUND_EPS = iadpython.iad.G_BOUND_EPS
 
@@ -353,7 +350,7 @@ def run_benchmark(mc_iterations, photons, filenames, simplex_kwargs):
     sep = "-" * len(hdr)
 
     for fname in filenames:
-        exp_base = iadpython.read_rxt(str(DATA_DIR / fname))
+        exp_base = iadpython.read_rxt(str(next(RXT_REPO.glob(f"[012]_sphere/*/{fname}"))))
         n_rows = _num_rows(exp_base)
         file_stats = defaultdict(list)
 
