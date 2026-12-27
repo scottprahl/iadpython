@@ -14,8 +14,7 @@ Reference values were produced by running::
 using IAD version 4-0-0.
 """
 
-import os
-
+from pathlib import Path
 import numpy as np
 import pytest
 
@@ -26,8 +25,8 @@ from iadpython.mc_lost import find_mc_lost
 # Helpers
 # ---------------------------------------------------------------------------
 
-_TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
-_BLI_DIR = os.path.join(_TEST_DIR, "iad_problems", "BLI")
+_TEST_DIR = Path(__file__).resolve().parents[1] / "tests"
+_BLI_DIR = _TEST_DIR / "iad_problems" / "BLI"
 
 
 _MC_LOST_PATH = find_mc_lost()
@@ -103,7 +102,7 @@ _1060D1_REF_MUSP = np.array(
 # Number of rows to compare (only the c=0 rows where C converged)
 _1060D1_N_COMPARE = 13
 
-_1060D1_RXT = os.path.join(_BLI_DIR, "Polystyrene_Spheres", "pairs", "1060_d=1", "1060_d=1.rxt")
+_1060D1_RXT = _BLI_DIR / "Polystyrene_Spheres" / "pairs" / "1060_d=1" / "1060_d=1.rxt"
 
 
 @requires_mc_lost

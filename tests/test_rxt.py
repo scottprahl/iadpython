@@ -9,17 +9,17 @@ Run the grid comparison benchmark::
     .venv/bin/python tests/test_rxt.py
 """
 
-import os
 import re
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 import numpy as np
 import iadpython
 
 # Paths
-test_dir = os.path.dirname(os.path.abspath(__file__))
-data_dir = os.path.join(test_dir, "data")
+test_dir = Path(__file__).resolve().parent
+data_dir = test_dir / "data"
 
 
 # ---------------------------------------------------------------------------
@@ -32,7 +32,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_01(self):
         """Verify m_r measurements read correctly."""
-        filename = os.path.join(data_dir, "basic_A.rxt")
+        filename = data_dir / "basic_A.rxt"
         exp = iadpython.read_rxt(filename)
         print(exp.lambda0)
         self.assertAlmostEqual(exp.m_r[0], 0.299262, delta=1e-5)
@@ -43,7 +43,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_02(self):
         """Verify m_r and m_t measurements read correctly."""
-        filename = os.path.join(data_dir, "basic_B.rxt")
+        filename = data_dir / "basic_B.rxt"
         exp = iadpython.read_rxt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.51485, delta=1e-5)
         self.assertAlmostEqual(exp.m_t[0], 0.19596, delta=1e-5)
@@ -54,7 +54,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_03(self):
         """Verify m_r, m_t, and m_u measurements read correctly."""
-        filename = os.path.join(data_dir, "basic_C.rxt")
+        filename = data_dir / "basic_C.rxt"
         exp = iadpython.read_rxt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.18744, delta=1e-5)
         self.assertAlmostEqual(exp.m_t[0], 0.57620, delta=1e-5)
@@ -66,7 +66,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_04(self):
         """Verify lambda, m_r, m_t read correctly."""
-        filename = os.path.join(data_dir, "sample_A.rxt")
+        filename = data_dir / "sample_A.rxt"
         exp = iadpython.read_rxt(filename)
         self.assertAlmostEqual(exp.lambda0[0], 800)
         self.assertAlmostEqual(exp.m_r[0], 0.16830, delta=1e-5)
@@ -78,7 +78,7 @@ class TestRXT(unittest.TestCase):
 
     def test_rxt_05(self):
         """Verify lambda, m_r read correctly."""
-        filename = os.path.join(data_dir, "sample_B.rxt")
+        filename = data_dir / "sample_B.rxt"
         exp = iadpython.read_rxt(filename)
         self.assertAlmostEqual(exp.lambda0[0], 800)
         self.assertAlmostEqual(exp.m_r[0], 0.16830, delta=1e-5)
@@ -257,17 +257,16 @@ _COARSE_FAIL_RATIO = 100.0
 
 def _reference_txt_path(rxt_name):
     """Return the matching `.txt` reference path for an `.rxt` fixture."""
-    root, _ext = os.path.splitext(rxt_name)
-    return os.path.join(data_dir, root + ".txt")
+    return data_dir / Path(rxt_name).with_suffix(".txt")
 
 
 def _reference_photons(rxt_name):
     """Return the MC photon count recorded in the reference `.txt`, if present."""
     txt_path = _reference_txt_path(rxt_name)
-    if not os.path.exists(txt_path):
+    if not txt_path.exists():
         return None
 
-    with open(txt_path, encoding="utf-8") as handle:
+    with txt_path.open(encoding="utf-8") as handle:
         for line in handle:
             match = _PHOTON_RE.search(line)
             if match:
@@ -402,7 +401,7 @@ def run_grid_comparison():
     sep = "-" * len(hdr)
 
     for fname in _GRID_POLICY_FILES:
-        fpath = os.path.join(data_dir, fname)
+        fpath = data_dir / fname
         exp_base = iadpython.read_rxt(fpath)
 
         n_wl = len(np.atleast_1d(exp_base.m_r)) if exp_base.m_r is not None else 0
@@ -454,7 +453,7 @@ def run_stage_a_report():
     sep = "-" * len(hdr)
 
     for fname in _STAGE_A_SAMPLE_FILES:
-        exp_base = iadpython.read_rxt(os.path.join(data_dir, fname))
+        exp_base = iadpython.read_rxt(data_dir / fname)
         n_wl = len(np.atleast_1d(exp_base.m_r)) if exp_base.m_r is not None else 0
         print(f"\n{'=' * 78}")
         print(f"  {fname}  ({n_wl} wavelengths, reference={_reference_kind(fname)})")
@@ -481,7 +480,7 @@ def run_agrid_coarse_failure_report():
     print("AGrid coarse failure report\n")
 
     for fname in _GRID_POLICY_FILES:
-        exp_base = iadpython.read_rxt(os.path.join(data_dir, fname))
+        exp_base = iadpython.read_rxt(data_dir / fname)
         n_wl = len(np.atleast_1d(exp_base.m_r)) if exp_base.m_r is not None else 0
         any_failures = False
 
@@ -552,7 +551,7 @@ class TestRXTStageA(unittest.TestCase):
     def test_stage_a_sample_sweep_smoke_without_mc(self):
         """sample_A through sample_G should converge through the no-MC path."""
         for fname in _STAGE_A_SAMPLE_FILES:
-            exp_base = iadpython.read_rxt(os.path.join(data_dir, fname))
+            exp_base = iadpython.read_rxt(data_dir / fname)
             for index in _row_indices_for_smoke(exp_base):
                 with self.subTest(file=fname, row=index):
                     point = _scalar_exp_at(exp_base, index)
@@ -565,7 +564,7 @@ class TestRXTStageA(unittest.TestCase):
     def _run_no_mc_coeff_comparison(self, fname, delta_mu_a, delta_mu_sp):
         """Helper: compare Python no-MC mu_a/mu_s' against the C no-MC reference."""
         _, ref = iadpython.read_txt(_reference_txt_path(fname))
-        exp_base = iadpython.read_rxt(os.path.join(data_dir, fname))
+        exp_base = iadpython.read_rxt(data_dir / fname)
         n_rows = len(ref.mua)
         for i in range(n_rows):
             with self.subTest(file=fname, row=i):
@@ -588,7 +587,7 @@ class TestRXTStageA(unittest.TestCase):
 
     def test_basic_c_row_3_coarse_agrid_closure_finds_the_interior_basin(self):
         """Coarse AGrid should fill the missing local cross-combinations for row 3."""
-        exp_base = iadpython.read_rxt(os.path.join(data_dir, "basic_C.rxt"))
+        exp_base = iadpython.read_rxt(data_dir / "basic_C.rxt")
         point = _scalar_exp_at(exp_base, 3)
         result = _run_config(
             point,
@@ -663,7 +662,7 @@ def run_mc_report(n_mc_iterations, n_photons=_FIRST_MC_PHOTONS, filenames=None):
         filenames = _MC_SAMPLE_FILES
 
     for fname in filenames:
-        fpath = os.path.join(data_dir, fname)
+        fpath = data_dir / fname
         exp_base = iadpython.read_rxt(fpath)
         n_wl = len(np.atleast_1d(exp_base.m_r)) if exp_base.m_r is not None else 0
         file_summary = {
@@ -818,7 +817,7 @@ def _match_mc_files(filters):
     selected = []
     unmatched = []
     for raw_filter in filters:
-        token = os.path.basename(raw_filter).lower()
+        token = Path(raw_filter).name.lower()
         if token.endswith(".rxt"):
             stem = token[:-4]
         else:

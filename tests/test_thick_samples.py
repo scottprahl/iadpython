@@ -1,12 +1,12 @@
 """Tests for samples that transmit nothing and for the angle column in data files."""
 
 import io
-import os
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
+from pathlib import Path
 
 import numpy as np
 
@@ -27,14 +27,14 @@ def thick(**known):
 
 def result_rows(name, *options):
     """Return the numbers in the rows that iadp finds for a data file."""
-    out_name = name + ".out"
-    argv = ["iadp", "-M", "0", "-V", "1", "-o", out_name, *options, name]
+    out_name = name.with_suffix(".out")
+    argv = ["iadp", "-M", "0", "-V", "1", "-o", str(out_name), *options, str(name)]
     with mock.patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
         try:
             iadcommand.main()
         except SystemExit as stop:
             assert not stop.code
-    with open(out_name, encoding="utf-8") as f:
+    with out_name.open(encoding="utf-8") as f:
         rows = [line.split() for line in f if line.strip() and line[0] != "#"]
     return [[float(x) for x in row[:8]] for row in rows]
 
@@ -73,8 +73,8 @@ class AngleColumnTest(unittest.TestCase):
     def rows(self, data, *options):
         """Run iadp on a small data file."""
         with tempfile.TemporaryDirectory() as folder:
-            name = os.path.join(folder, "angle.rxt")
-            with open(name, "w", encoding="utf-8") as f:
+            name = Path(folder) / "angle.rxt"
+            with name.open("w", encoding="utf-8") as f:
                 f.write(HEADER + data)
             return result_rows(name, *options)
 
@@ -88,8 +88,8 @@ class AngleColumnTest(unittest.TestCase):
     def test_bad_angle(self):
         """Angles must be between 0 and 90 degrees."""
         with tempfile.TemporaryDirectory() as folder:
-            name = os.path.join(folder, "angle.rxt")
-            with open(name, "w", encoding="utf-8") as f:
+            name = Path(folder) / "angle.rxt"
+            with name.open("w", encoding="utf-8") as f:
                 f.write(HEADER + "r t i\n0.2 0.3 95\n")
             with self.assertRaises(ValueError):
                 iadpython.read_rxt(name)

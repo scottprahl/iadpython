@@ -5,11 +5,11 @@ cases are tested there in `tests/cli/test_iad_search_cases.sh`.
 """
 
 import io
-import os
 import sys
 import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -273,12 +273,12 @@ def test_only_contradictory_rows_are_marked():
     header = "IAD1\n1.4\n1.0\n1.0\n1.0\n5.0\n0.96\n0\n" + 2 * "203.2\n25.4\n12.7\n1.0\n0.96\n"
     rows = "r t a b A\n0.11018 0.32195 0.8 2 0.4\n0.11018 0.32195 0.8 2 0.8\n0.11018 0.32195 0.8 2 0.4\n"
     with tempfile.TemporaryDirectory() as folder:
-        name = os.path.join(folder, "columns.rxt")
-        with open(name, "w", encoding="utf-8") as file:
+        name = Path(folder) / "columns.rxt"
+        with name.open("w", encoding="utf-8") as file:
             file.write(header + rows)
-        code, _ = _main("-V", "0", "-M", "0", name)
+        code, _ = _main("-V", "0", "-M", "0", str(name))
         assert code == 0
-        with open(name.replace(".rxt", ".txt"), encoding="utf-8") as file:
+        with name.with_suffix(".txt").open(encoding="utf-8") as file:
             marks = [line.split()[-1] for line in file if line.strip() and line[0] != "#"]
     assert marks == ["*", "C", "*"]
 

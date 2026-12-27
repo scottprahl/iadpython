@@ -23,10 +23,10 @@ from __future__ import annotations
 
 import argparse
 import copy
-import os
 import pathlib
 from collections import defaultdict
 from unittest.mock import patch
+from pathlib import Path
 
 import numpy as np
 
@@ -120,7 +120,7 @@ def _match_files(filters):
     selected = []
     unmatched = []
     for raw_filter in filters:
-        token = os.path.basename(raw_filter).lower()
+        token = Path(raw_filter).name.lower()
         stem = token[:-4] if token.endswith(".rxt") else token
         matches = [fname for fname in MC_SAMPLE_FILES if fname.lower() == token or fname.lower() == f"{stem}.rxt"]
         if not matches:

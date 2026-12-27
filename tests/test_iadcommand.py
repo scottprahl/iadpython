@@ -1,16 +1,16 @@
 """Tests for the command line wrapper."""
 
-import os
 import io
 import shutil
 import tempfile
 import unittest
 import argparse
 from unittest.mock import patch
+from pathlib import Path
 
 from iadpython import iadcommand
 
-current_dir = os.path.dirname(os.path.abspath(__file__))
+current_dir = Path(__file__).resolve().parent
 
 SINGLE_ROW_VARIABLE_RXT = """IAD1  # Must be first four characters
 1.38   # Index of refraction of the sample
@@ -111,23 +111,23 @@ class TestIadFile(unittest.TestCase):
     def _run_single_row_rxt(self, rxt_text):
         """Run a generated single-row .rxt file and return its output."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(rxt_text)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "0", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "0", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with self.assertRaises(SystemExit) as cm:
                     iadcommand.main()
 
             self.assertEqual(cm.exception.code, 0)
-            with open(out_file, encoding="utf-8") as fh:
+            with out_file.open(encoding="utf-8") as fh:
                 return fh.read()
 
     def _assert_result_file_has_header_and_rows(self, out_file, rows=1):
         """Assert iad-compatible result-file output and return the file contents."""
-        with open(out_file, encoding="utf-8") as fh:
+        with out_file.open(encoding="utf-8") as fh:
             output = fh.read()
 
         self.assertTrue(output.startswith("# Inverse Adding-Doubling "))
@@ -147,29 +147,29 @@ class TestIadFile(unittest.TestCase):
 
     def test_wavelength_rxt_file_runs(self):
         """Process wavelength-based .rxt data without lambda truth-value errors."""
-        sample_file = os.path.join(current_dir, "data", "sample_A.rxt")
+        sample_file = current_dir / "data" / "sample_A.rxt"
         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as handle:
-            out_file = handle.name
-        test_args = ["iadcommand.py", sample_file, "-o", out_file]
+            out_file = Path(handle.name)
+        test_args = ["iadcommand.py", str(sample_file), "-o", str(out_file)]
         try:
             with self.assertRaises(SystemExit) as cm:
                 with patch("sys.argv", test_args):
                     iadcommand.main()
             self.assertEqual(cm.exception.code, 0)
         finally:
-            if os.path.exists(out_file):
-                os.remove(out_file)
+            if out_file.exists():
+                out_file.unlink()
 
     def test_extensionless_filename_falls_back_to_rxt(self):
         """`iadp name` should use `name.rxt` when `name` is absent."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_root = os.path.join(tmpdir, "single-row")
-            sample_file = sample_root + ".rxt"
-            out_file = sample_root + ".txt"
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_root = Path(tmpdir) / "single-row"
+            sample_file = sample_root.with_suffix(".rxt")
+            out_file = sample_root.with_suffix(".txt")
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(SINGLE_ROW_VARIABLE_RXT)
 
-            test_args = ["iadcommand.py", sample_root, "-M", "0"]
+            test_args = ["iadcommand.py", str(sample_root), "-M", "0"]
             with patch("sys.argv", test_args):
                 with self.assertRaises(SystemExit) as cm:
                     iadcommand.main()
@@ -180,19 +180,19 @@ class TestIadFile(unittest.TestCase):
     def test_multiple_inputs_processes_rxt_files_and_ignores_others(self):
         """Expanded globs should process .rxt inputs sequentially and ignore non-.rxt files."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            first_file = os.path.join(tmpdir, "first.rxt")
-            ignored_file = os.path.join(tmpdir, "ignored.txt")
-            second_file = os.path.join(tmpdir, "second.rxt")
-            ignored_dir = os.path.join(tmpdir, "subdir")
-            os.mkdir(ignored_dir)
-            with open(first_file, "w", encoding="utf-8") as fh:
+            first_file = Path(tmpdir) / "first.rxt"
+            ignored_file = Path(tmpdir) / "ignored.txt"
+            second_file = Path(tmpdir) / "second.rxt"
+            ignored_dir = Path(tmpdir) / "subdir"
+            ignored_dir.mkdir()
+            with first_file.open("w", encoding="utf-8") as fh:
                 fh.write(SINGLE_ROW_VARIABLE_RXT)
-            with open(ignored_file, "w", encoding="utf-8") as fh:
+            with ignored_file.open("w", encoding="utf-8") as fh:
                 fh.write("not an rxt file")
-            with open(second_file, "w", encoding="utf-8") as fh:
+            with second_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
-            test_args = ["iadp", first_file, ignored_file, ignored_dir, second_file, "-M", "0"]
+            test_args = ["iadp", str(first_file), str(ignored_file), str(ignored_dir), str(second_file), "-M", "0"]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -203,30 +203,30 @@ class TestIadFile(unittest.TestCase):
                 fake_stderr.getvalue(),
                 f"iadp -M 0 {first_file}\n*\niadp -M 0 {second_file}\n*",
             )
-            first_output = self._assert_result_file_has_header_and_rows(os.path.join(tmpdir, "first.txt"))
-            second_output = self._assert_result_file_has_header_and_rows(os.path.join(tmpdir, "second.txt"))
+            first_output = self._assert_result_file_has_header_and_rows(Path(tmpdir) / "first.txt")
+            second_output = self._assert_result_file_has_header_and_rows(Path(tmpdir) / "second.txt")
             self.assertIn(f"# iadp -M 0 {first_file} ", first_output)
             self.assertIn(f"# iadp -M 0 {second_file} ", second_output)
-            self.assertNotIn(second_file, first_output)
-            self.assertNotIn(first_file, second_output)
-            with open(ignored_file, encoding="utf-8") as fh:
+            self.assertNotIn(str(second_file), first_output)
+            self.assertNotIn(str(first_file), second_output)
+            with ignored_file.open(encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), "not an rxt file")
 
     def test_single_row_variable_file_uses_scalar_values(self):
         """Single-row variable files should not pass length-1 arrays to scalar inversion."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(SINGLE_ROW_VARIABLE_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-c", "0", "-M", "0", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-c", "0", "-M", "0", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with self.assertRaises(SystemExit) as cm:
                     iadcommand.main()
 
             self.assertEqual(cm.exception.code, 0)
-            with open(out_file, encoding="utf-8") as fh:
+            with out_file.open(encoding="utf-8") as fh:
                 output = fh.read()
             self.assertIn(" 851.9", output)
 
@@ -262,12 +262,12 @@ class TestIadFile(unittest.TestCase):
     def test_file_output_reports_progress_status_to_stderr(self):
         """Each non-debug file row should emit iad-style progress to stderr."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "two-row.rxt")
-            out_file = os.path.join(tmpdir, "two-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "two-row.rxt"
+            out_file = Path(tmpdir) / "two-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(TWO_ROW_VARIABLE_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "0", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "0", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -279,8 +279,8 @@ class TestIadFile(unittest.TestCase):
     def test_rxt_reflectance_standard_does_not_override_transmission_standard(self):
         """The .rxt header standard is reflection-only; CWEB leaves T standard at 1."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
             exp = iadcommand.iadpython.read_rxt(sample_file)
@@ -293,11 +293,11 @@ class TestIadFile(unittest.TestCase):
     def test_biopix_single_row_no_mc_uses_cweb_quadrature_and_agrid_basin(self):
         """The `-c 0` no-MC path should find the same basin as CWEB iad."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
-            args = iadcommand.build_parser().parse_args(["-c", "0", "-M", "0", sample_file])
+            args = iadcommand.build_parser().parse_args(["-c", "0", "-M", "0", str(sample_file)])
             filenames = iadcommand._input_filenames(args)  # pylint: disable=protected-access
             exp = iadcommand.iadpython.read_rxt(filenames[0])
             iadcommand.add_sample_constraints(exp, args)
@@ -315,12 +315,12 @@ class TestIadFile(unittest.TestCase):
     def test_debug_iterations_use_cweb_trace_shape(self):
         """`-x 4` should emit the CWEB-style trace and keep result-file output."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(SINGLE_ROW_VARIABLE_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-c", "0", "-M", "0", "-x", "4", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-c", "0", "-M", "0", "-x", "4", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -338,12 +338,12 @@ class TestIadFile(unittest.TestCase):
     def test_debug_grid_uses_cweb_decision_text(self):
         """`-x 2` should emit CWEB-style grid decisions and reuse the grid."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "two-row.rxt")
-            out_file = os.path.join(tmpdir, "two-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "two-row.rxt"
+            out_file = Path(tmpdir) / "two-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(TWO_ROW_VARIABLE_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "0", "-x", "2", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "0", "-x", "2", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -362,12 +362,12 @@ class TestIadFile(unittest.TestCase):
     def test_debug_best_guess_uses_cweb_table(self):
         """`-x 16` should emit the legacy best-grid simplex table."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "0", "-x", "16", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "0", "-x", "16", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -397,12 +397,12 @@ class TestIadFile(unittest.TestCase):
             return 0.002, 0.002, 0.002, 0.001, 0.001
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "2", "-x", "16", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "2", "-x", "16", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("iadpython.iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
                     with patch.object(iadcommand.iadpython.Experiment, "_update_lost_light", _fake_update_lost_light):
@@ -430,12 +430,12 @@ class TestIadFile(unittest.TestCase):
             return 0.002, 0.002, 0.002, 0.001, 0.001
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(SINGLE_ROW_VARIABLE_S_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "1", "-x", "8", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "1", "-x", "8", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("iadpython.iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost") as discover:
                     with patch.object(iadcommand.iadpython.Experiment, "_update_lost_light", _fake_update_lost_light):
@@ -456,12 +456,12 @@ class TestIadFile(unittest.TestCase):
     def test_debug_search_uses_cweb_decision_trace(self):
         """`-x 32` should emit the CWEB search-selection trace."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "0", "-x", "32", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "0", "-x", "32", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -494,12 +494,12 @@ class TestIadFile(unittest.TestCase):
             return 0.002, 0.002, 0.002, 0.001, 0.001
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "2", "-x", "32", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "2", "-x", "32", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("iadpython.iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
                     with patch.object(iadcommand.iadpython.Experiment, "_update_lost_light", _fake_update_lost_light):
@@ -518,12 +518,12 @@ class TestIadFile(unittest.TestCase):
     def test_debug_grid_calc_uses_cweb_grid_dump(self):
         """`-x 64` should emit the legacy dense grid calculation table."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "0", "-x", "64", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "0", "-x", "64", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -559,12 +559,12 @@ class TestIadFile(unittest.TestCase):
     def test_debug_sphere_gain_uses_cweb_blocks(self):
         """`-x 128` should emit the legacy sphere-gain algebra blocks."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(BIOPIX_851_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "0", "-x", "128", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "0", "-x", "128", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -593,12 +593,12 @@ class TestIadFile(unittest.TestCase):
     def test_debug_a_little_uses_cweb_summary_shape(self):
         """`-x 1` should emit the compact CWEB final summary."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(SINGLE_ROW_TU_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "0", "-x", "1", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "0", "-x", "1", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("sys.stderr", new_callable=io.StringIO) as fake_stderr:
                     with self.assertRaises(SystemExit) as cm:
@@ -631,12 +631,12 @@ class TestIadFile(unittest.TestCase):
             return 0.002, 0.002, 0.002, 0.001, 0.001
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            sample_file = os.path.join(tmpdir, "single-row.rxt")
-            out_file = os.path.join(tmpdir, "single-row.txt")
-            with open(sample_file, "w", encoding="utf-8") as fh:
+            sample_file = Path(tmpdir) / "single-row.rxt"
+            out_file = Path(tmpdir) / "single-row.txt"
+            with sample_file.open("w", encoding="utf-8") as fh:
                 fh.write(SINGLE_ROW_VARIABLE_RXT)
 
-            test_args = ["iadcommand.py", sample_file, "-M", "1", "-x", "1", "-o", out_file]
+            test_args = ["iadcommand.py", str(sample_file), "-M", "1", "-x", "1", "-o", str(out_file)]
             with patch("sys.argv", test_args):
                 with patch("iadpython.iadcommand._discover_mc_lost_binary", return_value="/fake/mc_lost"):
                     with patch.object(iadcommand.iadpython.Experiment, "_update_lost_light", _fake_update_lost_light):
@@ -655,10 +655,10 @@ class TestIadFile(unittest.TestCase):
 
     def test_bad_output_path_exits_cleanly(self):
         """Invalid output path should report an error, not crash on closed stdout."""
-        sample_file = os.path.join(current_dir, "data", "basic_A.rxt")
+        sample_file = current_dir / "data" / "basic_A.rxt"
         with tempfile.NamedTemporaryFile() as handle:
-            bad_out = os.path.join(handle.name, "output.txt")
-            test_args = ["iadcommand.py", sample_file, "-o", bad_out]
+            bad_out = Path(handle.name) / "output.txt"
+            test_args = ["iadcommand.py", str(sample_file), "-o", str(bad_out)]
             with patch("sys.argv", test_args):
                 with patch("sys.stdout", new_callable=io.StringIO) as fake_stdout:
                     with self.assertRaises(SystemExit) as cm:
@@ -1207,36 +1207,36 @@ class TestIadSingle(unittest.TestCase):
 
     def test_wavelength_limits_filter_file_output(self):
         """`-l` should keep only wavelengths within the requested interval."""
-        sample_file = os.path.join(current_dir, "data", "sample_A.rxt")
+        sample_file = current_dir / "data" / "sample_A.rxt"
         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as handle:
-            out_file = handle.name
-        test_args = ["iadcommand.py", sample_file, "-l", "850 900", "-o", out_file]
+            out_file = Path(handle.name)
+        test_args = ["iadcommand.py", str(sample_file), "-l", "850 900", "-o", str(out_file)]
         try:
             with patch("sys.argv", test_args):
                 with self.assertRaises(SystemExit) as cm:
                     iadcommand.main()
             self.assertEqual(cm.exception.code, 0)
-            with open(out_file, encoding="utf-8") as fh:
+            with out_file.open(encoding="utf-8") as fh:
                 data_lines = [line for line in fh.readlines() if line.strip() and not line.startswith("#")]
             self.assertEqual(len(data_lines), 6)
         finally:
-            if os.path.exists(out_file):
-                os.remove(out_file)
+            if out_file.exists():
+                out_file.unlink()
 
     def test_grid_generation_writes_grid_file(self):
         """`-J` should emit a `.grid` file next to the input/output target."""
-        source = os.path.join(current_dir, "data", "basic_A.rxt")
+        source = current_dir / "data" / "basic_A.rxt"
         with tempfile.TemporaryDirectory() as tmpdir:
-            input_copy = os.path.join(tmpdir, "basic_A.rxt")
+            input_copy = Path(tmpdir) / "basic_A.rxt"
             shutil.copyfile(source, input_copy)
-            test_args = ["iadcommand.py", input_copy, "-J"]
+            test_args = ["iadcommand.py", str(input_copy), "-J"]
             with patch("sys.argv", test_args):
                 with self.assertRaises(SystemExit) as cm:
                     iadcommand.main()
             self.assertEqual(cm.exception.code, 0)
-            grid_file = os.path.join(tmpdir, "basic_A.grid")
-            self.assertTrue(os.path.exists(grid_file))
-            with open(grid_file, encoding="utf-8") as fh:
+            grid_file = Path(tmpdir) / "basic_A.grid"
+            self.assertTrue(grid_file.exists())
+            with grid_file.open(encoding="utf-8") as fh:
                 contents = fh.read()
             self.assertIn("a'", contents)
 

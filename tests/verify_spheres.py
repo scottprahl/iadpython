@@ -12,15 +12,15 @@ not use iadpython.
 
 from functools import partial
 import itertools
-import os
 import random
 import sys
+from pathlib import Path
 import numpy as np
 from physverify import Check, Result, check_exact
 from physverify.stochastic.directions import check_direction_sampler
 import iadpython
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 # pylint: disable=wrong-import-position,wrong-import-order,protected-access
 import sphere_ray_trace as ray_trace
 import sphere_reference as reference

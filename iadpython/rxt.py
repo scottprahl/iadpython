@@ -20,8 +20,8 @@ Example::
     >>> plt.show()
 """
 
-import os
 import re
+from pathlib import Path
 import numpy as np
 import iadpython
 
@@ -32,10 +32,10 @@ def read_and_remove_notation(filename):
     """Read file and remove all whitespace and comments."""
     s = ""
 
-    if not os.path.exists(filename):
+    if not Path(filename).exists():
         raise ValueError('input file "%s" must end in ".rxt"' % filename)
 
-    with open(filename, encoding="utf-8") as f:
+    with Path(filename).open(encoding="utf-8") as f:
         for line in f:
             line = re.sub(r"\s*#.*", "", line)
             line = re.sub(r", ", " ", line)
@@ -61,7 +61,7 @@ def _to_float(word, line):
 
 def _read_lines(filename):
     """Return a list with the line number and the words of every line that is not blank."""
-    with open(filename, encoding="utf-8") as f:
+    with Path(filename).open(encoding="utf-8") as f:
         text = f.read()
     if "IAD1" not in text:
         raise ValueError("Not an .rxt file. (Does not start with IAD1)")
@@ -236,7 +236,7 @@ def _parse_iad_options_from_comments(filename):
         -H VALUE   sphere baffle configuration  (0=none, 1=R, 2=T, 3=both)
     """
     opts = {}
-    with open(filename, encoding="utf-8") as f:
+    with Path(filename).open(encoding="utf-8") as f:
         for line in f:
             m = re.search(r"#.*[Uu]se iad options(.*)", line)
             if not m:
@@ -267,7 +267,7 @@ def read_rxt(filename):
         Experiment object
     """
     iad_opts = _parse_iad_options_from_comments(filename)
-    if not os.path.exists(filename):
+    if not Path(filename).exists():
         raise ValueError('input file "%s" must end in ".rxt"' % filename)
 
     lines = _read_lines(filename)

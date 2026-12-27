@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Command line for support for iadpython."""
 
-import os
 import re
 import copy
 import shlex
@@ -11,6 +10,7 @@ from enum import Enum
 import argparse
 from contextlib import redirect_stdout
 import time
+from pathlib import Path
 import numpy as np
 import iadpython
 
@@ -506,14 +506,13 @@ def _input_filenames(args):
 
 def _resolve_input_filename(filename):
     """Return an input file to process, or None when the argument should be ignored."""
-    _root, ext = os.path.splitext(filename)
-    if os.path.isfile(filename):
-        if ext.lower() in ("", ".rxt"):
+    if Path(filename).is_file():
+        if Path(filename).suffix.lower() in ("", ".rxt"):
             return filename
         return None
 
     candidate = filename + ".rxt"
-    if os.path.isfile(candidate):
+    if Path(candidate).is_file():
         return candidate
 
     return None
@@ -522,7 +521,7 @@ def _resolve_input_filename(filename):
 def _command_line_for_file(args, filename):
     """Return the original command line rewritten for a single input file."""
     raw_filenames = set(_input_filenames(args))
-    command = os.path.basename(sys.argv[0]) or "iadp"
+    command = Path(sys.argv[0]).name or "iadp"
     tokens = [token for token in sys.argv[1:] if token not in raw_filenames]
     tokens.append(filename)
     return shlex.join([command, *tokens])
@@ -1379,11 +1378,9 @@ def _grid_filename(args):
     """Return the output filename for `-J` grid generation."""
     filenames = _input_filenames(args)
     if filenames:
-        root, _ext = os.path.splitext(filenames[0])
-        return root + ".grid"
+        return str(Path(filenames[0]).with_suffix(".grid"))
     if args.out_fname:
-        root, _ext = os.path.splitext(args.out_fname)
-        return root + ".grid"
+        return str(Path(args.out_fname).with_suffix(".grid"))
     return "iad.grid"
 
 
@@ -1403,7 +1400,7 @@ def _write_grid_file(exp, args):
     bb = [0, 0.2, 0.5, 1.0, 3.0, 10.0, 100]
     g_value = exp.default_g if exp.default_g is not None else exp.sample.g
 
-    with open(grid_name, "w", encoding="utf-8") as grid:
+    with Path(grid_name).open("w", encoding="utf-8") as grid:
         print(f"# g={g_value:6.4f}", file=grid)
         print("#    a'          b'          g           M_R         M_T", file=grid)
         for aprime in aa:
@@ -1540,9 +1537,8 @@ def invert_file(exp, args):
     # determine output file name
     if args.out_fname is None:
         filename = _input_filenames(args)[0]
-        root, ext = os.path.splitext(filename)
-        if ext == ".rxt":
-            args.out_fname = root + ".txt"
+        if Path(filename).suffix == ".rxt":
+            args.out_fname = str(Path(filename).with_suffix(".txt"))
         else:
             args.out_fname = filename + ".txt"
 
@@ -1558,7 +1554,7 @@ def invert_file(exp, args):
     COUNTER = 0
     ANY_ERROR = False
 
-    with open(args.out_fname, "w", encoding="utf-8") as output_stream, redirect_stdout(output_stream):
+    with Path(args.out_fname).open("w", encoding="utf-8") as output_stream, redirect_stdout(output_stream):
         if exp.verbosity > 0:
             print_file_header(exp, command_line=getattr(args, "command_line", None))
             print_results_header(debug_lost_light=debug_lost_light)
@@ -1618,8 +1614,8 @@ def main():
                     resolved_filenames.append(resolved)
                     continue
 
-                _root, ext = os.path.splitext(filename)
-                if os.path.exists(filename) and ext != ".rxt":
+                # Path("") is the current directory
+                if filename and Path(filename).exists() and Path(filename).suffix != ".rxt":
                     continue
 
                 raise argparse.ArgumentTypeError(f"Commandline: could not find {filename} or {filename}.rxt")

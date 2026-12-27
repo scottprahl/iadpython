@@ -10,6 +10,7 @@ WHEEL_TEST_DEPS := pytest pytest-xdist
 # these notebooks need the C programs or files in tests/iad_problems
 LITE_SKIP_NOTEBOOKS := $(filter %.ipynb,$(notdir $(shell cat .testignore)))
 EXTRA_RCHECKS   := iadplus-check
+EXTRA_LINTS     := pathlib-check
 
 # the C version, https://github.com/scottprahl/iad
 IAD_REPO        ?= ../iad
@@ -46,6 +47,12 @@ IAD_SCRIPTS     := iadplus iadsum
 .PHONY: sync-iadplus
 sync-iadplus:
 	cp $(addprefix $(IAD_REPO)/,$(IAD_SCRIPTS)) $(PACKAGE)/
+
+# ruff-check skips the notebooks, and these scripts because their names do not end in .py
+## pathlib-check  - Check that notebooks, iadplus, and iadsum use pathlib
+.PHONY: pathlib-check
+pathlib-check:
+	$(RUN) ruff check --isolated --select PTH docs $(addprefix $(PACKAGE)/,$(IAD_SCRIPTS))
 
 ## iadplus-check  - Check that iadplus and iadsum match ../iad
 .PHONY: iadplus-check

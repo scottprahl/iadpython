@@ -19,9 +19,9 @@ Example::
     >>> plt.show()
 """
 
-import os
 import io
 import re
+from pathlib import Path
 import numpy as np
 import iadpython
 
@@ -80,7 +80,7 @@ def read_iad_output_table(filename):
     pipe separators) output formats.
     """
     processed = []
-    with open(filename, encoding="utf-8") as fh:
+    with Path(filename).open(encoding="utf-8") as fh:
         for line in fh:
             processed.append(line.replace("|", " "))
     text = "".join(processed)
@@ -121,11 +121,11 @@ def read_misc(fp, _exp):
 
 def read_txt(filename):
     """Read an IAD output file in .rxt format."""
-    if not os.path.exists(filename):
+    if not Path(filename).exists():
         raise ValueError('input file "%s" must end in ".txt"' % filename)
 
     # verify that file is an output file
-    with open(filename, encoding="utf-8") as fp:
+    with Path(filename).open(encoding="utf-8") as fp:
         if not verify_magic(fp, "# Inverse Adding-Doubling"):
             raise ValueError('"%s" does not start with "# Inverse Adding-Doubling"' % filename)
 

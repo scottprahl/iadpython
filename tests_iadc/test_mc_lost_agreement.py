@@ -85,7 +85,7 @@ def _run_c_iad(rxt_path, max_mc):
 
         out_path = tmp_rxt.with_suffix(".txt")
         rows = []
-        with open(out_path) as fh:
+        with out_path.open() as fh:
             for line in fh:
                 line = line.strip()
                 if not line or line.startswith("#"):

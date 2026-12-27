@@ -31,7 +31,7 @@ Reference:
     nist_db = 'https://doi.org/10.18434/M38597'
 """
 
-import os
+from pathlib import Path
 import numpy as np
 
 __all__ = (
@@ -59,8 +59,7 @@ def get_subject_data(cols):
         >>> cols_to_extract = (1, 2)
         >>> data = get_subject_data(cols_to_extract)
     """
-    script_dir = os.path.dirname(__file__)  # Path to directory of this file
-    data_file_path = os.path.join(script_dir, "data", "M38597.csv")
+    data_file_path = Path(__file__).parent / "data" / "M38597.csv"
     data = np.loadtxt(data_file_path, skiprows=8, usecols=cols, delimiter=",", encoding="latin1")
     return data
 

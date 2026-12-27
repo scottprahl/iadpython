@@ -9,15 +9,15 @@ Run convergence report::
     .venv/bin/python tests/test_rxt2.py
 """
 
-import os
 import re
 import sys
 import unittest
+from pathlib import Path
 import numpy as np
 import iadpython
 
-test_dir = os.path.dirname(os.path.abspath(__file__))
-data2_dir = os.path.join(test_dir, "data2")
+test_dir = Path(__file__).resolve().parent
+data2_dir = test_dir / "data2"
 
 # Already covered by test_rxt.py — skip to avoid duplication.
 _ALREADY_TESTED = frozenset(
@@ -86,16 +86,15 @@ _PHOTON_RE = re.compile(r"Photons used to estimate lost light =\s*(\d+)")
 
 def _reference_txt_path(fname):
     """Return the .txt path for an .rxt fixture in data2."""
-    root, _ = os.path.splitext(fname)
-    return os.path.join(data2_dir, root + ".txt")
+    return data2_dir / Path(fname).with_suffix(".txt")
 
 
 def _reference_photons(fname):
     """Return the MC photon count from the .txt reference, or None if missing."""
     txt = _reference_txt_path(fname)
-    if not os.path.exists(txt):
+    if not txt.exists():
         return None
-    with open(txt, encoding="utf-8") as fh:
+    with txt.open(encoding="utf-8") as fh:
         for line in fh:
             m = _PHOTON_RE.search(line)
             if m:
@@ -156,7 +155,7 @@ def _parse_txt_coefficients(txt_path):
     Returns two numpy arrays: (mua, musp).
     """
     mua, musp = [], []
-    with open(txt_path, encoding="utf-8") as fh:
+    with txt_path.open(encoding="utf-8") as fh:
         for line in fh:
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
@@ -177,7 +176,7 @@ def run_convergence_report():
     print(hdr)
     print("-" * len(hdr))
     for fname in _SMOKE_FILES:
-        fpath = os.path.join(data2_dir, fname)
+        fpath = data2_dir / fname
         try:
             exp = iadpython.read_rxt(fpath)
         except Exception as exc:
@@ -204,7 +203,7 @@ class TestData2Convergence(unittest.TestCase):
     def test_no_mc_convergence_smoke(self):
         """All data2 smoke files should converge through the no-MC path."""
         for fname in _SMOKE_FILES:
-            fpath = os.path.join(data2_dir, fname)
+            fpath = data2_dir / fname
             exp_base = iadpython.read_rxt(fpath)
             for index in _row_indices_for_smoke(exp_base):
                 with self.subTest(file=fname, row=index):
@@ -216,7 +215,7 @@ class TestData2Convergence(unittest.TestCase):
 
     def test_x_bad_data_invalid_rows_raise_on_inversion(self):
         """x_bad_data rows with negative transmittance should raise on inversion."""
-        exp_base = iadpython.read_rxt(os.path.join(data2_dir, "x_bad_data.rxt"))
+        exp_base = iadpython.read_rxt(data2_dir / "x_bad_data.rxt")
         for index in [0, 1]:
             with self.subTest(row=index):
                 point = _scalar_exp_at(exp_base, index)
@@ -225,7 +224,7 @@ class TestData2Convergence(unittest.TestCase):
 
     def test_x_bad_data_valid_row_converges(self):
         """x_bad_data row 2 (valid data) should converge."""
-        exp_base = iadpython.read_rxt(os.path.join(data2_dir, "x_bad_data.rxt"))
+        exp_base = iadpython.read_rxt(data2_dir / "x_bad_data.rxt")
         point = _scalar_exp_at(exp_base, 2)
         point.invert_rt()
         self.assertLess(point.final_distance, 5e-2)
@@ -248,7 +247,7 @@ class TestData2NoMCCoefficients(unittest.TestCase):
         txt_path = _reference_txt_path("tio2_vis.rxt")
         mua_ref, musp_ref = _parse_txt_coefficients(txt_path)
 
-        exp_base = iadpython.read_rxt(os.path.join(data2_dir, "tio2_vis.rxt"))
+        exp_base = iadpython.read_rxt(data2_dir / "tio2_vis.rxt")
         for index in _row_indices_for_smoke(exp_base):
             with self.subTest(row=index):
                 point = _scalar_exp_at(exp_base, index)

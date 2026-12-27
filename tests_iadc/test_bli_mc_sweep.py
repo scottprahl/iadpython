@@ -22,8 +22,7 @@ Background on convergence:
   (|fit_R - m_R|, |fit_T - m_T|) must be < 0.01 on tested rows.
 """
 
-import os
-
+from pathlib import Path
 import numpy as np
 import pytest
 
@@ -35,8 +34,8 @@ from iadpython.mc_lost import run_mc_lost_with_stderr
 # Setup
 # ---------------------------------------------------------------------------
 
-_TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
-_BLI_DIR = os.path.join(_TEST_DIR, "iad_problems", "BLI")
+_TEST_DIR = Path(__file__).resolve().parents[1] / "tests"
+_BLI_DIR = _TEST_DIR / "iad_problems" / "BLI"
 
 _EXCLUDED = {
     "dataOut_forSP_20240118.rxt",  # no IAD1 header
@@ -98,24 +97,22 @@ def _collect_sphere_rxt_files():
     """Return parametrized sphere-containing .rxt files, partitioned by size."""
     fast = []  # ≤ 50 rows
     slow = []  # > 50 rows
-    for root, _dirs, files in os.walk(_BLI_DIR):
-        for fname in files:
-            if not fname.endswith(".rxt") or fname in _EXCLUDED:
-                continue
-            full = os.path.join(root, fname)
-            try:
-                exp = iadpython.read_rxt(full)
-            except Exception:
-                continue
-            if not _has_spheres(exp):
-                continue
-            n = _row_count(exp)
-            label = os.path.relpath(full, _TEST_DIR)
-            param = pytest.param(full, id=label)
-            if n <= 50:
-                fast.append(param)
-            else:
-                slow.append(param)
+    for full in _BLI_DIR.rglob("*.rxt"):
+        if full.name in _EXCLUDED:
+            continue
+        try:
+            exp = iadpython.read_rxt(full)
+        except Exception:
+            continue
+        if not _has_spheres(exp):
+            continue
+        n = _row_count(exp)
+        label = str(full.relative_to(_TEST_DIR))
+        param = pytest.param(full, id=label)
+        if n <= 50:
+            fast.append(param)
+        else:
+            slow.append(param)
     fast.sort(key=lambda p: p.values[0])
     slow.sort(key=lambda p: p.values[0])
     return fast, slow
@@ -152,7 +149,7 @@ def test_bli_mc_fast(rxt_path):
     assert np.all(np.isfinite(g_arr)), f"non-finite anisotropy: {g_arr}"
 
     # Fit-residual check on first and last row (skip for inconsistent files)
-    if os.path.basename(rxt_path) in _SKIP_FIT_CHECK:
+    if rxt_path.name in _SKIP_FIT_CHECK:
         return
     n = _row_count(exp)
     for i in [0] if n == 1 else [0, n - 1]:
@@ -189,7 +186,7 @@ def test_bli_mc_slow(rxt_path):
     assert np.all(np.isfinite(b_arr) | opaque), f"non-finite optical thickness: {b_arr}"
     assert np.all(np.isfinite(g_arr)), f"non-finite anisotropy: {g_arr}"
 
-    if os.path.basename(rxt_path) in _SKIP_FIT_CHECK:
+    if rxt_path.name in _SKIP_FIT_CHECK:
         return
     n = _row_count(exp)
     for i in [0] if n == 1 else [0, n - 1]:

@@ -128,9 +128,10 @@ ignored-modules = ["scipy.special"]
 
 [tool.ruff]
 line-length = 120
-exclude = ["docs", ".venv", "iad", "tests/iad_problems"]
-lint.select = ["D", "E", "F", "W"]
+exclude = ["build", "docs", ".venv", "iad", "tests/iad_problems"]
+lint.select = ["D", "E", "F", "PTH", "W"]  # PTH: use pathlib
 lint.ignore = ["D200", "D212", "F403"]
+lint.per-file-ignores = {"tests/*.ipynb" = ["PTH"]}  # reports made by iadplus
 lint.pydocstyle.convention = "google"
 
 [tool.coverage.run]

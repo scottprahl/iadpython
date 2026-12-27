@@ -2,9 +2,9 @@
 # pylint: disable=invalid-name
 """Tests for adaptive grid helper."""
 
-import os
 import tempfile
 import unittest
+from pathlib import Path
 import numpy as np
 import iadpython
 
@@ -168,8 +168,8 @@ class AGridTest(unittest.TestCase):
         lines = ["IAD1", 1.33, 1.507, 1, 1, 2, 0.99, 1, 203.2, 20.3, 47.2, 1, 0.91323, 203.2, 20.3, 47.2, 1, 0.91323, 3]
         lines += ["0.05304 0.30408 0.29784", ""]
         with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, "ink.rxt")
-            with open(path, "w", encoding="utf-8") as f:
+            path = Path(folder) / "ink.rxt"
+            with path.open("w", encoding="utf-8") as f:
                 f.write("\n".join(str(line) for line in lines))
             exp = iadpython.read_rxt(path).point_at(0)
         exp.max_mc_iterations = 0

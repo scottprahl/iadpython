@@ -301,7 +301,7 @@ def run_benchmark():
                 except Exception as exc:  # noqa: BLE001
                     print(f"    AGrid {label}: ERROR {exc}", flush=True)
 
-    with open(OUTPUT_CSV, "w", newline="") as fh:
+    with OUTPUT_CSV.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)

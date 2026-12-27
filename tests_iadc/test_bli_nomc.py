@@ -9,8 +9,7 @@ Run with::
 
 """
 
-import os
-
+from pathlib import Path
 import numpy as np
 import pytest
 
@@ -20,8 +19,8 @@ import iadpython
 # File discovery
 # ---------------------------------------------------------------------------
 
-_TEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
-_BLI_DIR = os.path.join(_TEST_DIR, "iad_problems", "BLI")
+_TEST_DIR = Path(__file__).resolve().parents[1] / "tests"
+_BLI_DIR = _TEST_DIR / "iad_problems" / "BLI"
 
 # Files that cannot be inverted: not valid .rxt files or contain no data rows.
 _EXCLUDED = {
@@ -43,12 +42,10 @@ _SKIP_FIT_CHECK = {
 def _collect_bli_rxt_files():
     """Return sorted list of pytest.param for all valid BLI .rxt files."""
     paths = []
-    for root, _dirs, files in os.walk(_BLI_DIR):
-        for fname in files:
-            if fname.endswith(".rxt") and fname not in _EXCLUDED:
-                full = os.path.join(root, fname)
-                label = os.path.relpath(full, _TEST_DIR)
-                paths.append(pytest.param(full, id=label))
+    for full in _BLI_DIR.rglob("*.rxt"):
+        if full.name not in _EXCLUDED:
+            label = str(full.relative_to(_TEST_DIR))
+            paths.append(pytest.param(full, id=label))
     return sorted(paths, key=lambda p: p.values[0])
 
 
@@ -135,7 +132,7 @@ def test_bli_nomc(rxt_path):
     assert np.all(np.isfinite(g_arr)), f"non-finite anisotropy: {g_arr}"
 
     # --- fit residual for first and last row ---
-    if os.path.basename(rxt_path) in _SKIP_FIT_CHECK:
+    if rxt_path.name in _SKIP_FIT_CHECK:
         return
 
     n = _row_count(exp)

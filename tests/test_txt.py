@@ -2,16 +2,16 @@
 
 """Tests for NIST reflectance data."""
 
-import os
 import tempfile
 import unittest
+from pathlib import Path
 import iadpython
 
 # Get the directory of the current test file
-test_dir = os.path.dirname(os.path.abspath(__file__))
+test_dir = Path(__file__).resolve().parent
 
 # Path to the data directory relative to the test file
-data_dir = os.path.join(test_dir, "data")
+data_dir = test_dir / "data"
 
 
 class TestTXT(unittest.TestCase):
@@ -19,7 +19,7 @@ class TestTXT(unittest.TestCase):
 
     def test_txt_01(self):
         """Verify m_r measurements read correctly."""
-        filename = os.path.join(data_dir, "basic_A.txt")
+        filename = data_dir / "basic_A.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.299262, delta=2e-4)
         self.assertAlmostEqual(exp.m_r[-1], 0.09662, delta=2e-4)
@@ -36,7 +36,7 @@ class TestTXT(unittest.TestCase):
 
     def test_txt_02(self):
         """Verify m_r and m_t measurements read correctly."""
-        filename = os.path.join(data_dir, "basic_B.txt")
+        filename = data_dir / "basic_B.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.51485, delta=2e-4)
         self.assertAlmostEqual(exp.m_t[0], 0.19596, delta=2e-4)
@@ -54,7 +54,7 @@ class TestTXT(unittest.TestCase):
 
     def test_txt_03(self):
         """Verify m_r, m_t, and m_u measurements read correctly."""
-        filename = os.path.join(data_dir, "basic_C.txt")
+        filename = data_dir / "basic_C.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.18744, delta=2e-4)
         self.assertAlmostEqual(exp.m_t[0], 0.57620, delta=2e-4)
@@ -72,7 +72,7 @@ class TestTXT(unittest.TestCase):
 
     def test_txt_04(self):
         """Verify lambda, m_r, m_t read correctly."""
-        filename = os.path.join(data_dir, "sample_A.txt")
+        filename = data_dir / "sample_A.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.lambda0[0], 800)
         self.assertAlmostEqual(exp.m_r[0], 0.16830, delta=2e-4)
@@ -93,7 +93,7 @@ class TestTXT(unittest.TestCase):
 
     def test_txt_05(self):
         """Verify lambda, m_r read correctly."""
-        filename = os.path.join(data_dir, "sample_B.txt")
+        filename = data_dir / "sample_B.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.lambda0[0], 800)
         self.assertAlmostEqual(exp.m_r[0], 0.16830, delta=2e-4)
@@ -115,8 +115,8 @@ class TestTXT(unittest.TestCase):
     def test_iad_output_table_reads_row_status(self):
         """The numeric reader should ignore the legacy status column."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            filename = os.path.join(tmpdir, "status.txt")
-            with open(filename, "w", encoding="utf-8") as handle:
+            filename = Path(tmpdir) / "status.txt"
+            with filename.open("w", encoding="utf-8") as handle:
                 handle.write("# result table\n")
                 handle.write(" 890.0\t0.3272\t0.3552\t0.5291\t0.5291\t0.0000\t1.3851\t0.5822\t + \n")
                 handle.write(" 898.3\t0.3233\t0.3233\t0.5281\t0.5280\t0.0104\t1.2499\t0.5773\t * \n")

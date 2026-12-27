@@ -2,12 +2,12 @@
 """Check the C sphere formulas against the same power balance as tests/verify_spheres.py."""
 
 import itertools
-import os
 import sys
+from pathlib import Path
 import pytest
 import iadpython
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 import sphere_reference as reference  # pylint: disable=wrong-import-position,wrong-import-order
 
 iadc = pytest.importorskip("iadpython.iadc", exc_type=ImportError)
