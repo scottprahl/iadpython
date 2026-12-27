@@ -20,23 +20,16 @@ Example::
 
 import sys
 import copy
+import contextlib
+import itertools
 import numpy as np
 import scipy.optimize
 import iadpython as iad
 from iadpython.mc_lost import iad_lost_light
+from iadpython.search import CONSTRAINT_NAMES, choose, combine_constraints, same
 
 G_BOUND_EPS = 1e-6
 MC_LOST_TOLERANCE = 1e-4  # lost light has settled when it changes by less than this
-_TWO_PARAMETER_SEARCHES = {
-    "find_ab",
-    "find_ag",
-    "find_bg",
-    "find_ba",
-    "find_bs",
-    "find_bag",
-    "find_bsg",
-}
-
 # ---------------------------------------------------------------------------
 # Adaptive simplex helpers for MC re-inversion (used by _invert_scalar_with_mc)
 # ---------------------------------------------------------------------------
@@ -51,6 +44,15 @@ _SIMPLEX_G_MIN_STEP = 1e-5
 _MINIMIZER_BOUNDARY_NUDGE = 1e-4
 _NUMBER_OF_RESTARTS = 3
 _CLOSE_MATCH = 1e-8
+_BA_BS_TRIES = (0.001, 0.01, 0.1, 0.3, 1, 3, 10, 30, 100)  # starting values for mu_a*d or mu_s*d
+_G_TRIES = (-0.6, 0.0, 0.4, 0.7, 0.9, 0.97)
+_FORWARD_G_TRIES = (0.0, 0.3, 0.6, 0.9)
+_BACKWARD_G_TRIES = (-0.3, -0.6, -0.9, -0.97)
+
+
+def _exp(x):
+    """Return an optical depth from its logarithm without overflowing."""
+    return float(np.exp(np.clip(x, -700, 23)))
 
 
 def _nudge_bounded_start(search, a, b, g):
@@ -109,6 +111,42 @@ def _minimize_with_restarts(fn, start, exp, bounds, initial_simplex=None):
         fn(best.x, exp)
         scale /= 10
 
+    return best
+
+
+def _minimize_g(exp):
+    """Find the best anisotropy when everything else is known.
+
+    Strong backscattering can transmit as much light as forward scattering, so there can be
+    two minima.  Samples that mostly scatter backwards are rare, therefore start with the
+    largest anisotropy and stop at the first one that matches.
+
+    When only `mu_s'` and `b` are known, the scattering cannot be more than `b`.  This limits
+    the anisotropy.
+    """
+    limit = 1 - G_BOUND_EPS
+    g_max = limit
+    if exp.default_b is not None and exp.default_bsp is not None and exp.default_bs is None:
+        g_max = 1 - exp.default_bsp / exp.default_b if exp.default_b > 0 else 0.0
+        g_max = float(np.clip(g_max, -0.99, limit))
+    g_try = (-limit, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.8, 0.9, 0.97)
+    g_try = (*(g for g in g_try if g < g_max), g_max)
+    tried = [gfun(g, exp) for g in g_try]
+    last = len(g_try) - 1
+    best = None
+    for i in range(last, -1, -1):
+        lo, hi = max(i - 1, 0), min(i + 1, last)
+        if tried[i] > tried[lo] or tried[i] > tried[hi]:
+            continue
+        result = scipy.optimize.minimize_scalar(
+            gfun, args=(exp), bounds=(g_try[lo], g_try[hi]), method="bounded", options={"xatol": 1e-7}
+        )
+        if best is None or result.fun < best.fun:
+            best = result
+        if best.fun < exp.tolerance:
+            break
+    # leave the sample holding the best answer and not the last one tried
+    gfun(best.x, exp)
     return best
 
 
@@ -232,6 +270,7 @@ _SEARCH_DEBUG_NAMES = {
     "find_g": "FIND_G",
     "find_b_no_absorption": "FIND_B_WITH_NO_ABSORPTION",
     "find_b_no_scattering": "FIND_B_WITH_NO_SCATTERING",
+    "find_nothing": "FIND_NOTHING",
 }
 
 SEARCH_CODE_TO_NAME = {
@@ -604,6 +643,12 @@ class Experiment:
         self.default_bs = None
         self.default_mua = None
         self.default_mus = None
+        self.default_bsp = None  # reduced scattering coefficient times thickness
+        self.default_musp = None
+        self.request_error = None  # "disagree" or "not enough" if no search is possible
+        self.constraints_from_file = False  # True if some are columns in a data file
+        self.extra = 0  # number of values beyond those needed to find a, b, and g
+        self._known = None  # everything that is known or assumed during a search
 
         self.search = "unknown"
         self.metric = 1
@@ -714,12 +759,6 @@ class Experiment:
         if self.m_u is not None:
             self.num_measurements += 1
 
-        # nothing transmitted means the sample is thick, and only the albedo can be found
-        values = (self.m_r, self.m_t, self.m_u)
-        if all(value is None or np.isscalar(value) for value in values):
-            if self.m_r and self.m_t is not None and not self.m_t and not self.m_u:
-                self.num_measurements = 1
-
     def coefficients(self):
         """Return mu_a, mu_s, and mu_s' in 1/mm.
 
@@ -729,42 +768,53 @@ class Experiment:
         s = self.sample
         if s.b is not None and np.isscalar(s.b) and np.isinf(s.b) and 0 < s.a < 1:
             mu_s = self.default_mus
+            if mu_s is None and self.default_musp is not None:
+                mu_s = self.default_musp / (1 - s.g)
             if mu_s is None and self.default_mua is not None:
                 mu_s = self.default_mua * s.a / (1 - s.a)
             if mu_s is not None:
                 return mu_s * (1 - s.a) / s.a, mu_s, mu_s * (1 - s.g)
         return s.mu_a(), s.mu_s(), s.mu_sp()
 
-    def determine_one_parameter_search(self):
-        """Establish proper search when only one measurement is available."""
-        if self.default_a is not None:
-            if np.isclose(self.default_a, 0.0):
-                self.search = "find_b_no_scattering"
-            elif np.isclose(self.default_a, 1.0):
-                self.search = "find_b_no_absorption"
-            elif self.default_b is not None:
-                # both a and b fixed → only anisotropy is free
-                self.search = "find_g"
-            elif self.m_t == 0:
-                self.search = "find_g"
-            else:
-                self.search = "find_b"
-        elif self.default_b is not None:
-            self.search = "find_a"
-        elif self.m_r is not None and not self.m_t:
-            # nothing is transmitted, so assume that the sample is infinitely thick
-            self.search = "find_a"
-        elif self.default_bs is not None:
-            self.search = "find_ba"
-        elif self.default_ba is not None:
-            self.search = "find_bs"
-        elif self.m_r is not None:
-            # only reflection given, no defaults → semi-infinite slab, find albedo
-            self.search = "find_a"
-        elif self.m_t == 0:
-            self.search = "find_a"
-        else:
-            self.search = "find_b_no_absorption"
+    def _constraints(self):
+        """Return the constraints as a dictionary."""
+        return {name: getattr(self, "default_" + name) for name in CONSTRAINT_NAMES}
+
+    def known_values(self):
+        """Return what the last search used, or the constraints if there was none."""
+        return self._constraints() if self._known is None else dict(self._known)
+
+    @contextlib.contextmanager
+    def _using(self, known):
+        """Use everything in `known` as constraints, and restore the originals afterwards."""
+        asked = self._constraints()
+        try:
+            for name, value in known.items():
+                setattr(self, "default_" + name, value)
+            yield
+        finally:
+            for name, value in asked.items():
+                setattr(self, "default_" + name, value)
+
+    def everything_matches(self):
+        """Return True if the sample matches the unscattered transmission and all constraints.
+
+        A search looks only at `M_R` and `M_T`.  This checks the rest.
+        """
+        s = self.sample
+        if self.m_u:
+            nu_inside = iad.cos_snell(1, s.nu_0, s.n)
+            _, t_u = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, nu_inside, s.b_above, s.b_below)
+            if self._scaled_l2_component(t_u, self.m_u) > self.tolerance:
+                return False
+
+        b_a = (1 - s.a) * s.b
+        b_s = s.a * s.b
+        found = {"a": s.a, "b": s.b, "g": s.g}
+        if not np.isinf(s.b):
+            found.update({"ba": b_a, "bs": b_s, "bsp": b_s * (1 - s.g)})
+        asked = self._constraints()
+        return all(asked[name] is None or same(asked[name], value) for name, value in found.items())
 
     @staticmethod
     def _debug_measurement_value(value):
@@ -782,14 +832,16 @@ class Experiment:
             independent += 1
 
         constraints = 0
-        for value in (self.default_a, self.default_b, self.default_g, self.default_mua, self.default_mus):
+        for value in self._constraints().values():
             if value is not None:
                 constraints += 1
         return independent, constraints
 
-    def _debug_minimum_mr_mt(self):
+    def _minimum_mr_mt(self):
         """Return CWEB-style minimum measured R/T estimate for DEBUG_SEARCH."""
         original_abg = (self.sample.a, self.sample.b, self.sample.g)
+        original_debug = self.debug_level
+        self.debug_level = 0
         try:
             self.sample.a = 0.0
             if self.default_b is not None:
@@ -802,14 +854,15 @@ class Experiment:
             ur1, ut1, uru, utu = self.sample.rt()
             return self.measured_rt_from_raw(ur1, ut1, uru, utu, include_lost=False)
         finally:
+            self.debug_level = original_debug
             self.sample.a, self.sample.b, self.sample.g = original_abg
 
-    def _debug_estimate_rt(self):
+    def _estimate_rt(self):
         """Return CWEB `Estimate_RT` values for the search trace."""
         m_r = self._debug_measurement_value(self.m_r)
         m_t = self._debug_measurement_value(self.m_t)
         m_u = self._debug_measurement_value(self.m_u)
-        rc, tc = self._debug_minimum_mr_mt()
+        rc, tc = self._minimum_mr_mt()
 
         if self.fraction_of_rc_in_mr:
             rt = m_r
@@ -827,13 +880,13 @@ class Experiment:
         tt = td + tc
         return rt, tt, rd, rc, td, tc
 
-    def _debug_search_decision_header(self):
-        """Emit CWEB DEBUG_SEARCH input and estimate trace."""
+    def _debug_search_decision(self, estimate):
+        """Explain why a search was chosen."""
         if not (self.debug_level & DEBUG_SEARCH) or self._debug_search_reported:
-            return None
+            return
 
         independent, constraints = self._debug_search_counts()
-        rt, tt, rd, rc, td, tc = self._debug_estimate_rt()
+        rt, tt, rd, rc, td, tc = estimate
         print(f"SEARCH: starting with {independent:d} measurement(s)", file=sys.stderr)
         print(f"SEARCH:      and with {constraints:d} constraint(s)", file=sys.stderr)
         if self.default_a is not None:
@@ -842,10 +895,12 @@ class Experiment:
             print("            optical thickness constrained", file=sys.stderr)
         if self.default_g is not None:
             print("            anisotropy constrained", file=sys.stderr)
-        if self.default_mua is not None:
-            print("          mua constrained", file=sys.stderr)
-        if self.default_mus is not None:
-            print("          mus constrained", file=sys.stderr)
+        if self.default_ba is not None:
+            print("            mua constrained", file=sys.stderr)
+        if self.default_bs is not None:
+            print("            mus constrained", file=sys.stderr)
+        if self.default_bsp is not None:
+            print("            musp constrained", file=sys.stderr)
         print(
             "SEARCH: m_r = %8.5f m_t = %8.5f m_u = %8.5f"
             % (
@@ -858,22 +913,11 @@ class Experiment:
         print("SEARCH:  rt = %8.5f  rd = %8.5f  ru = %8.5f" % (rt, rd, rc), file=sys.stderr)
         print("SEARCH:  tt = %8.5f  td = %8.5f  tu = %8.5f" % (tt, td, tc), file=sys.stderr)
 
-        if rd == 0 and independent >= 2:
-            print("SEARCH: no information in rd", file=sys.stderr)
-            independent -= 1
-        if td == 0 and independent >= 2:
-            print("SEARCH: no information in td", file=sys.stderr)
-            independent -= 1
-        return independent, constraints
-
-    def _debug_search_decision_footer(self, context):
-        """Emit CWEB DEBUG_SEARCH final search choice."""
-        if context is None:
-            return
-
-        independent, constraints = context
-        print(f"SEARCH: ending with {independent:d} measurement(s)", file=sys.stderr)
-        print(f"SEARCH:    and with {constraints:d} constraint(s)", file=sys.stderr)
+        for name in ("a", "b", "g"):
+            if self._known[name] is not None:
+                print(f"SEARCH: using {name} = {self._known[name]:8.5f}", file=sys.stderr)
+        if self.extra > 0:
+            print(f"SEARCH: {self.extra} more value(s) than needed", file=sys.stderr)
         search_name = _SEARCH_DEBUG_NAMES.get(self.search, self.search.upper())
         print(f"SEARCH: final choice for search = {search_name}", file=sys.stderr)
         self._debug_search_reported = True
@@ -895,10 +939,8 @@ class Experiment:
                 suffix = "  %7.3f (default)" % 0.0
             print(f"SEARCH: Using U_Find_AB() mu={mu:4.2f}, g={suffix}", file=sys.stderr)
         elif self.search == "find_ag":
-            if self._debug_measurement_value(self.m_u) > 0:
-                suffix = " b= %6.3f  (M_U)" % float(self.what_is_b())
-            elif self.default_b is not None:
-                suffix = " b = %6.3f (constrained)" % float(self.default_b)
+            if self.default_b is not None:
+                suffix = " b = %6.3f (known)" % float(self.default_b)
             else:
                 suffix = " b = %6.3f (default)" % 1.0
             print(f"SEARCH: Using U_Find_AG() mu={mu:4.2f}, {suffix}", file=sys.stderr)
@@ -947,67 +989,57 @@ class Experiment:
             if self.default_ba is not None:
                 message += "  default_ba = %8.5f" % float(self.default_ba)
             print(message, file=sys.stderr)
-
-    def determine_two_parameter_search(self):
-        """Establish proper search when 2 or 3 measurements are available."""
-        if self.default_a is not None:
-            if np.isclose(self.default_a, 0.0) or self.default_g is not None:
-                self.search = "find_b"
-            elif self.default_b is not None:
-                self.search = "find_g"
-            else:
-                self.search = "find_bg"
-        elif self.default_b is not None:
-            if self.default_g is not None:
-                self.search = "find_a"
-            else:
-                self.search = "find_ag"
-        elif self.default_g is not None:
-            self.search = "find_ab"
-        elif self.default_ba is not None:
-            if self.default_g is not None:
-                self.search = "find_bs"
-            else:
-                self.search = "find_bsg"
-        elif self.default_bs is not None:
-            if self.default_g is not None:
-                self.search = "find_ba"
-            else:
-                self.search = "find_bag"
-        elif self.m_r is None and self.m_t is not None and self.m_t > 0:
-            self.search = "find_b_no_scattering"
-        else:
-            if self.m_r is not None and self.m_t is not None and self.m_u is not None and self.m_u > 0:
-                self.search = "find_ag"
-            else:
-                self.search = "find_ab"
+        elif self.search == "find_nothing":
+            print("SEARCH: Using U_Find_Nothing()", file=sys.stderr)
 
     def determine_search(self):
-        """Determine type of search to do."""
+        """Determine type of search to do.
+
+        The constraints are combined first.  The unscattered transmission then gives the
+        optical thickness, and so does a sample that transmits nothing.  What is left
+        determines the search.  If nothing can be found then `search` is "unknown" and
+        `request_error` tells why.
+        """
+        self.request_error = None
+        self.extra = 0
+        self._known = self._constraints()
         if self.search_override not in (None, "auto"):
             self.search = self.search_override
-            self.search_code = next(
-                (code for code, name in SEARCH_CODE_TO_NAME.items() if name == self.search),
-                4,
-            )
+            self.search_code = next(code for code, name in SEARCH_CODE_TO_NAME.items() if name == self.search)
             return
 
+        self.search = "unknown"
+        self.search_code = -1
         if self.num_measurements == 0:
-            self.search = "unknown"
-            self.search_code = -1
             return
 
-        debug_context = self._debug_search_decision_header()
-        if self.num_measurements == 1:
-            self.determine_one_parameter_search()
-        else:
-            self.determine_two_parameter_search()
+        known, agree = combine_constraints(self._known)
+        if not agree:
+            self.request_error = "disagree"
+            return
 
-        self.search_code = next(
-            (code for code, name in SEARCH_CODE_TO_NAME.items() if name == self.search),
-            4,
+        has_r = self.m_r is not None
+        has_t = self.m_t is not None
+        has_u = bool(self.m_u)  # zero is too small to say what the optical thickness is
+        opaque = has_t and self.m_t == 0
+
+        b_measured = known["b"] is None and (has_u or (opaque and has_r))
+        if b_measured:
+            known["b"] = float(self.what_is_b()) if has_u else np.inf
+            known, _ = combine_constraints(known)
+
+        with self._using(known):
+            estimate = self._estimate_rt()
+        search, self._known, self.extra = choose(
+            known, has_r, has_t, has_u, opaque, estimate[2] == 0, estimate[4] == 0, b_measured
         )
-        self._debug_search_decision_footer(debug_context)
+        if search is None:
+            self.request_error = "not enough"
+            return
+
+        self.search = search
+        self.search_code = next((code for code, name in SEARCH_CODE_TO_NAME.items() if name == search), 4)
+        self._debug_search_decision(estimate)
 
     def _debug(self, mask, message):
         """Emit debug output matching the enabled bitmask."""
@@ -1104,6 +1136,27 @@ class Experiment:
         self.sample.b = total
         self.sample.a = 0.0 if np.isclose(total, 0.0) else bs / total
 
+    def _scattering_depth(self, g):
+        """Return `mu_s * d`, which depends on the anisotropy when only `mu_s'` is known."""
+        if self.default_bs is None and self.default_bsp is not None:
+            return self.default_bsp / (1 - g)
+        return self.default_bs
+
+    def _hold_musp(self, g):
+        """Set `a` and `b` for this anisotropy when `mu_s'` and one other value are known."""
+        if self.default_bs is not None or self.default_bsp is None:
+            return
+        s = self.sample
+        b_s = self._scattering_depth(g)
+        if self.default_a is not None and self.default_b is None:
+            s.a = self.default_a
+            s.b = b_s / s.a if s.a > 0 else np.inf
+        elif self.default_b is not None and self.default_a is None and not np.isinf(self.default_b):
+            s.b = self.default_b
+            s.a = b_s / s.b if b_s < s.b else 1.0
+        elif self.default_ba is not None and self.default_a is None and self.default_b is None:
+            self._set_sample_from_ba_bs(self.default_ba, b_s)
+
     def _positive_guess(self, value, floor=1e-6):
         """Return a usable non-negative optimizer starting point."""
         if value is None:
@@ -1137,6 +1190,8 @@ class Experiment:
             "default_mus",
             "default_ba",
             "default_bs",
+            "default_musp",
+            "default_bsp",
             "num_spheres",
             "rstd_r",
             "error",
@@ -1389,24 +1444,14 @@ class Experiment:
     def measurement_distance(self, m_r, m_t):
         """Return scaled L2 distance between calculated and measured `M_R/M_T`.
 
-        CWEB's two-parameter searches always compare transmission and, unless
-        albedo is fixed at zero, reflectance.  Missing file columns therefore
-        behave like zero-valued measurements once the search needs that axis.
+        Every measurement counts.  When there are more measurements than unknowns the
+        search finds the best compromise.
         """
-        if self.search in _TWO_PARAMETER_SEARCHES:
-            measured_t = 0.0 if self.m_t is None else _as_scalar_float(self.m_t, "measured M_T")
-            delta = self._scaled_l2_component(m_t, measured_t)
-            if self.default_a is None or not np.isclose(self.default_a, 0.0):
-                measured_r = 0.0 if self.m_r is None else _as_scalar_float(self.m_r, "measured M_R")
-                delta += self._scaled_l2_component(m_r, measured_r)
-            return delta
-
         delta = 0.0
         if self.m_r is not None:
-            delta += self._scaled_l2_component(m_r, self.m_r)
-        # as in iad, a transmission of zero says nothing more once there is a reflection
-        if self.m_t is not None and (self.m_t or not self.m_r):
-            delta += self._scaled_l2_component(m_t, self.m_t)
+            delta += self._scaled_l2_component(m_r, _as_scalar_float(self.m_r, "measured M_R"))
+        if self.m_t is not None:
+            delta += self._scaled_l2_component(m_t, _as_scalar_float(self.m_t, "measured M_T"))
         return delta
 
     def _debug_no_sphere_rt_from_raw(self, ur1, ut1, include_lost):
@@ -1522,6 +1567,31 @@ class Experiment:
         if self.m_r is None and self.m_t is None and self.m_u is None:
             return None, None, None
 
+        if self.request_error is not None:
+            self.found = False
+            self._last_invert_status_valid = True
+            self.sample.a, self.sample.b, self.sample.g = np.nan, np.nan, np.nan
+            return np.nan, np.nan, np.nan
+
+        with self._using(self._known):
+            self._search_for_properties(hot_start, initial_simplex)
+
+        if self.search_override in (None, "auto") and self.found:
+            self.found = self.everything_matches()
+
+        return self.sample.a, self.sample.b, self.sample.g
+
+    def _minimize_b(self):
+        """Find the optical thickness using its logarithm so that it is never negative."""
+        result = scipy.optimize.minimize_scalar(
+            lambda x: bfun(_exp(x), self), bracket=(np.log(0.1), np.log(10)), method="brent"
+        )
+        # leave the sample holding the best answer and not the last one tried
+        bfun(_exp(result.x), self)
+        return result
+
+    def _search_for_properties(self, hot_start, initial_simplex):
+        """Do the search with all known and assumed values in the constraints."""
         self.sample.rt_evals = 0
         self._last_invert_status_valid = False
 
@@ -1530,23 +1600,7 @@ class Experiment:
         self.sample.b = self.what_is_b() if self.default_b is None else self.default_b
         self.sample.g = 0 if self.default_g is None else self.default_g
 
-        # when only the albedo is sought, the thickness is already known
-        needs_guess = self.search != "find_a"
-
-        if needs_guess and self.default_bs is not None and self.default_ba is None:
-            guess_ba = max(self._positive_guess(self.sample.b) - self.default_bs, 0.0)
-            self._set_sample_from_ba_bs(guess_ba, self.default_bs)
-
-        if needs_guess and self.default_ba is not None and self.default_bs is None:
-            guess_bs = max(self._positive_guess(self.sample.b) - self.default_ba, 0.0)
-            self._set_sample_from_ba_bs(self.default_ba, guess_bs)
-
         self._debug_search_using()
-
-        #        print('search is', self.search)
-        #        print('     a = ', self.sample.a)
-        #        print('     b = ', self.sample.b)
-        #        print('     g = ', self.sample.g)
 
         if self.debug_level & DEBUG_SPHERE_GAIN and not self.debug_level & DEBUG_ITERATIONS:
             self.measured_rt()
@@ -1560,15 +1614,10 @@ class Experiment:
             result = scipy.optimize.minimize_scalar(afun, args=(self), bounds=(0, 1), method="bounded")
 
         if self.search == "find_b":
-            result = scipy.optimize.minimize_scalar(bfun, args=(self), method="brent")
+            result = self._minimize_b()
 
         if self.search == "find_g":
-            result = scipy.optimize.minimize_scalar(
-                gfun,
-                args=(self),
-                bounds=(-1 + G_BOUND_EPS, 1 - G_BOUND_EPS),
-                method="bounded",
-            )
+            result = _minimize_g(self)
 
         if self.search in ["find_ab", "find_ag", "find_bg"]:
             debug_best_guess = bool(self.debug_level & DEBUG_BEST_GUESS)
@@ -1696,51 +1745,44 @@ class Experiment:
             )
             result = _minimize_with_restarts(bgfun, [b, g], self, x, initial_simplex)
 
-        if self.search == "find_ba":
-            guess = max(self.sample.b - self.default_bs, 0.0)
-            x = scipy.optimize.Bounds(np.array([0.0]), np.array([np.inf]))
-            result = scipy.optimize.minimize(bafun, [guess], args=(self), bounds=x, method="Powell")
+        if self.search in ("find_ba", "find_bs"):
+            fn = bafun if self.search == "find_ba" else bsfun
+            result = scipy.optimize.minimize_scalar(
+                lambda x: fn(_exp(x), self), bracket=(np.log(0.1), np.log(1.0)), method="brent"
+            )
+            fn(_exp(result.x), self)
 
-        if self.search == "find_bs":
-            guess = max(self.sample.b - self.default_ba, 0.0)
-            x = scipy.optimize.Bounds(np.array([0.0]), np.array([np.inf]))
-            result = scipy.optimize.minimize(bsfun, [guess], args=(self), bounds=x, method="Powell")
+        if self.search in ("find_bag", "find_bsg"):
+            fn = bagfun if self.search == "find_bag" else bsgfun
+            bounds = scipy.optimize.Bounds(np.array([0, -1 + G_BOUND_EPS]), np.array([np.inf, 1 - G_BOUND_EPS]))
+            tries = (_G_TRIES,)
+            if self.default_bs is None and self.search == "find_bag":
+                # two samples often match exactly, and those that scatter backward are rare
+                tries = (_FORWARD_G_TRIES, _BACKWARD_G_TRIES)
+            for g_tries in tries:
+                if hot_start is None:
+                    start = min(itertools.product(_BA_BS_TRIES, g_tries), key=lambda x: fn(x, self))
+                else:
+                    a, b, g = hot_start
+                    start = (b * (1 - a) if self.search == "find_bag" else b * a, g)
+                again = _minimize_with_restarts(fn, list(start), self, bounds)
+                if result is None or again.fun < result.fun:
+                    result = again
+                if result.fun < self.tolerance:
+                    break
+            fn(result.x, self)
 
-        if self.search == "find_bag":
-            guess_ba = max(self.sample.b - self.default_bs, 0.0)
-            x = scipy.optimize.Bounds(
-                np.array([0.0, -1 + G_BOUND_EPS]),
-                np.array([np.inf, 1 - G_BOUND_EPS]),
-            )
-            result = scipy.optimize.minimize(
-                bagfun,
-                [guess_ba, self.sample.g],
-                args=(self),
-                bounds=x,
-                method="Powell",
-            )
-
-        if self.search == "find_bsg":
-            guess_bs = max(self.sample.b - self.default_ba, 0.0)
-            x = scipy.optimize.Bounds(
-                np.array([0.0, -1 + G_BOUND_EPS]),
-                np.array([np.inf, 1 - G_BOUND_EPS]),
-            )
-            result = scipy.optimize.minimize(
-                bsgfun,
-                [guess_bs, self.sample.g],
-                args=(self),
-                bounds=x,
-                method="Powell",
-            )
+        if self.search == "find_nothing":
+            self.final_distance = self.measurement_distance(*self.measured_rt())
+            result = scipy.optimize.OptimizeResult(fun=self.final_distance, nfev=1)
 
         if self.search == "find_b_no_absorption":
             self.sample.a = 1.0
-            result = scipy.optimize.minimize_scalar(bfun, args=(self), method="brent")
+            result = self._minimize_b()
 
         if self.search == "find_b_no_scattering":
             self.sample.a = 0.0
-            result = scipy.optimize.minimize_scalar(bfun, args=(self), method="brent")
+            result = self._minimize_b()
 
         self._optimizer_evals = self.sample.rt_evals - self._grid_evals
 
@@ -1754,8 +1796,6 @@ class Experiment:
                 self._debug_iteration_row()
             if self.debug_level & DEBUG_A_LITTLE:
                 self.debug_a_little_summary()
-
-        return self.sample.a, self.sample.b, self.sample.g
 
     def print_dot(self):
         """Print a character for each datapoint during analysis."""
@@ -1931,7 +1971,10 @@ class Experiment:
         if self.mc_lost_path is None or self.num_spheres == 0:
             return a, b, g
 
-        if self._last_invert_status_valid and not self.found:
+        # When more is known than needed the values often disagree until the lost light is included.
+        # The first fit does not have to work then, and neither do the later ones.
+        too_much_known = self.extra > 0 and self.request_error is None
+        if self._last_invert_status_valid and not self.found and not too_much_known:
             return a, b, g
 
         previous_delta = None  # per-axis |Δparam| from the last MC stage; None on first pass
@@ -1968,12 +2011,13 @@ class Experiment:
             mu_a, mu_sp = self._current_optical_coefficients()
             self._debug_lost_light_row()
 
-            failed = self._last_invert_status_valid and not self.found
+            failed = self._last_invert_status_valid and not self.found and not too_much_known
             if not failed:
                 good = (a, b, g), self._get_losses()
 
             # nothing is left to make up for more lost light when there is no absorption
-            no_absorption = no_absorption + 1 if still_changing and mu_a is not None and mu_a < 1e-6 else 0
+            spent = still_changing and mu_a is not None and mu_a < 1e-6 and (self.found or not too_much_known)
+            no_absorption = no_absorption + 1 if spent else 0
             hopeless = no_absorption >= 2 and self._out_of_reach()
 
             if failed or hopeless:
@@ -2147,6 +2191,7 @@ def gfun(x, *args):
     """Vary the anisotropy."""
     exp = args[0]
     exp.sample.g = x
+    exp._hold_musp(x)  # pylint: disable=protected-access
     m_r, m_t = exp.measured_rt()
 
     result = exp.measurement_distance(m_r, m_t)
@@ -2243,7 +2288,7 @@ def bagfun(x, *args):
     exp = args[0]
     ba = float(np.atleast_1d(x)[0])
     g = float(np.atleast_1d(x)[1])
-    exp._set_sample_from_ba_bs(ba, exp.default_bs)  # pylint: disable=protected-access
+    exp._set_sample_from_ba_bs(ba, exp._scattering_depth(g))  # pylint: disable=protected-access
     exp.sample.g = g
     m_r, m_t = exp.measured_rt()
     delta = exp.measurement_distance(m_r, m_t)

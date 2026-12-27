@@ -180,6 +180,7 @@ class MeasureType(ctypes.Structure):
         ("utu_lost", ctypes.c_double),
         ("d_sphere_r", ctypes.c_double),
         ("d_sphere_t", ctypes.c_double),
+        ("given", ctypes.c_int),
     )
 
 
@@ -211,6 +212,10 @@ class InvertType(ctypes.Structure):
         ("mc_simplex_a_step", ctypes.c_double),
         ("mc_simplex_b_step", ctypes.c_double),
         ("mc_simplex_g_step", ctypes.c_double),
+        ("default_bsp", ctypes.c_double),
+        ("default_musp", ctypes.c_double),
+        ("auto_search", ctypes.c_int),
+        ("extra", ctypes.c_int),
     )
 
 
@@ -593,6 +598,9 @@ def _measure_from_experiment(experiment):
     measure.m_r = 0.0 if experiment.m_r is None else float(experiment.m_r)
     measure.m_t = 0.0 if experiment.m_t is None else float(experiment.m_t)
     measure.m_u = 0.0 if experiment.m_u is None else float(experiment.m_u)
+    measure.given = sum(
+        bit for bit, value in ((1, experiment.m_r), (2, experiment.m_t), (4, experiment.m_u)) if value is not None
+    )
     measure.lambda_ = 0.0 if experiment.lambda0 is None else float(experiment.lambda0)
     measure.f_r = float(experiment.f_r)
 
@@ -642,6 +650,8 @@ def _result_from_experiment(experiment, measure):
         "default_bs",
         "default_mua",
         "default_mus",
+        "default_bsp",
+        "default_musp",
     ):
         value = getattr(experiment, attr)
         if value is not None:

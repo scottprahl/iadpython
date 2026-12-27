@@ -111,7 +111,7 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
             exp.m_t = data_in_columns[:, col]
         elif letter == "L":
             exp.lambda0 = data_in_columns[:, col]
-        elif letter == "M":
+        elif letter == "F":
             exp.default_mus = data_in_columns[:, col]
             exp.default_bs = exp.default_mus * exp.sample.d
         elif letter == "n":
@@ -123,6 +123,10 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
             exp.m_r = data_in_columns[:, col]
         elif letter == "R":
             exp.r_sphere.r_std = data_in_columns[:, col]
+        elif letter == "M":
+            # another name for the number of spheres
+            if "S" not in column_letters_str:
+                exp.num_spheres = data_in_columns[:, col]
         elif letter == "S":
             exp.num_spheres = data_in_columns[:, col]
         elif letter == "T":

@@ -5,7 +5,13 @@ Changelog for ``iadpython`` package
 ------------------
 * fix light incident at an angle (``-i``), which never worked.  The angle replaced the index of refraction and the sample was ignored, so ``iadp -i 40`` did not finish
 * the ``i`` column in a data file is the angle of incidence, as in ``iad``.  It was used as the number of quadrature points
-* a sample is taken to be very thick when no transmission is given or it is zero, as in ``iad``.  This fixes fits to reflection alone with ``-A``, ``-F``, or ``-j``
+* choose the search the same way as ``iad`` for every combination of measurements and known values.  Known values are never changed, and a fit is successful only when every measurement and known value matches
+* only ``M_R`` with a known ``a``, ``mu_a``, ``mu_s``, or ``mu_s'`` uses the real thickness of the sample.  Use ``m_t=0`` or ``-t 0`` if nothing is transmitted
+* ``-j`` and ``default_bsp`` keep ``mu_s'`` constant while ``g`` changes
+* when more is known than needed, make the errors in ``M_R`` and ``M_T`` as small as possible together.  Lost light is included even if the first fit fails
+* ``iadp`` stops when known values contradict each other, and marks such a row in a data file ``C``.  A row is marked ``N`` when too little is known
+* ``a``, ``b``, and ``g`` are ``nan`` when known values contradict each other or too little is known
+* the ``F`` column in a data file is ``mu_s`` and the ``M`` column is the number of spheres, as in ``iad``.  ``M`` was used as ``mu_s``
 * add ``make parity`` to compare ``iadp`` with ``iad`` on the same measurements
 * fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``
 * unscattered light includes every reflection inside the sample and absorption by the slides, and is right for oblique light without slides

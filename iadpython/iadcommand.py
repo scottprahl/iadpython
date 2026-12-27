@@ -53,6 +53,8 @@ class InputError(Enum):
     BAD_PORTS = 9
     LOST_LIGHT_FAILED = 10
     LOST_LIGHT_OUT_OF_REACH = 11
+    CONSTRAINTS_DISAGREE = 12
+    NOT_ENOUGH_KNOWN = 13
 
 
 def print_error_legend():
@@ -70,6 +72,8 @@ def print_error_legend():
     print("   P  ==> Beam does not fit through a port, or sample ports differ")
     print("   m  ==> Lost-light correction failed")
     print("   L  ==> Lost light puts data out of reach")
+    print("   C  ==> Constraints disagree")
+    print("   N  ==> Not enough is known")
     print("   +  ==> Did not converge\n")
     sys.exit(0)
 
@@ -100,6 +104,10 @@ def what_char(err):
         return "m"
     if err == InputError.LOST_LIGHT_OUT_OF_REACH:
         return "L"
+    if err == InputError.CONSTRAINTS_DISAGREE:
+        return "C"
+    if err == InputError.NOT_ENOUGH_KNOWN:
+        return "N"
     return "?"
 
 
@@ -335,7 +343,12 @@ arg_specs = [
     },
     {"flags": ["-H"], "type": int, "choices": [0, 1, 2, 3], "help": "Sphere baffle configuration"},
     {"flags": ["-i"], "type": float, "help": "Light incident at this angle in degrees"},
-    {"flags": ["-j"], "dest": "musp", "type": validator_positive, "help": "Use this reduced scattering coefficient"},
+    {
+        "flags": ["-j"],
+        "dest": "musp",
+        "type": validator_positive,
+        "help": "Use this reduced scattering coefficient, even if g changes",
+    },
     {"flags": ["-J"], "action": "store_true", "help": "Generate grid after inverse calculation"},
     {"flags": ["-l"], "type": validator_wave_limits, "help": "Wavelength limits"},
     {"flags": ["-L"], "type": float, "help": "Specify the wavelength lambda"},
@@ -438,8 +451,11 @@ def example_text():
     s += "  iadp -l '500 600' file.rxt Only do wavelengths between 500 and 600\n"
     s += "  iadp -o out file.rxt       Calculated values in out\n"
     s += "  iadp -r 0.3                R_total=0.3, b=inf, find albedo\n"
-    s += "  iadp -r 0.3 -t 0.4         R_total=0.3, T_total=0.4, find a,b,g\n"
+    s += "  iadp -r 0.3 -t 0.4         R_total=0.3, T_total=0.4, find a,b\n"
+    s += "  iadp -r 0.3 -t 0.4 -u 0.1  also T_unscattered=0.1, find a,b,g\n"
     s += "  iadp -r 0.3 -t 0.4 -n 1.5  R_total=0.3, T_total=0.4, n=1.5, find a,b\n"
+    s += "  iadp -r 0.3 -A 0.6 -d 2    R_total=0.3, mu_a=0.6/mm, 2mm thick, find mu_s\n"
+    s += "  iadp -r 0.3 -t 0 -A 0.6    Same, but nothing is transmitted\n"
     s += "  iadp -p 1000 file.rxt      Only 1000 photons\n"
     s += "  iadp -p -100 file.rxt      Allow only 100ms per iteration\n"
     s += "  iadp -q 4 file.rxt         Four quadrature points\n"
@@ -568,6 +584,8 @@ def _filter_experiment_by_wavelength(exp, limits):
         "default_mus",
         "default_ba",
         "default_bs",
+        "default_musp",
+        "default_bsp",
         "num_spheres",
     ]
     for attr in exp_attrs:
@@ -772,11 +790,8 @@ def add_analysis_constraints(exp, args):
         exp.default_bs = exp.default_mus * exp.sample.d
 
     if getattr(args, "musp", None) is not None:
-        if exp.default_g is not None:
-            exp.default_mus = args.musp / max(1.0 - exp.default_g, 1e-6)
-        else:
-            exp.default_mus = args.musp
-        exp.default_bs = exp.default_mus * exp.sample.d
+        exp.default_musp = args.musp
+        exp.default_bsp = args.musp * exp.sample.d
 
     if args.f_r is not None:
         exp.fraction_of_rc_in_mr = args.f_r
@@ -810,14 +825,18 @@ def add_analysis_constraints(exp, args):
 
 def forward_calculation(exp):
     """Do a forward calculation."""
+    mu_s = exp.default_mus
+    if mu_s is None and exp.default_musp is not None:
+        mu_s = exp.default_musp / max(1.0 - (exp.default_g or 0), 1e-6)
+
     # set albedo
     if exp.default_a is None:
-        if exp.default_mus is None:
+        if mu_s is None:
             exp.sample.a = 0
         elif exp.default_mua is None:
             exp.sample.a = 1
         else:
-            exp.sample.a = exp.default_mus / (exp.default_mua + exp.default_mus)
+            exp.sample.a = mu_s / (exp.default_mua + mu_s)
     else:
         exp.sample.a = exp.default_a
 
@@ -830,10 +849,10 @@ def forward_calculation(exp):
                 exp.sample.b = float("inf")
             else:
                 exp.sample.b = exp.default_mua * exp.sample.d
-        elif exp.default_mus is None:
+        elif mu_s is None:
             exp.sample.b = float("inf")
         else:
-            exp.sample.b = exp.default_mus / exp.sample.a * exp.sample.d
+            exp.sample.b = mu_s / exp.sample.a * exp.sample.d
     else:
         exp.sample.b = exp.default_b
 
@@ -1150,13 +1169,14 @@ def _minimum_mr_mt(exp):
     original_debug = exp.debug_level
     try:
         exp.sample.a = 0.0
-        if exp.default_b is not None:
-            exp.sample.b = exp.default_b
+        known = exp.known_values()
+        if known["b"] is not None:
+            exp.sample.b = known["b"]
         elif exp.m_u is not None and exp.m_u > 0:
             exp.sample.b = exp.what_is_b()
         else:
             exp.sample.b = np.inf
-        exp.sample.g = 0.0 if exp.default_g is None else exp.default_g
+        exp.sample.g = 0.0 if known["g"] is None else known["g"]
         exp.debug_level &= ~iadpython.DEBUG_EVERY_CALC
         ur1, ut1, uru, utu = exp.sample.rt()
         return exp.measured_rt_from_raw(ur1, ut1, uru, utu, include_lost=False)
@@ -1219,7 +1239,7 @@ def _debug_input_error(exp):
         min_mr, _min_mt = _minimum_mr_mt(exp)
     except (ValueError, FloatingPointError, OverflowError):
         min_mr = None
-    if min_mr is not None and m_r < float(min_mr) - 1e-8:
+    if exp.m_r is not None and min_mr is not None and m_r < float(min_mr) - 1e-8:
         return InputError.MR_TOO_SMALL
 
     if m_u < 0:
@@ -1235,6 +1255,10 @@ def _search_error(exp):
     """Return why the search failed, or NO_ERROR if it did not."""
     if getattr(exp, "found", False):
         return InputError.NO_ERROR
+    if exp.request_error == "disagree":
+        return InputError.CONSTRAINTS_DISAGREE
+    if exp.request_error is not None:
+        return InputError.NOT_ENOUGH_KNOWN
     reason = getattr(exp, "lost_light_error", None)
     if reason == "unreachable":
         return InputError.LOST_LIGHT_OUT_OF_REACH
@@ -1267,6 +1291,10 @@ def _print_long_error(err):
         print("Failed Search, nothing fits after correcting for lost light", file=sys.stderr)
     if err == InputError.LOST_LIGHT_OUT_OF_REACH:
         print("Failed Search, lost light puts the measurements out of reach", file=sys.stderr)
+    if err == InputError.CONSTRAINTS_DISAGREE:
+        print("Failed Search, the constraints contradict each other", file=sys.stderr)
+    if err == InputError.NOT_ENOUGH_KNOWN:
+        print("Failed Search, too little is known", file=sys.stderr)
     if err == InputError.NO_ERROR:
         print("Successful Search", file=sys.stderr)
     print(file=sys.stderr)
@@ -1314,6 +1342,8 @@ def _point_experiment(exp, index=None):
         "default_mus",
         "default_ba",
         "default_bs",
+        "default_musp",
+        "default_bsp",
         "num_spheres",
     ]
     for attr in exp_attrs:
@@ -1335,6 +1365,8 @@ def _point_experiment(exp, index=None):
     if row_nu_0 is not None:
         point.sample.nu_0 = _point_value(row_nu_0, index)
 
+    constraints = [getattr(exp, "default_" + name) for name in ("a", "b", "g", "mua", "mus")]
+    point.constraints_from_file = any(np.ndim(value) > 0 for value in constraints + [exp.sample.d])
     point.grid = exp.grid
     point.include_measurements = False
     return point
@@ -1393,7 +1425,7 @@ def print_result_row(exp, line=0, debug_lost_light=False, err=None):
     """Print one scalar result row."""
     if err is None:
         err = _result_input_error(exp)
-    if _cannot_be_inverted(exp):
+    if _cannot_be_inverted(exp) or exp.request_error is not None:
         m_r_fit, m_t_fit = 0.0, 0.0
     else:
         original_debug = getattr(exp, "debug_level", 0)
@@ -1477,6 +1509,29 @@ def _warn_exit_port(exp, forward=False):
     return True
 
 
+def _invert_point(point):
+    """Find the optical properties for one measurement, or set them to zero."""
+    a, b, g = 0.0, 0.0, 0.0
+    if not _cannot_be_inverted(point):
+        a, b, g = point.invert_rt()
+        if point.request_error is not None:
+            a, b, g = 0.0, 0.0, 0.0
+        if point.request_error == "disagree" and not point.constraints_from_file:
+            raise argparse.ArgumentTypeError(
+                "Commandline: the values for a, b, g, mu_a, mu_s, or mu_s' contradict each other"
+            )
+    point.sample.a, point.sample.b, point.sample.g = a, b, g
+
+
+def _warn_extra(exp):
+    """Say when more is known than needed, and return True if it was."""
+    if exp.extra <= 0 or exp.verbosity <= 0:
+        return False
+    print("More is known than needed to find a, b, and g.  The errors in M_R and M_T are", file=sys.stderr)
+    print("    minimized together, and '*' means that everything given is matched.", file=sys.stderr)
+    return True
+
+
 def invert_file(exp, args):
     """Process an entire .rxt file."""
     # determine output file name
@@ -1493,6 +1548,7 @@ def invert_file(exp, args):
     debug_lost_light = bool(exp.debug_level & iadpython.DEBUG_LOST_LIGHT)
     last_point = None
     warned = False
+    warned_extra = args.z
     start_time = time.time()
     global COUNTER  # pylint: disable=global-statement
     global ANY_ERROR  # pylint: disable=global-statement
@@ -1508,14 +1564,9 @@ def invert_file(exp, args):
             point = _point_experiment(exp, i)
             warned = warned or _warn_exit_port(point)
             print_debug_data_point(point)
-            if _cannot_be_inverted(point):
-                a, b, g = 0.0, 0.0, 0.0
-            else:
-                a, b, g = point.invert_rt()
-                exp.grid = point.grid
-            point.sample.a = a
-            point.sample.b = b
-            point.sample.g = g
+            _invert_point(point)
+            exp.grid = point.grid
+            warned_extra = warned_extra or _warn_extra(point)
             err = _result_input_error(point)
             print_result_row(point, line=i + 1, debug_lost_light=debug_lost_light, err=err)
             if point.debug_level:
@@ -1654,10 +1705,9 @@ def main():
         point = _point_experiment(_filter_experiment_by_wavelength(exp, getattr(args, "l", None)))
         _warn_exit_port(point)
         print_debug_data_point(point)
-        a, b, g = (0.0, 0.0, 0.0) if _cannot_be_inverted(point) else point.invert_rt()
-        point.sample.a = a
-        point.sample.b = b
-        point.sample.g = g
+        _invert_point(point)
+        if not args.z:
+            _warn_extra(point)
         debug_lost_light = bool(point.debug_level & iadpython.DEBUG_LOST_LIGHT)
         if point.verbosity > 0:
             print_results_header(debug_lost_light=debug_lost_light)

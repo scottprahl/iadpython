@@ -46,6 +46,9 @@ API for ``iadpython`` package
 .. automodapi:: iadpython.rxt
    :no-inheritance-diagram:
 
+.. automodapi:: iadpython.search
+   :no-inheritance-diagram:
+
 .. automodapi:: iadpython.sphere
    :no-inheritance-diagram:
    :skip: Enum

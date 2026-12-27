@@ -33,6 +33,8 @@ _EXCLUDED = {
 # with the measured R/T at some rows, so fit residuals can be large.
 # These still run (no exception, finite results) but the fit check is skipped.
 _SKIP_FIT_CHECK = {
+    "both.rxt",  # the columns for mu_a and g do not agree with M_R and M_T
+    "biopix_851nm_C.rxt",  # only M_T and M_U, which cannot both be matched when g=0
     "mua_bad.rxt",  # explicitly bad mu_a=1e-6 at first row
     "r_and_t_and_mua.rxt",  # mu_a=1e-6 at first row; inconsistent with sphere measurement
 }

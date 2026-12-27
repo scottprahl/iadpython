@@ -475,8 +475,8 @@ class TestIadFile(unittest.TestCase):
             self.assertIn("SEARCH: m_r =  0.31509 m_t =  0.60672 m_u =  0.00000", debug_output)
             self.assertIn("SEARCH:  rt =  0.31509  rd =  0.29078  ru =  0.02430", debug_output)
             self.assertIn("SEARCH:  tt =  0.60672  td =  0.60672  tu =  0.00000", debug_output)
-            self.assertIn("SEARCH: ending with 2 measurement(s)", debug_output)
-            self.assertIn("SEARCH:    and with 1 constraint(s)", debug_output)
+            self.assertIn("SEARCH: using g = -0.50000", debug_output)
+            self.assertNotIn("more value(s) than needed", debug_output)
             self.assertIn("SEARCH: final choice for search = FIND_AB", debug_output)
             self.assertIn("SEARCH: Using U_Find_AB() mu=1.00, g=   -0.500 (constrained g)", debug_output)
             self.assertNotIn("automatic search ->", debug_output)
@@ -614,7 +614,9 @@ class TestIadFile(unittest.TestCase):
             self.assertIn("M_R + sphere + mc", debug_output)
             self.assertIn("M_R measured", debug_output)
             self.assertIn("Final distance", debug_output)
-            self.assertIn("Failed Search, M_R is too small", debug_output)
+            self.assertIn("Failed Search", debug_output)
+            # it was not measured
+            self.assertNotIn("M_R is too small", debug_output)
             self.assertNotIn("measured_rt corrections", debug_output)
             self._assert_result_file_has_header_and_rows(out_file)
 
@@ -878,8 +880,8 @@ class TestAnalysisConstraints(unittest.TestCase):
 
         self.assertAlmostEqual(exp.fraction_of_tc_in_mt, 0.7)
 
-    def test_mua_musp_constraints_fill_ba_and_bs(self):
-        """`-A` and `-j` should populate optical-depth constraints."""
+    def test_mua_musp_constraints_fill_ba_and_bsp(self):
+        """`-A` and `-j` should populate optical-depth constraints without assuming `mu_s`."""
         exp = iadcommand.iadpython.Experiment()
         exp.sample.d = 2.0
         args = self._base_analysis_args(mua=0.4, musp=1.2, g=0.2)
@@ -887,8 +889,10 @@ class TestAnalysisConstraints(unittest.TestCase):
         iadcommand.add_analysis_constraints(exp, args)
 
         self.assertAlmostEqual(exp.default_ba, 0.8)
-        self.assertAlmostEqual(exp.default_mus, 1.5)
-        self.assertAlmostEqual(exp.default_bs, 3.0)
+        self.assertAlmostEqual(exp.default_musp, 1.2)
+        self.assertAlmostEqual(exp.default_bsp, 2.4)
+        self.assertIsNone(exp.default_mus)
+        self.assertIsNone(exp.default_bs)
 
 
 class TestSampleConstraints(unittest.TestCase):
