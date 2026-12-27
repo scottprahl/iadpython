@@ -40,6 +40,7 @@ SPHERE_FILES = [name for name in FILES if not name.startswith("0_sphere")]
 
 SAMPLE = "-V 1 -r 0.16 -t 0.36 -g 0.8 -n 1.4 -d 2 -B 5"
 SLIDES = SAMPLE + " -N 1.5 -D 1"
+ABSORBING = "-n 1.4 -N 1.6 -d 1 -D 1 -E 0.3 -B 5"
 ONE = " -S 1 -1 100,20,13,2,0.95 -2 100,20,0,2,0.95"
 TWO = " -S 2 -1 100,20,13,2,0.95 -2 100,20,0,2,0.95"
 
@@ -64,6 +65,12 @@ OPTIONS = [
     "-V 1 -r 0.4 -t 0.2 -a 0.95 -S 0",
     "-V 1 -r 0.4 -t 0.2 -b 6 -S 0",
     *[SLIDES + ONE + f" -G {side}" for side in "02tbnf"],
+    *[
+        f"-V 1 {seen} -g 0.5 {ABSORBING}{spheres} -G {side}"
+        for seen in ("-i 40 -r 0.15 -t 0.3", "-i 75 -r 0.33 -t 0.15")
+        for spheres in (" -S 0", ONE, TWO)
+        for side in "02tbnf"
+    ],
     *[SAMPLE + ONE + f" -H {baffle}" for baffle in range(4)],
     SAMPLE + ONE + " -c 0 -C 1",
     SAMPLE + ONE + " -X",
@@ -79,6 +86,7 @@ LOST_LIGHT_OPTIONS = [
     SLIDES + ONE + " -G t -E 0.02",
     SLIDES + ONE + " -G f",
     SLIDES + ONE + " -i 40",
+    *[f"-V 1 -i 40 -r 0.15 -t 0.3 -g 0.5 {ABSORBING}{ONE} -G {side}" for side in "tbnf"],
     SAMPLE + ONE + " -X",
     SAMPLE + TWO,
 ]
@@ -172,3 +180,21 @@ def test_options(options, tmp_path):
 def test_options_with_lost_light(options, tmp_path):
     """Command-line options with lost light."""
     compare(options.split(), options.split(), tmp_path, 0.01)
+
+
+def forward(command, options):
+    """Return the reflection and transmission values printed by -z."""
+    options = [option.replace(",", " ") for option in options]
+    done = subprocess.run(command + options, capture_output=True, text=True, timeout=300, check=False)
+    pairs = re.findall(r"^ +([RTM][\w ()]*?) += +(-?[\d.]+)$", done.stdout, flags=re.MULTILINE)
+    assert len(pairs) >= 6, f"no results from {command[0]} {options}: {done.stderr[-500:]}"
+    return {name: float(value) for name, value in pairs}
+
+
+@pytest.mark.parametrize("side", "02tbnf")
+@pytest.mark.parametrize("spheres", [" -S 0", ONE, TWO])
+@pytest.mark.parametrize("angle", [0, 40, 75])
+def test_forward(angle, spheres, side):
+    """Forward calculations with slides at an angle.  Python prints only three decimals."""
+    options = f"-z -a 0.8 -b 1 -g 0.5 {ABSORBING}{spheres} -q 12 -M 0 -i {angle} -G {side}".split()
+    assert forward(IADP, options) == pytest.approx(forward([str(IAD_REPO / "iad")], options), abs=0.0011)
