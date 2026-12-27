@@ -12,6 +12,7 @@ Changelog for ``iadpython`` package
 * ``iadp`` stops when known values contradict each other, and marks such a row in a data file ``C``.  A row is marked ``N`` when too little is known
 * ``a``, ``b``, and ``g`` are ``nan`` when known values contradict each other or too little is known
 * the ``F`` column in a data file is ``mu_s`` and the ``M`` column is the number of spheres, as in ``iad``.  ``M`` was used as ``mu_s``
+* say which line of a data file has a missing value, an extra value, or something that is not a number
 * add ``make parity`` to compare ``iadp`` with ``iad`` on the same measurements
 * fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``
 * unscattered light includes every reflection inside the sample and absorption by the slides, and is right for oblique light without slides

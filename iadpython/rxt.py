@@ -51,6 +51,86 @@ def read_and_remove_notation(filename):
     return s
 
 
+def _to_float(word, line):
+    """Return a number or raise ValueError that says where the problem is."""
+    try:
+        return float(word)
+    except ValueError:
+        raise ValueError(f"line {line} of the input file: '{word}' is not a number") from None
+
+
+def _read_lines(filename):
+    """Return a list with the line number and the words of every line that is not blank."""
+    with open(filename, encoding="utf-8") as f:
+        text = f.read()
+    if "IAD1" not in text:
+        raise ValueError("Not an .rxt file. (Does not start with IAD1)")
+
+    lines = []
+    for number, line in enumerate(text.split("\n"), 1):
+        words = line.split("#")[0].replace("IAD1", "").replace(", ", " ").split()
+        if words:
+            lines.append((number, words))
+    return lines
+
+
+def _read_header(lines):
+    """Remove the header from lines and return the 17 numbers in it."""
+    header = []
+    while len(header) < 17:
+        if not lines:
+            raise ValueError("the input file ends before the end of the header")
+        number, words = lines[0]
+        header.append(_to_float(words.pop(0), number))
+        if not words:
+            lines.pop(0)
+    return header
+
+
+def _read_legend(lines):
+    """Remove the line that describes the columns.
+
+    This line has a letter for each column or the number of measurements in each row.  The first
+    row of data may follow the number on the same line, and then a line can hold several rows.
+
+    Returns:
+        letters (possibly empty), the number of measurements (zero if there are letters), and
+        whether a line can hold several rows
+    """
+    if not lines:
+        raise ValueError("the input file ends before the end of the header")
+    number, words = lines.pop(0)
+    if not words[0][0].isdigit():
+        return "".join(words).replace("-", ""), 0, False
+
+    match = re.match(r"[\d.]+", words[0])
+    if match[0].count(".") > 1 or float(match[0]) not in range(1, 8):
+        raise ValueError(
+            f"line {number} of the input file: '{words[0]}' should be the number of measurements "
+            "in each row (1 to 7) or a letter for each column"
+        )
+    terse = len(words) > 1 and words[1][0] in "0123456789.-+"
+    if terse:
+        lines.insert(0, (number, words[1:]))
+    return "", int(float(match[0])), terse
+
+
+def _read_rows(lines, columns, terse=False):
+    """Return an array with a row for each line, or for several on each line if terse."""
+    rows = []
+    for number, words in lines:
+        values = [_to_float(word, number) for word in words]
+        size = columns if terse else len(values)
+        for i in range(0, len(values), size):
+            row = values[i : i + size]
+            if len(row) != columns:
+                raise ValueError(
+                    f"line {number} of the input file: there should be {columns} values, but this has {len(row)}"
+                )
+            rows.append(row)
+    return np.array(rows)
+
+
 def fill_in_data_fixed(exp, data_in_columns):
     """Read data the old way by fixed column position."""
     col = 0
@@ -187,15 +267,14 @@ def read_rxt(filename):
         Experiment object
     """
     iad_opts = _parse_iad_options_from_comments(filename)
-    s = read_and_remove_notation(filename)
-    x = s.split(" ")
+    if not os.path.exists(filename):
+        raise ValueError('input file "%s" must end in ".rxt"' % filename)
 
-    # Remove single-letter entries and save them
-    column_letters = [item for item in x if len(item) == 1 and item.isalpha()]
-    x = [item for item in x if not (len(item) == 1 and item.isalpha())]
-    column_letters_str = "".join(column_letters)
-
-    x = np.array([float(item) for item in x])
+    lines = _read_lines(filename)
+    x = _read_header(lines)
+    column_letters_str, num_measures, terse = _read_legend(lines)
+    if not lines:
+        raise ValueError("the input file has no data")
 
     sample = iadpython.Sample(a=None, b=None, g=None, quad_pts=8)
     sample.n = x[0]
@@ -234,13 +313,12 @@ def read_rxt(filename):
     # Read data
     if column_letters_str == "":
         # old style data format
-        exp.num_measures = x[17]
-        data = x[18:]
-        columns = int(exp.num_measures)
-        if data[0] > 1:
+        exp.num_measures = num_measures
+        columns = num_measures
+        if _to_float(lines[0][1][0], lines[0][0]) > 1:
             columns += 1
         exp.input_column_count = columns
-        data_in_columns = data.reshape(-1, columns)
+        data_in_columns = _read_rows(lines, columns, terse)
         fill_in_data_fixed(exp, data_in_columns)
     else:
         # new style variable header format
@@ -251,10 +329,9 @@ def read_rxt(filename):
             exp.num_measures += 1
         if "u" in column_letters_str:
             exp.num_measures += 1
-        data = x[17:]
         columns = len(column_letters_str)
         exp.input_column_count = columns
-        data_in_columns = data.reshape(-1, columns)
+        data_in_columns = _read_rows(lines, columns)
         fill_in_data_variable(exp, data_in_columns, column_letters_str)
 
     # Apply iad command-line options embedded in comment lines.
