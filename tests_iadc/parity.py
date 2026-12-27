@@ -35,10 +35,7 @@ def tracked_files():
     return [name.removeprefix("tests/rxt/") for name in names if name.endswith(".rxt")]
 
 
-# iad finds nothing in this file because the data are on the same line as the header
-KNOWN = {"1_sphere/terse_A.rxt"}
-
-FILES = [name for name in tracked_files() if name not in KNOWN]
+FILES = tracked_files()
 SPHERE_FILES = [name for name in FILES if not name.startswith("0_sphere")]
 
 SAMPLE = "-V 1 -r 0.16 -t 0.36 -g 0.8 -n 1.4 -d 2 -B 5"
@@ -99,15 +96,20 @@ def shorten(name, rows, folder):
             break
     header = lines[:first]
     data = [line for line in lines[first:] if line.split("#")[0].strip()]
-    assert data, f"no data rows found in {name}"
+    count = len(data)
+    if not data and numbers > 18:
+        # the header and all of the data are on one line
+        count = (numbers - 18) // int(fields[17])
+    assert count, f"no data rows found in {name}"
     if len(data) > rows:
         data = [data[int((i + 0.5) * len(data) / rows)] for i in range(rows)]
+        count = rows
     path = folder / "data.rxt"
     path.write_text("\n".join(header + data) + "\n", encoding="latin1")
 
     # iadp uses these by itself, but iad does not
     match = re.search(r"Use iad options(.*)", "\n".join(header))
-    return path, len(data), match.group(1).split() if match else []
+    return path, count, match.group(1).split() if match else []
 
 
 def results(command, options, folder):
