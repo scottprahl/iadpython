@@ -2,6 +2,7 @@
 """Command line for support for iadpython."""
 
 import os
+import re
 import copy
 import shlex
 import sys
@@ -50,6 +51,8 @@ class InputError(Enum):
     MU_TOO_SMALL = 7
     TOO_MUCH_LIGHT = 8
     BAD_PORTS = 9
+    LOST_LIGHT_FAILED = 10
+    LOST_LIGHT_OUT_OF_REACH = 11
 
 
 def print_error_legend():
@@ -65,6 +68,8 @@ def print_error_legend():
     print("   u  ==> M_U is too small")
     print("   !  ==> M_R + M_T > 1    ")
     print("   P  ==> Beam does not fit through a port, or sample ports differ")
+    print("   m  ==> Lost-light correction failed")
+    print("   L  ==> Lost light puts data out of reach")
     print("   +  ==> Did not converge\n")
     sys.exit(0)
 
@@ -91,6 +96,10 @@ def what_char(err):
         return "!"
     if err == InputError.BAD_PORTS:
         return "P"
+    if err == InputError.LOST_LIGHT_FAILED:
+        return "m"
+    if err == InputError.LOST_LIGHT_OUT_OF_REACH:
+        return "L"
     return "?"
 
 
@@ -1230,9 +1239,19 @@ def _debug_input_error(exp):
         return InputError.MU_TOO_BIG
     if _ports_are_bad(exp):
         return InputError.BAD_PORTS
-    if not getattr(exp, "found", False):
-        return InputError.TOO_MANY_ITERATIONS
-    return InputError.NO_ERROR
+    return _search_error(exp)
+
+
+def _search_error(exp):
+    """Return why the search failed, or NO_ERROR if it did not."""
+    if getattr(exp, "found", False):
+        return InputError.NO_ERROR
+    reason = getattr(exp, "lost_light_error", None)
+    if reason == "unreachable":
+        return InputError.LOST_LIGHT_OUT_OF_REACH
+    if reason is not None:
+        return InputError.LOST_LIGHT_FAILED
+    return InputError.TOO_MANY_ITERATIONS
 
 
 def _print_long_error(err):
@@ -1255,6 +1274,10 @@ def _print_long_error(err):
         print("Failed Search, Total light bigger than 1", file=sys.stderr)
     if err == InputError.BAD_PORTS:
         print("Failed Search, beam does not fit through a port, or sample ports differ", file=sys.stderr)
+    if err == InputError.LOST_LIGHT_FAILED:
+        print("Failed Search, nothing fits after correcting for lost light", file=sys.stderr)
+    if err == InputError.LOST_LIGHT_OUT_OF_REACH:
+        print("Failed Search, lost light puts the measurements out of reach", file=sys.stderr)
     if err == InputError.NO_ERROR:
         print("Successful Search", file=sys.stderr)
     print(file=sys.stderr)
@@ -1269,7 +1292,7 @@ def print_debug_search_status(exp):
 def _result_input_error(exp):
     """Return and store the one-character result status for an inversion."""
     if getattr(exp, "debug_level", 0) and not exp.debug_level & iadpython.DEBUG_A_LITTLE:
-        err = InputError.NO_ERROR if getattr(exp, "found", False) else InputError.TOO_MANY_ITERATIONS
+        err = _search_error(exp)
     else:
         err = _debug_input_error(exp)
     exp.error = err.value
@@ -1337,35 +1360,12 @@ def _grid_filename(args):
 
 
 def _populate_grid_lost_light(exp):
-    """Apply a direct MC lost-light estimate to a scalar grid point."""
-    if exp.max_mc_iterations == 0 or exp.num_spheres == 0 or exp.mc_lost_path is None:
-        exp.ur1_lost = 0
-        exp.ut1_lost = 0
-        exp.uru_lost = 0
-        exp.utu_lost = 0
-        return
-
-    n_sample = float(exp.sample.n)
-    n_slide = float(exp.sample.n_above) if exp.sample.n_above != 1.0 else 1.0
-    t_slide_val = float(exp.sample.d_above) if exp.sample.d_above is not None else float(exp.t_slide)
-    d_port_r = float(exp.r_sphere.sample.d) if exp.r_sphere is not None else 1000.0
-    d_port_t = float(exp.t_sphere.sample.d) if exp.t_sphere is not None else d_port_r
-
-    exp.ur1_lost, exp.ut1_lost, exp.uru_lost, exp.utu_lost = iadpython.mc_lost.run_mc_lost(
-        a=float(exp.sample.a),
-        b=float(exp.sample.b),
-        g=float(exp.sample.g),
-        n_sample=n_sample,
-        n_slide=n_slide,
-        d_port_r=d_port_r,
-        d_port_t=d_port_t,
-        d_beam=float(exp.d_beam),
-        t_sample=float(exp.sample.d),
-        t_slide=t_slide_val,
-        n_photons=int(exp.n_photons),
-        method=exp.method,
-        binary_path=exp.mc_lost_path,
-    )
+    """Find the lost light for a scalar grid point."""
+    losses = (0, 0, 0, 0, 0)
+    if exp.max_mc_iterations > 0 and exp.num_spheres > 0 and exp.mc_lost_path is not None:
+        s = exp.sample
+        losses = exp._lost_light(s.a, s.b, s.g)  # pylint: disable=protected-access
+    exp.ur1_lost, exp.ut1_lost, exp.uru_lost, exp.utu_lost, exp.uru_t_lost = losses
 
 
 def _write_grid_file(exp, args):
@@ -1534,12 +1534,27 @@ def invert_file(exp, args):
             _write_grid_file(last_point, args)
 
 
+def _join_negative_numbers(arguments):
+    """Join options like `-p -300` to get `-p-300`.
+
+    `argparse` thinks that -300 is an option because -1 and -2 are options.
+    """
+    joined = []
+    for argument in arguments:
+        if re.fullmatch(r"-\d*\.?\d+(e[-+]?\d+)?", argument) and argument not in ("-1", "-2") and joined:
+            if re.fullmatch(r"-[A-Za-z]", joined[-1]):
+                joined[-1] += argument
+                continue
+        joined.append(argument)
+    return joined
+
+
 def main():
     """Main command-line interface."""
     parser = build_parser()
 
     try:
-        args = parser.parse_args()
+        args = parser.parse_args(_join_negative_numbers(sys.argv[1:]))
         filenames = _input_filenames(args)
 
         if args.v:

@@ -115,6 +115,7 @@ class Sample:
         self.hp = None
         self.hm = None
         self.rt_evals = 0
+        self.flip_sample = False  # True if light enters the bottom when transmission is measured
 
     @property
     def n(self):
@@ -469,7 +470,9 @@ class Sample:
     def rt(self):
         """Find the total reflected and transmitted flux for a sample.
 
-        This is extended so that arrays can be handled.
+        This is extended so that arrays can be handled.  The sample is turned over for
+        transmission when `flip_sample` is True.  This matters when the slides differ,
+        because UT1 depends on which side the light enters.
         """
         self.rt_evals += 1
         len_a = 0
@@ -487,8 +490,8 @@ class Sample:
         thelen = max(len_a, len_b, len_g)
 
         if thelen == 0:
-            R, _, T, _ = self.rt_matrices()
-            return self.UX1_and_UXU(R, T)
+            R, _, T, T_below = self.rt_matrices()
+            return self.UX1_and_UXU(R, T_below if self.flip_sample else T)
 
         if len_a and len_b and len_a != len_b:
             raise RuntimeError("rt: a and b arrays must be same length")
@@ -518,7 +521,9 @@ class Sample:
             if len_g > 0:
                 sample.g = self.g[i]
 
-            R, _, T, _ = sample.rt_matrices()
+            R, _, T, T_below = sample.rt_matrices()
+            if self.flip_sample:
+                T = T_below
             ur1[i], ut1[i], uru[i], utu[i] = sample.UX1_and_UXU(R, T)
 
         return ur1, ut1, uru, utu

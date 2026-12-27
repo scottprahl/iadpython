@@ -246,6 +246,90 @@ def run_mc_lost(
     return ur1_lost, ut1_lost, uru_lost, utu_lost
 
 
+def iad_lost_light(
+    a,
+    b,
+    g,
+    *,
+    n_sample=1.0,
+    n_slides=(1.0, 1.0),
+    d_ports,
+    d_beam=5.0,
+    t_sample=1.0,
+    t_slides=(0.0, 0.0),
+    b_slides=(0.0, 0.0),
+    cos_angle=1.0,
+    flip_sample=False,
+    comparison=False,
+    n_photons=100_000,
+    seed=12345678,
+    binary_path="mc_lost",
+):
+    """Return the lost light that ``iad`` would use for this sample and these ports.
+
+    This runs ``mc_lost -L``, which calls the same function as ``iad``.  The same
+    arguments always give the same answer as ``iad``.
+
+    Args:
+        a: single scattering albedo
+        b: optical thickness
+        g: scattering anisotropy
+        n_sample: index of refraction of the sample
+        n_slides: index of refraction of the (top, bottom) slides, 1 for no slide
+        d_ports: sample port diameter of the (reflection, transmission) spheres [mm]
+        d_beam: beam diameter [mm]
+        t_sample: thickness of the sample [mm]
+        t_slides: thickness of the (top, bottom) slides [mm]
+        b_slides: optical thickness of the (top, bottom) slides
+        cos_angle: cosine of the angle of incidence in air
+        flip_sample: True if the sample is turned over to measure transmission
+        comparison: True for the comparison method, which has no diffuse losses
+        n_photons: number of photons, or the time in milliseconds if negative
+        seed: random seed, use 0 for a different one each time
+        binary_path: path to the ``mc_lost`` program
+
+    Returns:
+        (ur1_lost, ut1_lost, uru_lost, utu_lost, uru_t_lost).  The last is the diffuse
+        reflected light lost by the transmission sphere.
+    """
+    options = {
+        "-a": a,
+        "-b": min(float(b), 1e9),
+        "-g": g,
+        "-n": n_sample,
+        "-N": n_slides[0],
+        "-j": n_slides[1],
+        "-P": d_ports[0],
+        "-Q": d_ports[1],
+        "-B": d_beam,
+        "-t": t_sample,
+        "-T": t_slides[0],
+        "-k": t_slides[1],
+        "-E": b_slides[0],
+        "-F": b_slides[1],
+        "-i": np.degrees(np.arccos(np.clip(cos_angle, 0, 1))),
+    }
+    cmd = [binary_path, "-L", "-p", str(int(n_photons)), "-s", str(int(seed))]
+    for flag, value in options.items():
+        cmd += [flag, repr(float(value))]
+    if flip_sample:
+        cmd.append("-f")
+    if comparison:
+        cmd.append("-X")
+
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"There is no mc_lost program at {binary_path!r}") from exc
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"mc_lost failed with status {exc.returncode}: {exc.stderr.strip()}") from exc
+
+    losses = result.stdout.split()
+    if len(losses) != 5:
+        raise RuntimeError(f"{binary_path} is too old.  Build it again with: cd iad && make mc_lost")
+    return tuple(float(x) for x in losses)
+
+
 def run_mc_lost_with_stderr(
     a,
     b,

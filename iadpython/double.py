@@ -416,7 +416,8 @@ class DoubleSphere:
         """Power on the detector in the reflection sphere (`Two_Sphere_R()` in CWEB).
 
         This is for unit incident power and must be multiplied by (1-r_detector) to get the
-        detected power.
+        detected power.  A detector without any area is given an area of 1, which
+        cancels in M_R and M_T.
 
             R = a_d r_first G11 [S + UTU {I' + K' UTU (H W + Y U)}] + a_d G (r_wall W + U)
 
@@ -452,7 +453,7 @@ class DoubleSphere:
 
         x = self.gain_11(uru, utu, uru_t, r_third) * self.r_sphere.first_bounce(uru) * (r_scattered + utu * x)
         direct = self.r_sphere.first_bounce_from_wall() * wall + r_unscat
-        return self.r_sphere.detector.a * (x + self.gain_single(self.REFLECTION_SPHERE, uru, 0) * direct)
+        return (self.r_sphere.detector.a or 1.0) * (x + self.gain_single(self.REFLECTION_SPHERE, uru, 0) * direct)
 
     def two_sphere_t(self, ur1, uru, ut1, utu, uru_t=None, R_u=0, T_u=0, r_third=0):
         """Power on the detector in the transmission sphere (`Two_Sphere_T()` in CWEB).
@@ -475,7 +476,7 @@ class DoubleSphere:
         x = self.gain_22(uru, utu, uru_t, r_third) * (t_scattered + utu * x)
         x = x * self.t_sphere.first_bounce(uru_t, r_third)
         x = x + self.gain_single(self.TRANSMISSION_SPHERE, uru_t, r_third) * t_unscat
-        return self.t_sphere.detector.a * x
+        return (self.t_sphere.detector.a or 1.0) * x
 
     def measured_rt(self, ur1, uru, ut1, utu, uru_t=None, R_u=0, T_u=0, f_ru=1, f_tu=1):
         """

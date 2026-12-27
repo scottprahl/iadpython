@@ -18,7 +18,7 @@ def _make_experiment():
 
 
 def test_mc_iteration_waits_for_mu_stability(monkeypatch):
-    """MC loop should stop on `mu_a` / `mu_s'` stability, not lost-fraction stability."""
+    """MC loop should continue while `mu_a` or `mu_s'` change, even if the losses have settled."""
     exp = _make_experiment()
 
     states = iter(
@@ -31,8 +31,8 @@ def test_mc_iteration_waits_for_mu_stability(monkeypatch):
 
     updates = iter(
         [
-            (0.0005, 0.0005, 0.0005, 0.0, 0.0),
-            (0.0004, 0.0004, 0.0004, 0.0, 0.0),
+            (0.00005, 0.00005, 0.00005, 0.0, 0.0),
+            (0.00004, 0.00004, 0.00004, 0.0, 0.0),
         ]
     )
 
@@ -55,22 +55,22 @@ def test_mc_iteration_waits_for_mu_stability(monkeypatch):
     assert (a, b, g) == (0.2, 1.125, 0.0)
 
 
-def test_mc_iteration_honors_direct_loss_guard(monkeypatch):
-    """MC loop should keep iterating while direct lost-light terms still move too much."""
+def test_mc_iteration_waits_for_all_losses(monkeypatch):
+    """MC loop should continue until the diffuse losses have settled too."""
     exp = _make_experiment()
 
     states = iter(
         [
             (0.2, 1.000, 0.0),  # initial inversion
             (0.2, 1.005, 0.0),  # mu values already stable enough
-            (0.2, 1.006, 0.0),  # direct-loss guard clears on this iteration
+            (0.2, 1.006, 0.0),  # diffuse losses settle on this iteration
         ]
     )
 
     updates = iter(
         [
-            (0.0020, 0.0020, 0.0005, 0.0, 0.0),  # diff_ur1 > 0.001 -> continue
-            (0.0005, 0.0005, 0.0005, 0.0, 0.0),  # direct-loss guard clears
+            (0.0020, 0.0, 0.0, -0.0020, 0.0),  # only a diffuse loss is changing
+            (0.00005, 0.0, 0.0, 0.00005, 0.0),
         ]
     )
 

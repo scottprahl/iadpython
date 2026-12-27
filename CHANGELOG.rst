@@ -3,6 +3,13 @@ Changelog for ``iadpython`` package
 
 0.7.0 (2026-12-25)
 ------------------
+* fix slides with a smaller index of refraction than the sample.  Light that could not enter the slide was reflected twice, which made ``mu_a`` too large (0.057 instead of 0.038 per mm in one data file)
+* lost light comes from the same calculation as ``iad``, so both programs now find the same properties.  This matters when the sample ports differ, a slide is only on one side, slides absorb, the beam is oblique, or the sample is flipped
+* lost light is found more accurately, because all of the losses must settle and not only the direct ones
+* ``iadp`` marks a row ``L`` when lost light puts it out of reach and ``m`` when the correction fails
+* turning over a sample with different slides (``-G n`` and ``-G f``) changes the transmission slightly, as in ``iad``
+* two-sphere ``M_R`` and ``M_T`` are no longer ``nan`` when a detector has no area
+* ``iadp`` accepts negative values like ``-p -300`` and ``-g -0.2``, and ``-p -300`` limits the time
 * fix one-sphere ``M_R`` with a baffle, which left the first bounce out of the standard and the open port
 * one-sphere ``M_T`` reads 1 when the sample port is empty, as in the ``iad`` manual and for two spheres
 * fix two-sphere ``M_R`` and ``M_T``, which left out the wall bounce of light passing between spheres

@@ -23,9 +23,10 @@ import copy
 import numpy as np
 import scipy.optimize
 import iadpython as iad
-from iadpython.mc_lost import advance_photon_seed, run_mc_lost
+from iadpython.mc_lost import iad_lost_light
 
 G_BOUND_EPS = 1e-6
+MC_LOST_TOLERANCE = 1e-4  # lost light has settled when it changes by less than this
 _TWO_PARAMETER_SEARCHES = {
     "find_ab",
     "find_ag",
@@ -586,13 +587,13 @@ class Experiment:
         self.d_beam = 1
         self.lambda0 = None
 
-        self.flip_sample = False
         self.fraction_of_rc_in_mr = 1
         self.fraction_of_tc_in_mt = 1
         self.f_r = 0.0
 
         self.ur1_lost = 0
         self.uru_lost = 0
+        self.uru_t_lost = None  # URU lost by the transmission sphere, None means same as uru_lost
         self.ut1_lost = 0
         self.utu_lost = 0
 
@@ -623,6 +624,9 @@ class Experiment:
         self.mc_lost_path = None  # path to mc_lost binary; None disables MC iteration
         self.t_slide = 0.0  # physical thickness of cover glass slides [mm]
         self._mc_iterations = 0  # number of MC iterations used in last invert_rt() call
+        self._lost_history = None  # what the last pass found
+        self._lost_cautious = False  # only take small steps
+        self.lost_light_error = None  # "unreachable" or "not converged" if lost light is why a fit failed
         self.use_adaptive_grid = None  # None = auto-select by search mode
         self.adaptive_grid_tol = 0.05
         self.adaptive_grid_max_depth = 4
@@ -637,6 +641,16 @@ class Experiment:
         self._optimizer_evals = 0
         self._last_invert_status_valid = False
         self._debug_search_reported = False
+
+    @property
+    def flip_sample(self):
+        """True if the sample is turned over to measure transmission."""
+        return self.sample.flip_sample
+
+    @flip_sample.setter
+    def flip_sample(self, value):
+        """The sample needs to know because it calculates the transmission."""
+        self.sample.flip_sample = bool(value)
 
     def __str__(self):
         """Return basic details as a string for printing."""
@@ -1200,7 +1214,7 @@ class Experiment:
         tu = _as_scalar_float(tu, "Tu")
         m_t = _as_scalar_float(m_t, "M_T")
         ur1_lost = self.ur1_lost if include_lost else 0.0
-        uru_lost = self.uru_lost if include_lost else 0.0
+        uru_lost = self._uru_t_lost() if include_lost else 0.0
         ut1_lost = self.ut1_lost if include_lost else 0.0
         ur1_calc = max(ur1 - ru - ur1_lost, 0.0)
         uru_calc = max(uru - uru_lost, 0.0)
@@ -1224,7 +1238,7 @@ class Experiment:
         p_ss = r_first * ut1_calc
         p_cal = r_cal * gain_cal
 
-        show_no_lost = include_lost and self.uru_lost > 0
+        show_no_lost = include_lost and uru_lost > 0
         if show_no_lost:
             gain_none = _as_scalar_float(sphere.gain(uru, 0.0), "G_no_lost")
             p_none = p_ss + p_su
@@ -1271,11 +1285,13 @@ class Experiment:
                 ur1_actual = ur1
                 ut1_actual = ut1
                 uru_actual = uru
+                uru_t_actual = uru
                 utu_actual = utu
             else:
                 ur1_actual = ur1 - self.ur1_lost
                 ut1_actual = ut1 - self.ut1_lost
                 uru_actual = uru - self.uru_lost
+                uru_t_actual = uru - self._uru_t_lost()
                 utu_actual = utu - self.utu_lost
 
             if self.debug_level & DEBUG_EVERY_CALC:
@@ -1309,6 +1325,7 @@ class Experiment:
                     uru_calc,
                     ut1_calc,
                     utu_calc,
+                    uru_t=max(uru_t_actual, 0.0),
                     R_u=r_u,
                     T_u=t_u,
                     f_ru=self.fraction_of_rc_in_mr,
@@ -1327,7 +1344,7 @@ class Experiment:
                         self._debug_single_sphere_reflection(ur1, uru, r_u, m_r, include_lost)
 
                 if self.t_sphere is not None:
-                    m_t = self.t_sphere.MT(ut1_actual, uru_actual, T_u=t_u, f_u=self.fraction_of_tc_in_mt)
+                    m_t = self.t_sphere.MT(ut1_actual, uru_t_actual, T_u=t_u, f_u=self.fraction_of_tc_in_mt)
                     if debug_sphere and self.debug_level & DEBUG_SPHERE_GAIN:
                         self._debug_single_sphere_transmission(ur1, ut1, uru, r_u, t_u, m_t, include_lost)
 
@@ -1723,11 +1740,41 @@ class Experiment:
         print(".", end="", file=sys.stderr)
         sys.stderr.flush()
 
-    def _update_lost_light(self, a, b, g, n_photons_override=None):
-        """Call mc_lost binary once; apply damped update to lost fractions.
+    def _lost_light(self, a, b, g, n_photons=None):
+        """Return the light lost by a sample with these optical properties.
 
-        Uses the current sphere geometry and sample parameters to assemble the
-        mc_lost command.  Applies a damped update (factor 0.3) to avoid oscillation.
+        Returns:
+            (ur1_lost, ut1_lost, uru_lost, utu_lost, uru_t_lost) as in `iad_lost_light()`
+        """
+        s = self.sample
+        ports = [float(x.sample.d) for x in (self.r_sphere, self.t_sphere) if x is not None]
+        thickness = [float(self.t_slide if x is None else x) for x in (s.d_above, s.d_below)]
+        return iad_lost_light(
+            a=float(a),
+            b=float(b),
+            g=float(g),
+            n_sample=float(s.n),
+            n_slides=(float(s.n_above), float(s.n_below)),
+            d_ports=(ports[0], ports[-1]),
+            d_beam=float(self.d_beam),
+            t_sample=float(s.d),
+            t_slides=thickness,
+            b_slides=(float(s.b_above or 0), float(s.b_below or 0)),
+            cos_angle=float(s.nu_0),
+            flip_sample=self.flip_sample,
+            comparison=self.method in ("comparison", 1),
+            n_photons=int(self.n_photons if n_photons is None else n_photons),
+            seed=int(self._mc_lost_seed),
+            binary_path=self.mc_lost_path,
+        )
+
+    def _update_lost_light(self, a, b, g, n_photons_override=None):
+        """Improve the stored lost light once, as `MC_Update_Lost()` does in CWEB.
+
+        The losses depend on the optical properties and the optical properties depend on
+        the losses.  The first step replaces the losses with those found by `mc_lost`.
+        Afterwards the last two passes show how much of a change comes back, and
+        therefore how far away the answer is.  All the losses share one factor.
 
         Args:
             a: albedo from the most recent invert_scalar_rt() call
@@ -1736,103 +1783,116 @@ class Experiment:
             n_photons_override: if given, use this photon count instead of self.n_photons
 
         Returns:
-            Tuple of:
-              - maximum absolute change across all four lost fractions
-              - raw change in direct reflected lost light
-              - raw change in direct transmitted lost light
-              - raw change in diffuse reflected lost light
-              - raw change in diffuse transmitted lost light
+            Tuple of the largest difference between the losses that were stored and those
+            just found, and then the differences for UR1, UT1, URU, and UTU.
         """
-        n_sample = float(self.sample.n)
-        n_slide = float(self.sample.n_above) if self.sample.n_above != 1.0 else 1.0
-        t_sample = float(self.sample.d)
-        t_slide_val = float(self.sample.d_above) if self.sample.d_above is not None else float(self.t_slide)
+        n_photons = self.n_photons if n_photons_override is None else n_photons_override
+        found = np.array(self._lost_light(a, b, g, n_photons))
+        lost = np.array([self.ur1_lost, self.ut1_lost, self.uru_lost, self.utu_lost, self._uru_t_lost()], dtype=float)
+        change = found - lost
 
-        d_port_r = float(self.r_sphere.sample.d) if self.r_sphere is not None else 1000.0
-        d_port_t = float(self.t_sphere.sample.d) if self.t_sphere is not None else d_port_r
-
-        n_ph = int(n_photons_override) if n_photons_override is not None else int(self.n_photons)
-        seed = int(self._mc_lost_seed)
-        new_ur1, new_ut1, new_uru, new_utu = run_mc_lost(
-            a=float(a),
-            b=float(b),
-            g=float(g),
-            n_sample=n_sample,
-            n_slide=n_slide,
-            d_port_r=d_port_r,
-            d_port_t=d_port_t,
-            d_beam=float(self.d_beam),
-            t_sample=t_sample,
-            t_slide=t_slide_val,
-            n_photons=n_ph,
-            seed=seed,
-            method=self.method,
-            binary_path=self.mc_lost_path,
-        )
-        leg_photons = max(1, n_ph // 2)
-        launched_photons = leg_photons * (2 if str(self.method).lower() == "substitution" else 1)
-        self._mc_lost_seed = advance_photon_seed(seed, launched_photons)
+        last = self._lost_history
+        factor = 1.0
+        if last is not None:
+            factor = last["factor"]
+            curve = change - last["change"]
+            if n_photons == last["n_photons"] and np.any(curve != 0):
+                factor = np.clip(-np.dot(lost - last["lost"], curve) / np.dot(curve, curve), 0.3, 3.0)
+        if self._lost_cautious:
+            factor = 0.3
+        self._lost_history = {"factor": factor, "lost": lost, "change": change, "n_photons": n_photons}
 
         if self.debug_level & DEBUG_MC:
+            names = ("ur1_lost", "ut1_lost", "uru_lost", "utu_lost", "uru_t_lost")
             print(
-                "mc_lost input: "
-                f"a={a:.5f} b={b:.5f} g={g:.5f} "
-                f"n_sample={n_sample:.5f} n_slide={n_slide:.5f} "
-                f"d_port_r={d_port_r:.5f} d_port_t={d_port_t:.5f} "
-                f"d_beam={float(self.d_beam):.5f} t_sample={t_sample:.5f} "
-                f"t_slide={t_slide_val:.5f} n_photons={n_ph} "
-                f"seed={seed} method={self.method}",
+                f"  MC iter {self._mc_iterations + 1}: a={a:.5f} b={b:.5f} g={g:.5f} photons={n_photons} | "
+                + "  ".join(f"{name} {x:.5f}→{y:.5f}" for name, x, y in zip(names, lost, found)),
                 file=sys.stderr,
             )
 
-        if self.debug_level & DEBUG_MC:
-            print(
-                f"  MC iter {self._mc_iterations + 1}: "
-                f"a={a:.5f} b={b:.5f} g={g:.5f} | "
-                f"ur1_lost {self.ur1_lost:.5f}→{new_ur1:.5f}  "
-                f"ut1_lost {self.ut1_lost:.5f}→{new_ut1:.5f}  "
-                f"uru_lost {self.uru_lost:.5f}→{new_uru:.5f}  "
-                f"utu_lost {self.utu_lost:.5f}→{new_utu:.5f}",
-                file=sys.stderr,
-            )
+        self._set_losses(np.maximum(lost + factor * change, 0).tolist())
+        return float(np.max(np.abs(change))), *change[:4].tolist()
 
-        FACTOR = 0.3
-        diff_ur1 = new_ur1 - self.ur1_lost
-        diff_ut1 = new_ut1 - self.ut1_lost
-        diff_uru = new_uru - self.uru_lost
-        diff_utu = new_utu - self.utu_lost
+    def _uru_t_lost(self):
+        """Return the diffuse reflected light lost by the transmission sphere."""
+        return self.uru_lost if self.uru_t_lost is None else self.uru_t_lost
 
-        self.ur1_lost += FACTOR * diff_ur1
-        self.ut1_lost += FACTOR * diff_ut1
-        self.uru_lost += FACTOR * diff_uru
-        self.utu_lost += FACTOR * diff_utu
+    def _get_losses(self):
+        """Return all of the lost light so that it can be restored."""
+        return self.ur1_lost, self.ut1_lost, self.uru_lost, self.utu_lost, self.uru_t_lost
 
-        max_abs_diff = max(abs(diff_ur1), abs(diff_ut1), abs(diff_uru), abs(diff_utu))
-        return max_abs_diff, diff_ur1, diff_ut1, diff_uru, diff_utu
+    def _set_losses(self, losses):
+        """Restore lost light saved by `_get_losses()`."""
+        self.ur1_lost, self.ut1_lost, self.uru_lost, self.utu_lost, self.uru_t_lost = losses
+
+    def _out_of_reach(self):
+        """Return True if no sample could give these measurements with the current lost light.
+
+        A sample that absorbs nothing is as bright as possible.  Find the thickness that
+        gives the measured M_T.  The measurements are out of reach if that sample reflects
+        less than the measured M_R, and a thicker one would be needed to reflect more.
+        """
+        m_r = 0.0 if self.m_r is None else float(self.m_r)
+        m_t = 0.0 if self.m_t is None else float(self.m_t)
+        original = (self.sample.a, self.sample.b, self.debug_level)
+
+        def bright(b):
+            self.sample.a, self.sample.b = 1.0, b
+            return [float(x) for x in self.measured_rt()]
+
+        try:
+            self.debug_level = 0
+            if m_t > bright(1e-6)[1]:
+                return True
+            low, high = 1e-6, 1e4
+            for _ in range(40):
+                middle = np.sqrt(low * high)
+                if bright(middle)[1] > m_t:
+                    low = middle
+                else:
+                    high = middle
+            b = np.sqrt(low * high)
+            thinner, here, thicker = [bright(b * x)[0] for x in (0.9, 1.0, 1.1)]
+            return m_r > here and thicker > here > thinner
+        finally:
+            self.sample.a, self.sample.b, self.debug_level = original
 
     def _current_optical_coefficients(self):
         """Return the current `(mu_a, mu_s')` implied by the sample state."""
         return self.sample.mu_a(), self.sample.mu_sp()
 
+    def _photons_wanted(self, lost_change, n_photons):
+        """Return photons for the next pass, which is never fewer than in the last one."""
+        if self.n_photons < 0:  # time in milliseconds
+            return self.n_photons
+        if lost_change > 0.01:
+            wanted = max(self.n_photons // 10, 10_000)
+        elif lost_change > 0.001:
+            wanted = self.n_photons
+        else:
+            wanted = min(self.n_photons * 5, 10_000_000)
+        return max(wanted, n_photons)
+
     def _invert_scalar_with_mc(self):
-        """Run invert_scalar_rt() with optional MC lost light iteration.
+        """Run invert_scalar_rt() and include lost light when spheres are used.
 
-        When mc_lost_path is set and num_spheres > 0, repeatedly calls the
-        mc_lost binary to refine the four lost-light fractions until they
-        converge, then re-inverts with the final lost values.
+        This follows `iad_main.w`:
+          1. Invert without any lost light
+          2. Use `mc_lost` to improve the lost light
+          3. Invert again
+          4. Repeat until the losses, `mu_a`, and `mu_s'` stop changing
 
-        The algorithm mirrors iad_main.w:998-1078:
-          1. Invert ignoring lost light (ur1_lost etc. start at 0 or prior value)
-          2. MC estimate → damped update of lost fractions
-          3. Re-invert with updated lost fractions
-          4. Repeat until `mu_a` and `mu_s'` stop changing, with the same
-             direct-loss guard used by the C implementation
+        If the measurements cannot be matched after a large step, then go back to the last
+        fit that worked and use small steps.  If that fails too, then return the last fit
+        that worked with `found` set to False and the reason in `lost_light_error`.
 
         Returns:
             (a, b, g) — optical properties of the slab
         """
         self._mc_iterations = 0
-        self._mc_lost_seed = 12345678
+        self._lost_history = None
+        self._lost_cautious = False
+        self.lost_light_error = None
         a, b, g = self.invert_scalar_rt()
         self.first_pass_abg = (a, b, g)
 
@@ -1843,83 +1903,83 @@ class Experiment:
         if self.mc_lost_path is None or self.num_spheres == 0:
             return a, b, g
 
-        previous_delta = None  # per-axis |Δparam| from the last MC stage; None on first pass
-        _prev_diff_ur1 = None  # diff_ur1 from the previous iteration, for photon escalation
-        _mc_failed = False  # True if loop exited because AD failed to converge
+        if self._last_invert_status_valid and not self.found:
+            return a, b, g
 
-        for _ in range(self.max_mc_iterations):
+        previous_delta = None  # per-axis |Δparam| from the last MC stage; None on first pass
+        good = (a, b, g), self._get_losses()
+        lost_change = 1.0
+        n_photons = 0
+        no_absorption = 0  # passes in a row
+        tolerance = 1e-3 if self.n_photons < 0 else MC_LOST_TOLERANCE
+
+        while self._mc_iterations < self.max_mc_iterations:
             last_mu_a, last_mu_sp = self._current_optical_coefficients()
             if self.debug_level & (DEBUG_ITERATIONS | DEBUG_A_LITTLE):
                 print(
                     f"\n------------- Monte Carlo Iteration {self._mc_iterations + 1} -----------------",
                     file=sys.stderr,
                 )
-            if _prev_diff_ur1 is None or _prev_diff_ur1 > 0.01:
-                _n_ph_this = max(self.n_photons // 10, 10_000)
-            elif _prev_diff_ur1 > 0.001:
-                _n_ph_this = self.n_photons
-            else:
-                _n_ph_this = min(self.n_photons * 5, 10_000_000)
-            max_diff, diff_ur1, diff_ut1, _diff_uru, _diff_utu = self._update_lost_light(
-                a, b, g, n_photons_override=_n_ph_this
-            )
-            _prev_diff_ur1 = diff_ur1
+            n_photons = self._photons_wanted(lost_change, n_photons)
+            lost_change = max(abs(x) for x in self._update_lost_light(a, b, g, n_photons_override=n_photons))
+            still_changing = lost_change > tolerance
+
             # Build an adaptive initial simplex centred on the current solution.
             # Step sizes shrink proportionally to the previous iteration's parameter
             # movement, falling back to fixed defaults on the first MC stage.
             # Only applies to 2-D Nelder-Mead searches (find_ab / find_ag / find_bg).
-            if self.search in ("find_ab", "find_ag", "find_bg"):
-                simplex = _build_adaptive_simplex(self.search, (a, b, g), previous_delta)
-            else:
-                simplex = None
+            axes = {"find_ab": [0, 1], "find_ag": [0, 2], "find_bg": [1, 2]}.get(self.search)
+            simplex = None if axes is None else _build_adaptive_simplex(self.search, (a, b, g), previous_delta)
             self._debug(DEBUG_GRID_CALC, "warm-starting from previous (a,b,g) after lost-light update")
             self._mc_iterations += 1
-            a_new, b_new, g_new = self.invert_scalar_rt(hot_start=(a, b, g), initial_simplex=simplex)
-            # Record the per-axis movement for the next iteration's simplex sizing.
-            if self.search == "find_ab":
-                previous_delta = np.array([abs(a_new - a), abs(b_new - b)], dtype=float)
-            elif self.search == "find_ag":
-                previous_delta = np.array([abs(a_new - a), abs(g_new - g)], dtype=float)
-            elif self.search == "find_bg":
-                previous_delta = np.array([abs(b_new - b), abs(g_new - g)], dtype=float)
-            a, b, g = a_new, b_new, g_new
+            new = self.invert_scalar_rt(hot_start=(a, b, g), initial_simplex=simplex)
+            if axes is not None:
+                # Record the per-axis movement for the next iteration's simplex sizing.
+                previous_delta = np.array([abs(new[i] - (a, b, g)[i]) for i in axes], dtype=float)
+            a, b, g = new
             mu_a, mu_sp = self._current_optical_coefficients()
             self._debug_lost_light_row()
 
-            # Determine whether the direct lost-light terms are still moving.
-            # Must be computed before the convergence gate so both branches can use it.
-            too_much_lost = diff_ur1 > 0.001 or diff_ut1 > 0.001
+            failed = self._last_invert_status_valid and not self.found
+            if not failed:
+                good = (a, b, g), self._get_losses()
 
-            # If the AD inversion did not converge, stop immediately.
-            # More MC iterations will not fix a fundamentally non-convergent case.
-            if self._last_invert_status_valid and not self.found:
-                self._debug(DEBUG_ITERATIONS, "AD did not converge — stopping MC loop")
-                _mc_failed = True
+            # nothing is left to make up for more lost light when there is no absorption
+            no_absorption = no_absorption + 1 if still_changing and mu_a is not None and mu_a < 1e-6 else 0
+            hopeless = no_absorption >= 2 and self._out_of_reach()
+
+            if failed or hopeless:
+                if not self._lost_cautious:
+                    self._debug(DEBUG_ITERATIONS, "going back to take smaller steps")
+                    self._lost_cautious = True
+                    no_absorption = 0
+                    (a, b, g), losses = good
+                    self.sample.a, self.sample.b, self.sample.g = a, b, g
+                    self._set_losses(losses)
+                    continue
+
+                self._debug(DEBUG_ITERATIONS, "AD did not converge, stopping MC loop")
+                self.lost_light_error = "unreachable" if hopeless or self._out_of_reach() else "not converged"
+                self.found = False
+                a, b, g = good[0]
+                self.sample.a, self.sample.b, self.sample.g = a, b, g
                 break
 
-            if mu_a is None or mu_sp is None or last_mu_a is None or last_mu_sp is None:
-                if max_diff < self.MC_tolerance:
-                    self._debug(DEBUG_ITERATIONS, "found!")
-                    break
-                continue
+            if None not in (mu_a, mu_sp, last_mu_a, last_mu_sp):
+                if abs(last_mu_a - mu_a) > self.MC_tolerance:
+                    self._debug(DEBUG_ITERATIONS, "Repeat MC because mua is still changing")
+                    continue
 
-            if abs(last_mu_a - mu_a) > self.MC_tolerance:
-                self._debug(DEBUG_ITERATIONS, "Repeat MC because mua is still changing")
-                continue
+                if abs(last_mu_sp - mu_sp) > self.MC_tolerance:
+                    self._debug(DEBUG_ITERATIONS, "Repeat MC because musp is still changing")
+                    continue
 
-            if abs(last_mu_sp - mu_sp) > self.MC_tolerance:
-                self._debug(DEBUG_ITERATIONS, "Repeat MC because musp is still changing")
-                continue
-
-            if too_much_lost:
-                self._debug(DEBUG_ITERATIONS, "Repeat MC because mua and musp are still changing")
+            if still_changing:
+                self._debug(DEBUG_ITERATIONS, "Repeat MC because the lost light is still changing")
                 continue
 
             self._debug(DEBUG_ITERATIONS, "found!")
             break
-
-        if _mc_failed:
-            self.found = False
 
         return a, b, g
 

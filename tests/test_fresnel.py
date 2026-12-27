@@ -414,6 +414,26 @@ class AbsorbingGlass(unittest.TestCase):
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
 
+class SlideBelowSampleIndex(unittest.TestCase):
+    """Slides that have a smaller index of refraction than the sample."""
+
+    def test_total_reflection(self):
+        """Light that cannot enter the slide is reflected once, not twice."""
+        nu = np.array([0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 1.0])
+        r, t = iad.absorbing_glass_RT(1.6, 1.515, 1.0, nu, 0.0)
+        np.testing.assert_allclose(r + t, 1)
+        np.testing.assert_allclose(r, iad.glass(1.6, 1.515, 1.0, nu))
+        r, t = iad.absorbing_glass_RT(1.6, 1.515, 1.0, nu, 0.1)
+        self.assertTrue(np.all(r + t <= 1 + 1e-12))
+
+    def test_total_light(self):
+        """The Monte Carlo program mc_lost gives 0.2138 and 0.4937 with 800,000 photons."""
+        s = iad.Sample(a=0.9, b=1, g=0, n=1.6, n_above=1.515, n_below=1.515, quad_pts=16)
+        ur1, ut1, _, _ = s.rt()
+        self.assertAlmostEqual(ur1, 0.2138, delta=0.001)
+        self.assertAlmostEqual(ut1, 0.4937, delta=0.001)
+
+
 class Specular(unittest.TestCase):
     """Tests for unscattered light."""
 
