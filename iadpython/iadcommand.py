@@ -627,7 +627,10 @@ def _configure_mc_lost(exp):
 
     exp.mc_lost_path = _discover_mc_lost_binary()
     if exp.mc_lost_path is None:
-        raise RuntimeError("mc_lost binary not found. Build it with: cd iad && make mc_lost")
+        raise RuntimeError(
+            "mc_lost binary not found. Build it with: cd iad && make mc_lost.  "
+            "Use -M 0 to ignore light lost out the sides."
+        )
 
 
 def _point_value(value, index=None):

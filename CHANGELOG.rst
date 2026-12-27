@@ -60,6 +60,8 @@ Changelog for ``iadpython`` package
 * ``iadc`` needs version 4 of ``libiad``, and raises ``ImportError`` instead of exiting when it is missing
 * ``iadc.Experiment.invert`` raises ``RuntimeError`` when it fails, and uses the slide thicknesses and excluded light
 * look for ``mc_lost`` and ``libiad`` in the ``iad`` repository next to this one, or in ``IAD_REPO``
+* use ``mc_lost`` and ``libiad`` from the ``iadpython-clib`` package if it is installed.  ``make clib`` in ``iad`` creates it
+* ``iadc`` refuses a ``libiad`` with different structures, which could give wrong answers
 * fix ``iadplus`` and ``iadsum`` after a plain install, by adding ``nbformat`` as a dependency
 * add ``agrid``, ``double``, ``mc_lost``, ``port``, ``rxt``, and ``txt`` to the API documentation
 * use underscores instead of hyphens in the names of all notebooks, images, and test files

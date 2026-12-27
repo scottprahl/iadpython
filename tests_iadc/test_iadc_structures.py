@@ -2,6 +2,7 @@
 """Tests that the structures and classes in iadc match the installed libiad."""
 
 import ctypes
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -21,6 +22,35 @@ def test_measure_type_matches_c():
     assert (measure.lost_t.direct, measure.lost_t.diffuse) == (0, 0)
     assert measure.utu_lost == 0
     assert (measure.d_sphere_r, measure.d_sphere_t) == (203.2, 203.2)
+
+
+def test_a_library_that_does_not_match_is_refused(monkeypatch):
+    """The sizes of the structures must be the same in C and Python."""
+    iadc._check_structures(iadc.libiad, "libiad")
+
+    # any library without the sizes, as in earlier versions of libiad
+    with pytest.raises(ImportError, match="does not match"):
+        iadc._check_structures(ctypes.CDLL(None), "old")
+
+    monkeypatch.setattr(iadc, "InvertType", iadc.MeasureType)
+    with pytest.raises(ImportError, match="does not match"):
+        iadc._check_structures(iadc.libiad, "libiad")
+
+
+def test_order_of_libraries(monkeypatch, tmp_path):
+    """The repository is used before the installed package, and that before other copies."""
+    package = SimpleNamespace(libiad=lambda: "packaged")
+    monkeypatch.setattr(iadc, "compiled_package", lambda: package)
+    monkeypatch.setattr(iadc.ctypes.util, "find_library", lambda name: "system")
+    monkeypatch.delenv("IADPYTHON_LIBIAD", raising=False)
+    monkeypatch.setenv("IAD_REPO", str(tmp_path))
+    assert list(iadc._libiad_candidates()) == ["packaged", "system", "system"]
+
+    (tmp_path / "libiad.so").touch()
+    assert next(iadc._libiad_candidates()) == str(tmp_path.resolve() / "libiad.so")
+
+    monkeypatch.setenv("IADPYTHON_LIBIAD", "chosen")
+    assert next(iadc._libiad_candidates()) == "chosen"
 
 
 def test_structures_fit():

@@ -9,7 +9,8 @@ built before use::
     cd iad && make mc_lost
 
 It is found if that repository is next to the iadpython repository, if the environment
-variable ``IAD_REPO`` gives its location, or if ``mc_lost`` is on the ``PATH``.
+variable ``IAD_REPO`` gives its location, if the package ``iadpython-clib`` with the compiled
+C code is installed, or if ``mc_lost`` is on the ``PATH``.
 
 The ``mc_lost`` program simulates photon transport through a slab and integrating
 sphere ports using Monte Carlo to determine how much light escapes without being
@@ -36,6 +37,7 @@ Typical usage::
     ur1_lost, ut1_lost, uru_lost, utu_lost = lost
 """
 
+import importlib
 import os
 import pathlib
 import shlex
@@ -60,13 +62,27 @@ def iad_repository():
     return pathlib.Path(__file__).resolve().parents[2] / "iad"
 
 
+def compiled_package():
+    """Return the ``iadpython_clib`` package, or None if it is not installed.
+
+    It has compiled copies of ``libiad`` and ``mc_lost``.  Use ``make clib`` in the C version of iad
+    to create it.
+    """
+    try:
+        return importlib.import_module("iadpython_clib")
+    except ImportError:
+        return None
+
+
 def find_mc_lost():
     """Return the path to the ``mc_lost`` binary, or None if it cannot be found."""
     repo = iad_repository()
     for candidate in (repo / "mc_lost", repo / "src" / "mc_lost"):
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
-    return shutil.which("mc_lost")
+    package = compiled_package()
+    binary = None if package is None else package.mc_lost()
+    return binary or shutil.which("mc_lost")
 
 
 def advance_photon_seed(seed, photon_count):

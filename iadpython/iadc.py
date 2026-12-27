@@ -21,7 +21,7 @@ import ctypes
 import ctypes.util
 import numpy as np
 
-from iadpython.mc_lost import iad_repository
+from iadpython.mc_lost import compiled_package, iad_repository
 
 __all__ = (
     "basic_rt",
@@ -60,6 +60,10 @@ def _libiad_candidates():
             if (directory / name).exists():
                 yield str(directory / name)
 
+    package = compiled_package()
+    if package is not None and package.libiad():
+        yield package.libiad()
+
     for name in ("iad", "libiad"):
         found = ctypes.util.find_library(name)
         if found:
@@ -67,11 +71,7 @@ def _libiad_candidates():
 
 
 def _load_libiad():
-    """Return the path to libiad and the loaded library.
-
-    The structures below match libiad 4.  Earlier versions arrange them differently, and
-    would give wrong answers instead of an error.
-    """
+    """Return the path to libiad and the loaded library."""
     path = next(iter(_libiad_candidates()), None)
     if path is None:
         raise ImportError(
@@ -217,6 +217,26 @@ class InvertType(ctypes.Structure):
         ("auto_search", ctypes.c_int),
         ("extra", ctypes.c_int),
     )
+
+
+def _check_structures(library, path):
+    """Raise ImportError unless the structures above are the same size as those in libiad.
+
+    A library with different structures would give wrong answers instead of an error.
+    """
+    expected = [ctypes.sizeof(x) for x in (ADSlabType, ADMethodType, MeasureType, InvertType)]
+    try:
+        found = list((ctypes.c_int * 4).in_dll(library, "Struct_Sizes"))
+    except ValueError:
+        found = None
+    if found != expected:
+        raise ImportError(
+            f"The library {path} does not match this version of iadpython.  Update "
+            "https://github.com/scottprahl/iad, run 'make lib' in it, and remove old copies of libiad."
+        )
+
+
+_check_structures(libiad, libiad_path)
 
 
 libiad.ez_RT.argtypes = (
