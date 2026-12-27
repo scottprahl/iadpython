@@ -55,6 +55,7 @@ class InputError(Enum):
     LOST_LIGHT_OUT_OF_REACH = 11
     CONSTRAINTS_DISAGREE = 12
     NOT_ENOUGH_KNOWN = 13
+    BAD_SPHERE = 14
 
 
 def print_error_legend():
@@ -74,6 +75,7 @@ def print_error_legend():
     print("   L  ==> Lost light puts data out of reach")
     print("   C  ==> Constraints disagree")
     print("   N  ==> Not enough is known")
+    print("   ?  ==> Sphere description is wrong")
     print("   +  ==> Did not converge\n")
     sys.exit(0)
 
@@ -609,8 +611,9 @@ def _filter_experiment_by_wavelength(exp, limits):
         sphere = getattr(filtered, sphere_name)
         if sphere is None:
             continue
-        sphere.r_wall = _slice_if_matching_length(sphere.r_wall, mask)
-        sphere.r_std = _slice_if_matching_length(sphere.r_std, mask)
+        sphere.set_unchecked(
+            _slice_if_matching_length(sphere.r_wall, mask), _slice_if_matching_length(sphere.r_std, mask)
+        )
 
     return filtered
 
@@ -709,6 +712,8 @@ def add_experiment_constraints(exp, args):
     def cli_sphere_to_object(values, refl):
         """Convert `-1`/`-2` CLI sphere values to a Sphere object."""
         sphere_d, sample_d, entrance_d, detector_d, wall_r = values
+        if not 0 <= wall_r <= 1:
+            raise argparse.ArgumentTypeError(f"Commandline: sphere wall reflectance {wall_r:g} is not between 0 and 1")
         sphere = iadpython.Sphere(
             sphere_d,
             sample_d,
@@ -768,7 +773,7 @@ def add_experiment_constraints(exp, args):
         # both measurements when one sphere is used at a time
         if exp.t_sphere is not None:
             if np.ndim(exp.num_spheres) > 0:
-                exp.t_sphere.r_wall = np.where(exp.num_spheres == 1, args.w, exp.t_sphere.r_wall)
+                exp.t_sphere.set_unchecked(r_wall=np.where(exp.num_spheres == 1, args.w, exp.t_sphere.r_wall))
             elif exp.num_spheres == 1:
                 exp.t_sphere.r_wall = args.w
 
@@ -1207,6 +1212,12 @@ def _minimum_mr_mt(exp):
         exp.debug_level = original_debug
 
 
+def _sphere_is_bad(exp):
+    """Return True when the description of a sphere is impossible."""
+    spheres = (exp.r_sphere, exp.t_sphere) if exp.num_spheres else ()
+    return any(sphere is not None and not sphere.is_possible() for sphere in spheres)
+
+
 def _ports_are_bad(exp):
     """Return True when the beam or the ports are impossible, as in CWEB `measure_OK()`."""
     if exp.num_spheres == 0 or exp.r_sphere is None or exp.t_sphere is None:
@@ -1237,7 +1248,7 @@ def _cannot_be_inverted(exp):
     for measurement in (exp.m_r, exp.m_t, exp.m_u):
         if measurement is not None and not 0 <= measurement <= 1:
             return True
-    return _too_much_light(exp) or _ports_are_bad(exp)
+    return _too_much_light(exp) or _sphere_is_bad(exp) or _ports_are_bad(exp)
 
 
 def _debug_input_error(exp):
@@ -1268,6 +1279,8 @@ def _debug_input_error(exp):
         return InputError.MU_TOO_SMALL
     if 0 < m_t < m_u:
         return InputError.MU_TOO_BIG
+    if _sphere_is_bad(exp):
+        return InputError.BAD_SPHERE
     if _ports_are_bad(exp):
         return InputError.BAD_PORTS
     return _search_error(exp)
@@ -1317,6 +1330,10 @@ def _print_long_error(err):
         print("Failed Search, the constraints contradict each other", file=sys.stderr)
     if err == InputError.NOT_ENOUGH_KNOWN:
         print("Failed Search, too little is known", file=sys.stderr)
+    if err == InputError.BAD_SPHERE:
+        print(
+            "Failed Search, a sphere has a port that is too big or a reflectance not between 0 and 1", file=sys.stderr
+        )
     if err == InputError.NO_ERROR:
         print("Successful Search", file=sys.stderr)
     print(file=sys.stderr)
@@ -1330,7 +1347,8 @@ def print_debug_search_status(exp):
 
 def _result_input_error(exp):
     """Return and store the one-character result status for an inversion."""
-    if getattr(exp, "debug_level", 0) and not exp.debug_level & iadpython.DEBUG_A_LITTLE:
+    debugging = getattr(exp, "debug_level", 0) and not exp.debug_level & iadpython.DEBUG_A_LITTLE
+    if debugging and not _cannot_be_inverted(exp):
         err = _search_error(exp)
     else:
         err = _debug_input_error(exp)
@@ -1383,8 +1401,7 @@ def _point_experiment(exp, index=None):
         source = getattr(exp, sphere_name)
         if sphere is None or source is None:
             continue
-        sphere.r_wall = _point_value(source.r_wall, index)
-        sphere.r_std = _point_value(source.r_std, index)
+        sphere.set_unchecked(_point_value(source.r_wall, index), _point_value(source.r_std, index))
 
     row_nu_0 = getattr(exp, "_row_nu_0", None)
     if row_nu_0 is not None:

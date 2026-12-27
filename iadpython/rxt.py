@@ -143,19 +143,19 @@ def fill_in_data_fixed(exp, data_in_columns):
     if exp.num_measures >= 3:
         exp.m_u = data_in_columns[:, col + 2]
     if exp.num_measures >= 4:
-        exp.r_sphere.r_wall = data_in_columns[:, col + 3]
+        exp.r_sphere.set_unchecked(r_wall=data_in_columns[:, col + 3])
     if exp.num_measures >= 5:
-        exp.t_sphere.r_wall = data_in_columns[:, col + 4]
+        exp.t_sphere.set_unchecked(r_wall=data_in_columns[:, col + 4])
     if exp.num_measures >= 6:
-        exp.r_sphere.r_std = data_in_columns[:, col + 5]
+        exp.r_sphere.set_unchecked(r_std=data_in_columns[:, col + 5])
     if exp.num_measures >= 7:
-        exp.t_sphere.r_std = data_in_columns[:, col + 6]
+        exp.t_sphere.set_unchecked(r_std=data_in_columns[:, col + 6])
     if exp.num_measures > 7:
         raise ValueError("unimplemented")
 
 
 # A column has the same limits as the command-line option with the same letter.  The measurements
-# and the reflectances of the wall and the standards are tested elsewhere.
+# and the reflectances of the wall and the standards only affect one row and are tested later.
 _COLUMN_LIMITS = {
     **dict.fromkeys("acCf", (0, 1, 0)),
     **dict.fromkeys("AbBdDeEFj", (0, np.inf, 0)),
@@ -234,7 +234,7 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
         elif letter == "r":
             exp.m_r = data_in_columns[:, col]
         elif letter == "R":
-            exp.r_sphere.r_std = data_in_columns[:, col]
+            exp.r_sphere.set_unchecked(r_std=data_in_columns[:, col])
         elif letter == "M":
             exp.max_mc_iterations = data_in_columns[:, col].astype(int)
         elif letter == "q":
@@ -242,15 +242,15 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
         elif letter == "S":
             exp.num_spheres = data_in_columns[:, col].astype(int)
         elif letter == "T":
-            exp.t_sphere.r_std = data_in_columns[:, col]
+            exp.t_sphere.set_unchecked(r_std=data_in_columns[:, col])
         elif letter == "u":
             exp.m_u = data_in_columns[:, col]
         elif letter == "w":
-            exp.r_sphere.r_wall = data_in_columns[:, col]
+            exp.r_sphere.set_unchecked(r_wall=data_in_columns[:, col])
             if "W" not in column_letters_str:
-                exp.t_sphere.r_wall = data_in_columns[:, col]
+                exp.t_sphere.set_unchecked(r_wall=data_in_columns[:, col])
         elif letter == "W":
-            exp.t_sphere.r_wall = data_in_columns[:, col]
+            exp.t_sphere.set_unchecked(r_wall=data_in_columns[:, col])
         else:
             raise ValueError('unimplemented column type "%s"' % letter)
 

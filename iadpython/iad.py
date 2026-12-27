@@ -749,6 +749,11 @@ class Experiment:
             if self.m_u < 0 or self.m_u > 1:
                 raise ValueError("Invalid unscattered trans. %.4f." % self.m_u + between)
 
+        if self.num_spheres:
+            for sphere in (self.r_sphere, self.t_sphere):
+                if sphere is not None and not sphere.reflectances_are_possible():
+                    raise ValueError("Invalid reflectance of a sphere wall, detector, or standard." + between)
+
     def useful_measurements(self):
         """Count the number of useful measurements."""
         self.num_measurements = 0
@@ -1234,8 +1239,7 @@ class Experiment:
             source = getattr(self, sphere_name)
             if sphere is None or source is None:
                 continue
-            sphere.r_wall = _point_value(source.r_wall, index)
-            sphere.r_std = _point_value(source.r_std, index)
+            sphere.set_unchecked(_point_value(source.r_wall, index), _point_value(source.r_std, index))
 
         row_nu_0 = getattr(self, "_row_nu_0", None)
         if row_nu_0 is not None:

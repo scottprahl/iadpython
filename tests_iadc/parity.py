@@ -249,6 +249,32 @@ def test_iteration_column_is_like_option(tmp_path):
     check_column("M", (0, 19), [], tmp_path, 0.01)
 
 
+GOOD_SPHERE = "100,20,13,2,0.95"
+
+
+@pytest.mark.parametrize("bad", ["20,19,5,1,0.95", "20,5,19,1,0.95", "20,5,5,19,0.95", "20,17.4,5,1,0.95"])
+@pytest.mark.parametrize(
+    "spheres", ["-S 0 -1 {0} -2 {1}", "-S 1 -1 {0} -2 {1}", "-S 1 -1 {1} -2 {0}", "-S 2 -1 {0} -2 {1}"]
+)
+@pytest.mark.parametrize("debug", ["", " -x 4"])
+def test_big_port(bad, spheres, debug, tmp_path):
+    """A port that is too big for its sphere is refused if the sphere is used."""
+    options = ("-V 0 -M 0 -r 0.3 -t 0.1 -B 2 " + spheres.format(bad, GOOD_SPHERE) + debug).split()
+    marks = [results(command, options, tmp_path)[0][1] for command in PROGRAMS]
+    assert marks == (["*", "*"] if "-S 0" in spheres else ["?", "?"])
+
+
+@pytest.mark.parametrize("letter", "wWRT")
+@pytest.mark.parametrize("spheres", "012")
+def test_bad_reflectance_in_column(letter, spheres, tmp_path):
+    """A bad reflectance spoils one row and not the entire file."""
+    write_data(tmp_path, ["r", "t", letter], [[0.3, 0.1, value] for value in (0.9, 1.2, -0.1, 0.95)])
+    options = ["-V", "0", "-M", "0", "-S", spheres, "-o", "out.txt", "data.rxt"]
+    for command in PROGRAMS:
+        marks = [mark for _, mark in results(command, options, tmp_path)]
+        assert marks == (["*"] * 4 if spheres == "0" else ["*", "?", "?", "*"]), command[0]
+
+
 @pytest.mark.parametrize("letters", ["Ad", "dA", "Fd", "dF", "jd", "dj"])
 def test_order_of_columns(letters, tmp_path):
     """The thickness may come before or after a coefficient."""

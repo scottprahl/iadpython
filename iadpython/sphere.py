@@ -479,6 +479,30 @@ class Sphere:
             raise ValueError("Reflectivity of wall must be between 0 and 1")
         self._r_wall = value
 
+    def set_unchecked(self, r_wall=None, r_std=None):
+        """Change reflectances without testing them.
+
+        One bad value in a column should not stop an entire data file, so the rows
+        are tested one at a time with `is_possible()`.
+        """
+        if r_wall is not None:
+            self._r_wall = r_wall
+        if r_std is not None:
+            self._r_std = r_std
+            self.gain_cal = self.gain(r_std)
+
+    def reflectances_are_possible(self):
+        """Return True when the wall, detector, and standard reflect between 0 and 100%."""
+        return all(0 <= r <= 1 for r in (self.r_wall, self.detector.uru, self.r_std))
+
+    def is_possible(self):
+        """Return True when the sphere has the same limits as in CWEB `measure_OK()`.
+
+        The equations for a sphere need each port to be less than 20% of its area.
+        """
+        ports = (self.sample, self.detector, self.third)
+        return self.reflectances_are_possible() and all(0 <= port.a < 0.2 for port in ports)
+
     def uniform(self):
         """
         Generate a point uniformly distributed on the surface of a sphere.

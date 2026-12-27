@@ -18,6 +18,8 @@ Changelog for ``iadpython`` package
 * ``-w`` is used for both ``M_R`` and ``M_T`` when one sphere is used at a time, unless ``-W`` is given
 * ``-R`` changes only the standard for ``M_R``, and ``-T`` only the one for ``M_T``, like the ``R`` and ``T`` columns
 * a slide with no thickness (``-D 0`` or a ``D`` column) does not reflect light, as in ``iad``
+* ``iadp`` marks a row ``?`` when a sphere is impossible, as in ``iad``.  A port that was 20% or more of the area of its sphere was accepted, and one bad wall or standard reflectance in a column stopped the entire file
+* a row that is refused has the same mark when debugging (``-x``)
 * say which line of a data file has a missing value, an extra value, or something that is not a number
 * add ``make parity`` to compare ``iadp`` with ``iad`` on the same measurements
 * fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``
