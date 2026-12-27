@@ -154,12 +154,42 @@ def fill_in_data_fixed(exp, data_in_columns):
         raise ValueError("unimplemented")
 
 
+# A column has the same limits as the command-line option with the same letter.  The measurements
+# and the reflectances of the wall and the standards are tested elsewhere.
+_COLUMN_LIMITS = {
+    **dict.fromkeys("acCf", (0, 1, 0)),
+    **dict.fromkeys("AbBdDeEFj", (0, np.inf, 0)),
+    "g": (-1, 1, 0),
+    "H": (0, 3, 1),
+    "i": (0, 90, 0),
+    "M": (0, 50, 1),
+    **dict.fromkeys("nN", (0.1, 10, 0)),
+    "q": (4, np.inf, 4),
+    "S": (0, 2, 1),
+}
+
+
+def _check_column(letter, values):
+    """Raise an error if a value in a column is not allowed by the option with the same letter."""
+    if letter not in _COLUMN_LIMITS:
+        return
+    low, high, step = _COLUMN_LIMITS[letter]
+    bad = (values < low) | (values > high)
+    if step:
+        bad |= values % step != 0
+    if np.any(bad):
+        rule = f"at least {low:g}" if high == np.inf else f"from {low:g} to {high:g}"
+        if step:
+            rule += " and a whole number" if step == 1 else f" and a multiple of {step}"
+        raise ValueError(f"column '{letter}' of the input file has {values[bad][0]:g}, but it must be {rule}")
+
+
 def fill_in_data_variable(exp, data_in_columns, column_letters_str):
     """Read data and interpret according to column_letters_str."""
     for col, letter in enumerate(column_letters_str):
+        _check_column(letter, data_in_columns[:, col])
         if letter == "A":
             exp.default_mua = data_in_columns[:, col]
-            exp.default_ba = exp.default_mua * exp.sample.d
         elif letter == "a":
             exp.default_a = data_in_columns[:, col]
         elif letter == "b":
@@ -179,21 +209,23 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
             exp.sample.b_above = data_in_columns[:, col]
             exp.sample.b_below = data_in_columns[:, col]
         elif letter == "e":
-            exp.error = data_in_columns[:, col]
+            exp.tolerance = data_in_columns[:, col]
+        elif letter == "f":
+            exp.f_r = data_in_columns[:, col]
         elif letter == "g":
-            exp.default_g = data_in_columns[:, col]
+            exp.default_g = np.clip(data_in_columns[:, col], -0.999999, 0.999999)  # as -g does
+        elif letter == "H":
+            exp._row_baffles = data_in_columns[:, col].astype(int)  # pylint: disable=protected-access
         elif letter == "i":
-            angle = data_in_columns[:, col]
-            if np.any(angle < 0) or np.any(angle > 90):
-                raise ValueError("incident angles must be between 0 and 90 degrees")
-            exp._row_nu_0 = np.cos(np.radians(angle))  # pylint: disable=protected-access
+            exp._row_nu_0 = np.cos(np.radians(data_in_columns[:, col]))  # pylint: disable=protected-access
+        elif letter == "j":
+            exp.default_musp = data_in_columns[:, col]
         elif letter == "t":
             exp.m_t = data_in_columns[:, col]
         elif letter == "L":
             exp.lambda0 = data_in_columns[:, col]
         elif letter == "F":
             exp.default_mus = data_in_columns[:, col]
-            exp.default_bs = exp.default_mus * exp.sample.d
         elif letter == "n":
             exp.sample.n = data_in_columns[:, col]
         elif letter == "N":
@@ -204,11 +236,11 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
         elif letter == "R":
             exp.r_sphere.r_std = data_in_columns[:, col]
         elif letter == "M":
-            # another name for the number of spheres
-            if "S" not in column_letters_str:
-                exp.num_spheres = data_in_columns[:, col]
+            exp.max_mc_iterations = data_in_columns[:, col].astype(int)
+        elif letter == "q":
+            exp._row_quad_pts = data_in_columns[:, col].astype(int)  # pylint: disable=protected-access
         elif letter == "S":
-            exp.num_spheres = data_in_columns[:, col]
+            exp.num_spheres = data_in_columns[:, col].astype(int)
         elif letter == "T":
             exp.t_sphere.r_std = data_in_columns[:, col]
         elif letter == "u":
@@ -221,6 +253,9 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
             exp.t_sphere.r_wall = data_in_columns[:, col]
         else:
             raise ValueError('unimplemented column type "%s"' % letter)
+
+    # last because the thickness may be in a later column
+    exp.scale_constraints()
 
 
 def _parse_iad_options_from_comments(filename):
@@ -340,7 +375,7 @@ def read_rxt(filename):
     if "fraction_of_rc_in_mr" in iad_opts:
         if "c" not in column_letters_str:
             exp.fraction_of_rc_in_mr = iad_opts["fraction_of_rc_in_mr"]
-    if "H" in iad_opts:
+    if "H" in iad_opts and "H" not in column_letters_str:
         h_val = iad_opts["H"]
         if exp.r_sphere is not None:
             exp.r_sphere.baffle = h_val in (1, 3)

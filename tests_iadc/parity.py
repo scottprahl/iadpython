@@ -53,6 +53,7 @@ OPTIONS = [
     SLIDES + " -S 0 -i 40",
     SLIDES + " -S 0 -E 0.05",
     SLIDES + " -S 0 -G t -E 0.05",
+    SLIDES.replace("-D 1", "-D 0") + " -S 0",
     SAMPLE + " -S 0 -A 0.05",
     SAMPLE + " -S 0 -F 0.5",
     "-V 1 -r 0.223 -t 0 -S 0",
@@ -94,6 +95,8 @@ OPTIONS = [
     SAMPLE + ONE + " -X",
     SAMPLE + ONE + " -f 0.1",
     SAMPLE + ONE + " -R 0.95 -T 0.97",
+    SAMPLE + ONE + " -R 0.8",
+    SAMPLE + ONE + " -T 0.8",
     SAMPLE + ONE + " -i 40",
     SAMPLE + TWO,
     SLIDES + TWO + " -G t",
@@ -198,6 +201,66 @@ def test_options(options, tmp_path):
 def test_options_with_lost_light(options, tmp_path):
     """Command-line options with lost light."""
     compare(options.split(), options.split(), tmp_path, 0.01)
+
+
+# two values for each column that has an option
+COLUMNS = {
+    "a": (0.8, 0.9), "A": (0.05, 0.1), "b": (3, 4), "B": (4, 6), "c": (0, 0.5), "C": (0.5, 1), "d": (1, 3),
+    "D": (0, 2), "e": (0.1,), "E": (0.02, 0.1), "f": (0.1, 0.3), "F": (0.5, 1), "g": (0.5, 1), "H": (0, 1),
+    "i": (30, 60), "j": (0.5, 1), "n": (1.3, 1.5), "N": (1.4, 1.6), "q": (4, 24), "r": (0.2, 0.3), "R": (0.8, 0.95),
+    "S": (0, 1), "t": (0.1, 0.3), "T": (0.8, 0.95), "u": (0.01, 0.02), "w": (0.9, 0.98), "W": (0.9, 0.98),
+}  # fmt: skip
+COLUMN_HEADER = "IAD1 1.4 1.5 2 1 5 0.99 1  100 20 13 2 0.95  100 20 13 2 0.95\n"
+PROGRAMS = ([str(IAD_REPO / "iad")], IADP)
+
+
+def write_data(folder, letters, rows):
+    """Write a data file with these columns."""
+    lines = [" ".join(str(value) for value in row) for row in (letters, *rows)]
+    (folder / "data.rxt").write_text(COLUMN_HEADER + "\n".join(lines) + "\n", encoding="utf-8")
+
+
+def check_column(letter, values, options, folder, tolerance):
+    """Fail unless a column and the option do the same thing in both programs."""
+    others = {name: value for name, value in (("r", 0.3), ("t", 0.2)) if name != letter}
+    end = [*options, "-V", "0", "-o", "out.txt", "data.rxt"]
+    write_data(folder, [*others, letter], [[*others.values(), value] for value in values])
+    if letter != "e":
+        # the two programs stop at different places when the tolerance is large
+        compare(end, end, folder, tolerance, len(values))
+    in_columns = [results(command, end, folder) for command in PROGRAMS]
+
+    write_data(folder, others, [others.values()])
+    for command, rows in zip(PROGRAMS, in_columns):
+        for value, (expected, expected_mark) in zip(values, rows):
+            ((numbers, mark),) = results(command, [f"-{letter}", str(value), *end], folder)
+            assert mark == expected_mark, f"-{letter} {value} with {command[0]}"
+            assert numbers == pytest.approx(expected, rel=tolerance, abs=0.0002), f"-{letter} {value} with {command[0]}"
+
+
+@pytest.mark.parametrize("letter", COLUMNS)
+def test_column_is_like_option(letter, tmp_path):
+    """A column does the same as the option with the same letter."""
+    check_column(letter, COLUMNS[letter], ["-M", "0"], tmp_path, 0.002)
+
+
+def test_iteration_column_is_like_option(tmp_path):
+    """The `M` column limits the lost-light iterations."""
+    check_column("M", (0, 19), [], tmp_path, 0.01)
+
+
+@pytest.mark.parametrize("letters", ["Ad", "dA", "Fd", "dF", "jd", "dj"])
+def test_order_of_columns(letters, tmp_path):
+    """The thickness may come before or after a coefficient."""
+    value = {"d": 3, "A": 0.05, "F": 1, "j": 1}
+    end = ["-M", "0", "-V", "0", "-o", "out.txt", "data.rxt"]
+    write_data(tmp_path, ["r", "t", *letters], [[0.3, 0.2, *(value[letter] for letter in letters)]])
+    compare(end, end, tmp_path, 0.002)
+    ((expected, _),) = results(IADP, end, tmp_path)
+    name = letters.replace("d", "")
+    write_data(tmp_path, "rt", [[0.3, 0.2]])
+    ((numbers, _),) = results(IADP, ["-d", "3", f"-{name}", str(value[name]), *end], tmp_path)
+    assert numbers == pytest.approx(expected, rel=0.002, abs=0.0002)
 
 
 def forward(command, options):

@@ -376,7 +376,7 @@ arg_specs = [
     {
         "flags": ["-R"],
         "type": validator_01,
-        "help": "Actual reflectance for 100%% measurement",
+        "help": "Actual reflectance for 100%% measurement (only for M_R)",
     },
     {"flags": ["-s"], "type": validator_search_code, "help": "Search override"},
     {
@@ -389,7 +389,7 @@ arg_specs = [
     {
         "flags": ["-T"],
         "type": validator_01,
-        "help": "Actual transmission for 100%% measurement",
+        "help": "Actual transmission for 100%% measurement (only for M_T)",
     },
     {
         "flags": ["-u"],
@@ -410,7 +410,7 @@ arg_specs = [
         "choices": [0, 1, 2],
         "help": argparse.SUPPRESS,
     },
-    {"flags": ["-w"], "type": validator_01, "help": "Reflection sphere wall reflectivity"},
+    {"flags": ["-w"], "type": validator_01, "help": "Reflection sphere wall reflectivity (and M_T with one sphere)"},
     {"flags": ["-W"], "type": validator_01, "help": "Transmission sphere wall reflectivity"},
     {"flags": ["-x"], "type": int, "help": "Set debugging level"},
     {"flags": ["-X"], "action": "store_true", "help": "Dual beam configuration"},
@@ -586,11 +586,20 @@ def _filter_experiment_by_wavelength(exp, limits):
         "default_musp",
         "default_bsp",
         "num_spheres",
+        "tolerance",
+        "f_r",
+        "max_mc_iterations",
     ]
     for attr in exp_attrs:
         setattr(filtered, attr, _slice_if_matching_length(getattr(filtered, attr), mask))
     if getattr(filtered, "_row_nu_0", None) is not None:
         filtered._row_nu_0 = _slice_if_matching_length(filtered._row_nu_0, mask)  # pylint: disable=protected-access
+    if getattr(filtered, "_row_quad_pts", None) is not None:
+        # pylint: disable-next=protected-access
+        filtered._row_quad_pts = _slice_if_matching_length(filtered._row_quad_pts, mask)
+    if getattr(filtered, "_row_baffles", None) is not None:
+        # pylint: disable-next=protected-access
+        filtered._row_baffles = _slice_if_matching_length(filtered._row_baffles, mask)
 
     sample_attrs = ["d", "n", "n_above", "n_below", "d_above", "d_below", "b_above", "b_below"]
     for attr in sample_attrs:
@@ -621,7 +630,7 @@ def _uses_sphere(exp):
 
 def _configure_mc_lost(exp):
     """Attach the MC lost-light binary when the experiment can use it."""
-    if exp.max_mc_iterations <= 0 or not _uses_sphere(exp):
+    if np.all(np.asarray(exp.max_mc_iterations) <= 0) or not _uses_sphere(exp):
         return
 
     exp.mc_lost_path = _discover_mc_lost_binary()
@@ -663,6 +672,10 @@ def add_sample_constraints(exp, args):
     if args.nslide is not None:
         exp.sample.n_above = args.nslide
         exp.sample.n_below = args.nslide
+        # the file describes no slides, but there are some
+        if args.slide_thickness is None and "D" not in _input_column_labels(exp):
+            exp.sample.d_above = exp.sample.d_above or 1
+            exp.sample.d_below = exp.sample.d_below or 1
 
     if args.G is not None:
         # slides not removed keep the index from the file or from -N
@@ -687,6 +700,7 @@ def add_sample_constraints(exp, args):
         if exp.sample.nu_0 != 1 and args.q % 12:
             raise argparse.ArgumentTypeError("Commandline: Quadrature must be 12, 24, 36,... for oblique incidence")
         exp.sample.quad_pts = args.q
+        exp._row_quad_pts = None  # pylint: disable=protected-access
 
 
 def add_experiment_constraints(exp, args):
@@ -744,17 +758,19 @@ def add_experiment_constraints(exp, args):
     if rstd_r is not None:
         if exp.r_sphere is not None:
             exp.r_sphere.r_std = rstd_r
-        if exp.t_sphere is not None and rstd_t is None:
-            exp.t_sphere.r_std = rstd_r
 
     if rstd_t is not None:
         if exp.t_sphere is not None:
             exp.t_sphere.r_std = rstd_t
-        if exp.r_sphere is not None and rstd_r is None:
-            exp.r_sphere.r_std = rstd_t
 
     if getattr(args, "w", None) is not None and exp.r_sphere is not None:
         exp.r_sphere.r_wall = args.w
+        # both measurements when one sphere is used at a time
+        if exp.t_sphere is not None:
+            if np.ndim(exp.num_spheres) > 0:
+                exp.t_sphere.r_wall = np.where(exp.num_spheres == 1, args.w, exp.t_sphere.r_wall)
+            elif exp.num_spheres == 1:
+                exp.t_sphere.r_wall = args.w
 
     if getattr(args, "W", None) is not None and exp.t_sphere is not None:
         exp.t_sphere.r_wall = args.W
@@ -762,6 +778,7 @@ def add_experiment_constraints(exp, args):
     if getattr(args, "H", None) is not None:
         r_baffle = args.H in (1, 3)
         t_baffle = args.H in (2, 3)
+        exp._row_baffles = None  # pylint: disable=protected-access
         if exp.r_sphere is not None:
             exp.r_sphere.baffle = r_baffle
         if exp.t_sphere is not None:
@@ -785,15 +802,14 @@ def add_analysis_constraints(exp, args):
 
     if args.mua is not None:
         exp.default_mua = args.mua
-        exp.default_ba = args.mua * exp.sample.d
 
     if args.mus is not None:
         exp.default_mus = _resolve_scattering_constraint(args.mus, exp.lambda0)
-        exp.default_bs = exp.default_mus * exp.sample.d
 
     if getattr(args, "musp", None) is not None:
         exp.default_musp = args.musp
-        exp.default_bsp = args.musp * exp.sample.d
+
+    exp.scale_constraints()
 
     if args.f_r is not None:
         exp.fraction_of_rc_in_mr = args.f_r
@@ -954,8 +970,12 @@ def _print_sphere_header(exp, sphere_name, title, third_label):
     sphere = getattr(exp, sphere_name)
     baffle = bool(_sphere_attr(sphere, "baffle", default=False))
     baffle_text = "has a baffle" if baffle else "has no baffle"
+    if getattr(exp, "_row_baffles", None) is not None:
+        baffle_text = "may have a baffle (varies with input row)"
     ignored = " (ignored since no spheres used)" if int(_header_scalar(exp.num_spheres)) == 0 else ""
-    print(f"# {title} sphere {baffle_text} between sample and detector{ignored}")
+    if "varies" not in baffle_text:
+        baffle_text += " between sample and detector"
+    print(f"# {title} sphere {baffle_text}{ignored}")
     print(f"#                      sphere diameter = {_header_scalar(_sphere_attr(sphere, 'd')):7.1f} mm")
     print(f"#                 sample port diameter = {_header_scalar(_sphere_attr(sphere, 'sample.d')):7.1f} mm")
     third_port_d = _header_scalar(_sphere_attr(sphere, "third.d"))
@@ -1108,10 +1128,10 @@ def print_file_header(exp, command_line=None):
     _print_input_description(exp)
     _print_sphere_correction_description(exp)
     _print_search_description(exp)
-    print(f"#                 AD quadrature points = {int(_header_scalar(exp.sample.quad_pts)):3d}")
-    print(f"#             AD tolerance for success = {float(_header_scalar(exp.tolerance)):9.7f}")
+    print(f"#                 AD quadrature points = {_format_header_value(exp, 'q', '%3d', exp.sample.quad_pts)}")
+    print(f"#             AD tolerance for success = {_format_header_value(exp, 'e', '%9.7f', exp.tolerance)}")
     print(f"#      MC tolerance for mu_a and mu_s' = {float(_header_scalar(exp.MC_tolerance)):9.5f} 1/mm")
-    photons = int(_header_scalar(exp.n_photons)) if int(_header_scalar(exp.max_mc_iterations)) > 0 else 0
+    photons = int(_header_scalar(exp.n_photons)) if np.any(np.asarray(exp.max_mc_iterations) > 0) else 0
     print(f"#  Photons used to estimate lost light =   {photons:d}")
     print("#")
 
@@ -1347,6 +1367,9 @@ def _point_experiment(exp, index=None):
         "default_musp",
         "default_bsp",
         "num_spheres",
+        "tolerance",
+        "f_r",
+        "max_mc_iterations",
     ]
     for attr in exp_attrs:
         setattr(point, attr, _point_value(getattr(exp, attr), index))
@@ -1367,7 +1390,26 @@ def _point_experiment(exp, index=None):
     if row_nu_0 is not None:
         point.sample.nu_0 = _point_value(row_nu_0, index)
 
-    constraints = [getattr(exp, "default_" + name) for name in ("a", "b", "g", "mua", "mus")]
+    row_quad_pts = getattr(exp, "_row_quad_pts", None)
+    if row_quad_pts is not None:
+        quad_pts = int(_point_value(row_quad_pts, index))
+        if point.sample.nu_0 != 1:
+            quad_pts = 12 * ((quad_pts + 11) // 12)  # round up for oblique light
+        point.sample.quad_pts = quad_pts
+
+    row_baffles = getattr(exp, "_row_baffles", None)
+    if row_baffles is not None:
+        baffles = _point_value(row_baffles, index)
+        point.r_sphere.baffle = baffles in (1, 3)
+        point.t_sphere.baffle = baffles in (2, 3)
+
+    # a slide without a thickness is not there
+    if point.sample.d_above == 0:
+        point.sample.n_above = 1
+    if point.sample.d_below == 0:
+        point.sample.n_below = 1
+
+    constraints = [getattr(exp, "default_" + name) for name in ("a", "b", "g", "mua", "mus", "musp")]
     point.constraints_from_file = any(np.ndim(value) > 0 for value in constraints + [exp.sample.d])
     point.grid = exp.grid
     point.include_measurements = False
@@ -1660,7 +1702,7 @@ def main():
                         raise argparse.ArgumentTypeError(
                             "Commandline: Dual beam (-X) cannot be used with double integrating spheres."
                         )
-                    if getattr(exp, "f_r", 0.0) != 0:
+                    if np.any(getattr(exp, "f_r", 0.0)):
                         raise argparse.ArgumentTypeError(
                             "Commandline: Dual beam (-X) cannot be used when -f is non-zero."
                         )
@@ -1691,7 +1733,7 @@ def main():
                 raise argparse.ArgumentTypeError(
                     "Commandline: Dual beam (-X) cannot be used with double integrating spheres."
                 )
-            if getattr(exp, "f_r", 0.0) != 0:
+            if np.any(getattr(exp, "f_r", 0.0)):
                 raise argparse.ArgumentTypeError("Commandline: Dual beam (-X) cannot be used when -f is non-zero.")
 
         if args.z:

@@ -1171,6 +1171,18 @@ class Experiment:
             return 1.0
         return max(float(np.max(finite)), floor)
 
+    def scale_constraints(self):
+        """Find the products of the known coefficients and the thickness of the sample."""
+        d = self.sample.d
+        if d is None:
+            return
+        if self.default_mua is not None:
+            self.default_ba = self.default_mua * d
+        if self.default_mus is not None:
+            self.default_bs = self.default_mus * d
+        if self.default_musp is not None:
+            self.default_bsp = self.default_musp * d
+
     def point_at(self, index=None):
         """Return a scalar experiment for one row of vector-valued input."""
         point = copy.deepcopy(self)
@@ -1194,8 +1206,9 @@ class Experiment:
             "default_bsp",
             "num_spheres",
             "rstd_r",
-            "error",
+            "tolerance",
             "f_r",
+            "max_mc_iterations",
         ]
         for attr in exp_attrs:
             setattr(point, attr, _point_value(getattr(self, attr, None), index))
@@ -1227,6 +1240,25 @@ class Experiment:
         row_nu_0 = getattr(self, "_row_nu_0", None)
         if row_nu_0 is not None:
             point.sample.nu_0 = _point_value(row_nu_0, index)
+
+        row_quad_pts = getattr(self, "_row_quad_pts", None)
+        if row_quad_pts is not None:
+            quad_pts = int(_point_value(row_quad_pts, index))
+            if point.sample.nu_0 != 1:
+                quad_pts = 12 * ((quad_pts + 11) // 12)  # round up for oblique light
+            point.sample.quad_pts = quad_pts
+
+        row_baffles = getattr(self, "_row_baffles", None)
+        if row_baffles is not None:
+            baffles = _point_value(row_baffles, index)
+            point.r_sphere.baffle = baffles in (1, 3)
+            point.t_sphere.baffle = baffles in (2, 3)
+
+        # a slide without a thickness is not there
+        if point.sample.d_above == 0:
+            point.sample.n_above = 1
+        if point.sample.d_below == 0:
+            point.sample.n_below = 1
 
         point.grid = None
         point.include_measurements = False

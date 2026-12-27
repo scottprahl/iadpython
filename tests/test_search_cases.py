@@ -284,15 +284,13 @@ def test_only_contradictory_rows_are_marked():
 
 
 def test_letters_for_columns():
-    """`F` is the scattering coefficient, and `M` is another name for the number of spheres."""
+    """`F` is the scattering coefficient, and `M` limits Monte Carlo iterations as `-M` does."""
     exp = iad.Experiment()
     data = np.array([[0.1, 1.6, 2.0]])
     iad.rxt.fill_in_data_variable(exp, data, "rFM")
     np.testing.assert_allclose(exp.default_mus, [1.6])
-    np.testing.assert_allclose(exp.num_spheres, [2])
-    iad.rxt.fill_in_data_variable(exp, data, "rMS")
-    np.testing.assert_allclose(exp.num_spheres, [2])
-    np.testing.assert_allclose(exp.default_mus, [1.6])
+    np.testing.assert_allclose(exp.max_mc_iterations, [2])
+    assert exp.num_spheres == 0
 
 
 @pytest.mark.parametrize("mu_a, matches", [(0.4, True), (0.1, False)])

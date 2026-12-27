@@ -11,7 +11,13 @@ Changelog for ``iadpython`` package
 * when more is known than needed, make the errors in ``M_R`` and ``M_T`` as small as possible together.  Lost light is included even if the first fit fails
 * ``iadp`` stops when known values contradict each other, and marks such a row in a data file ``C``.  A row is marked ``N`` when too little is known
 * ``a``, ``b``, and ``g`` are ``nan`` when known values contradict each other or too little is known
-* the ``F`` column in a data file is ``mu_s`` and the ``M`` column is the number of spheres, as in ``iad``.  ``M`` was used as ``mu_s``
+* the ``F`` column in a data file is ``mu_s`` and the ``M`` column is the limit on lost-light iterations, like ``-M``.  ``M`` was used as ``mu_s``
+* add ``f``, ``q``, ``j``, and ``H`` columns, and fix the ``e`` column, which was ignored
+* a value in a column has the same limits as the option with the same letter
+* fix ``A`` and ``F`` columns with a ``d`` column.  The thickness from the header was used unless ``d`` came first
+* ``-w`` is used for both ``M_R`` and ``M_T`` when one sphere is used at a time, unless ``-W`` is given
+* ``-R`` changes only the standard for ``M_R``, and ``-T`` only the one for ``M_T``, like the ``R`` and ``T`` columns
+* a slide with no thickness (``-D 0`` or a ``D`` column) does not reflect light, as in ``iad``
 * say which line of a data file has a missing value, an extra value, or something that is not a number
 * add ``make parity`` to compare ``iadp`` with ``iad`` on the same measurements
 * fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``

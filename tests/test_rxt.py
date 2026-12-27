@@ -147,9 +147,9 @@ L r t u n N
 0.6
 0.93
 
-L A a b B c C d D E e g i F n N r R S T t u w W
-1703.1 0.01 0.8 2.1 4.5 0.2 0.3 1.7 0.11 0.07 0.0005 0.6 12 1.2 1.31 1.44 0.45 0.97 2 0.96 0.37 0.02 0.91 0.92
-1710.2 0.02 0.7 2.2 4.6 0.4 0.5 1.8 0.12 0.08 0.0006 0.5 16 1.3 1.32 1.45 0.46 0.98 1 0.95 0.38 0.03 0.93 0.94
+L A a b B c C d D E e g i F n N r R S T t u w W f q M H j
+1703.1 0.01 0.8 2.1 4.5 0.2 0.3 1.7 0.11 .07 5e-4 0.6 12 1.2 1.31 1.44 0.45 0.97 2 0.96 0.37 0.02 0.91 .92 .1 16 0 1 .6
+1710.2 0.02 0.7 2.2 4.6 0.4 0.5 1.8 0.12 .08 6e-4 0.5 16 1.3 1.32 1.45 0.46 0.98 1 0.95 0.38 0.03 0.93 .94 .2 24 5 2 .7
 """
         with tempfile.NamedTemporaryFile("w", suffix=".rxt", encoding="utf-8") as handle:
             handle.write(rxt_text)
@@ -158,7 +158,7 @@ L A a b B c C d D E e g i F n N r R S T t u w W
 
         np.testing.assert_allclose(exp.lambda0, [1703.1, 1710.2])
         np.testing.assert_allclose(exp.default_mua, [0.01, 0.02])
-        np.testing.assert_allclose(exp.default_ba, [0.02, 0.04])
+        np.testing.assert_allclose(exp.default_ba, [0.017, 0.036])  # uses the d column
         np.testing.assert_allclose(exp.default_a, [0.8, 0.7])
         np.testing.assert_allclose(exp.default_b, [2.1, 2.2])
         np.testing.assert_allclose(exp.d_beam, [4.5, 4.6])
@@ -169,14 +169,16 @@ L A a b B c C d D E e g i F n N r R S T t u w W
         np.testing.assert_allclose(exp.sample.d_below, [0.11, 0.12])
         np.testing.assert_allclose(exp.sample.b_above, [0.07, 0.08])
         np.testing.assert_allclose(exp.sample.b_below, [0.07, 0.08])
-        np.testing.assert_allclose(exp.error, [0.0005, 0.0006])
+        np.testing.assert_allclose(exp.tolerance, [0.0005, 0.0006])
         np.testing.assert_allclose(exp.default_g, [0.6, 0.5])
         angles = np.cos(np.radians([12, 16]))
         np.testing.assert_allclose(exp._row_nu_0, angles)  # pylint: disable=protected-access,no-member
         self.assertAlmostEqual(exp.point_at(1).sample.nu_0, angles[1])
-        self.assertEqual(exp.point_at(1).sample.quad_pts, 12)
+        self.assertEqual(exp.point_at(0).sample.quad_pts, 24)  # 16 is not enough for oblique light
+        self.assertEqual(exp.point_at(1).sample.quad_pts, 24)
         np.testing.assert_allclose(exp.default_mus, [1.2, 1.3])
         np.testing.assert_allclose(exp.default_bs, [2.04, 2.34])
+        np.testing.assert_allclose(exp.default_bsp, [1.02, 1.26])
         np.testing.assert_allclose(exp.sample.n, [1.31, 1.32])
         np.testing.assert_allclose(exp.sample.n_above, [1.44, 1.45])
         np.testing.assert_allclose(exp.sample.n_below, [1.44, 1.45])
@@ -188,6 +190,18 @@ L A a b B c C d D E e g i F n N r R S T t u w W
         np.testing.assert_allclose(exp.m_u, [0.02, 0.03])
         np.testing.assert_allclose(exp.r_sphere.r_wall, [0.91, 0.93])
         np.testing.assert_allclose(exp.t_sphere.r_wall, [0.92, 0.94])
+        np.testing.assert_allclose(exp.f_r, [0.1, 0.2])
+        np.testing.assert_array_equal(exp.max_mc_iterations, [0, 5])
+        point = exp.point_at(1)
+        self.assertEqual((point.f_r, point.max_mc_iterations, point.tolerance), (0.2, 5, 0.0006))
+        self.assertEqual((point.r_sphere.baffle, point.t_sphere.baffle), (False, True))
+
+    def test_columns_have_the_limits_of_the_options(self):
+        """A value that an option would refuse is refused in a column."""
+        exp = iadpython.Experiment()
+        for letter, value in [("S", 3), ("M", 51), ("M", 2.5), ("H", 4), ("q", 10), ("f", 1.1), ("g", -1.1), ("j", -1)]:
+            with self.subTest(letter=letter, value=value), self.assertRaisesRegex(ValueError, f"column '{letter}'"):
+                iadpython.rxt.fill_in_data_variable(exp, np.array([[0.4, value]]), "r" + letter)
 
     def test_w_column_sets_both_walls_unless_there_is_a_W_column(self):
         """As in iad, `w` alone describes the walls of both spheres."""

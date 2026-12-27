@@ -734,8 +734,8 @@ class TestExperimentConstraints(unittest.TestCase):
                 iadcommand.main()
         self.assertEqual(cm.exception.code, 0)
 
-    def test_reflectance_standard_sets_both_when_t_missing(self):
-        """`-R` should set transmission standard too when `-T` is absent."""
+    def test_reflectance_standard_is_only_for_reflection(self):
+        """`-R` alone should not change the transmission standard."""
         exp = iadcommand.iadpython.Experiment(
             r_sphere=iadcommand.iadpython.Sphere(250, 20),
             t_sphere=iadcommand.iadpython.Sphere(250, 20, refl=False),
@@ -755,10 +755,10 @@ class TestExperimentConstraints(unittest.TestCase):
         iadcommand.add_experiment_constraints(exp, args)
 
         self.assertEqual(exp.r_sphere.r_std, 0.88)
-        self.assertEqual(exp.t_sphere.r_std, 0.88)
+        self.assertEqual(exp.t_sphere.r_std, 0.99)  # unchanged
 
-    def test_transmission_standard_sets_both_when_r_missing(self):
-        """`-T` should set reflectance standard too when `-R` is absent."""
+    def test_transmission_standard_is_only_for_transmission(self):
+        """`-T` alone should not change the reflection standard."""
         exp = iadcommand.iadpython.Experiment(
             r_sphere=iadcommand.iadpython.Sphere(250, 20),
             t_sphere=iadcommand.iadpython.Sphere(250, 20, refl=False),
@@ -777,7 +777,7 @@ class TestExperimentConstraints(unittest.TestCase):
 
         iadcommand.add_experiment_constraints(exp, args)
 
-        self.assertEqual(exp.r_sphere.r_std, 0.91)
+        self.assertEqual(exp.r_sphere.r_std, 0.99)  # unchanged
         self.assertEqual(exp.t_sphere.r_std, 0.91)
 
     def test_beam_diameter_sets_d_beam(self):
