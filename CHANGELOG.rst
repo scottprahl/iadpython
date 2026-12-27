@@ -19,6 +19,8 @@ Changelog for ``iadpython`` package
 * ``-R`` changes only the standard for ``M_R``, and ``-T`` only the one for ``M_T``, like the ``R`` and ``T`` columns
 * a slide with no thickness (``-D 0`` or a ``D`` column) does not reflect light, as in ``iad``
 * ``iadp`` marks a row ``?`` when a sphere is impossible, as in ``iad``.  A port that was 20% or more of the area of its sphere was accepted, and one bad wall or standard reflectance in a column stopped the entire file
+* ``iadp`` warns when ``-M`` stops the lost-light calculation while the lost light is still changing.  Such rows are still marked ``*``
+* fix rows that were marked ``+`` although they matched, because ``-M`` was reached just after going back to an earlier fit
 * a row that is refused has the same mark when debugging (``-x``)
 * say which line of a data file has a missing value, an extra value, or something that is not a number
 * add ``make parity`` to compare ``iadp`` with ``iad`` on the same measurements

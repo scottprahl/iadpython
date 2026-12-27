@@ -249,6 +249,17 @@ def test_iteration_column_is_like_option(tmp_path):
     check_column("M", (0, 19), [], tmp_path, 0.01)
 
 
+@pytest.mark.parametrize("limit, unsettled", [(0, 0), (1, 6), (2, 6), (19, 0)])
+def test_limit_warning(limit, unsettled, tmp_path):
+    """Both programs say how many rows have lost light that was still changing."""
+    source = IAD_REPO / "tests" / "rxt" / "1_sphere" / "lost_light_1_sphere.rxt"
+    for command in PROGRAMS:
+        options = ["-M", str(limit), "-o", str(tmp_path / "out.txt"), str(source)]
+        done = subprocess.run(command + options, capture_output=True, text=True, timeout=300, check=True)
+        found = re.findall(r"still changing in (\d+) of (\d+) rows", done.stderr)
+        assert found == ([(str(unsettled), "6")] if unsettled else []), command[0]
+
+
 GOOD_SPHERE = "100,20,13,2,0.95"
 
 

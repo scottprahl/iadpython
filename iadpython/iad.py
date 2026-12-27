@@ -672,6 +672,7 @@ class Experiment:
         self._lost_history = None  # what the last pass found
         self._lost_cautious = False  # only take small steps
         self.lost_light_error = None  # "unreachable" or "not converged" if lost light is why a fit failed
+        self.lost_light_settled = True  # False if max_mc_iterations stopped the lost-light calculation
         self.use_adaptive_grid = None  # None = auto-select by search mode
         self.adaptive_grid_tol = 0.05
         self.adaptive_grid_max_depth = 4
@@ -1990,6 +1991,8 @@ class Experiment:
         fit that worked and use small steps.  If that fails too, then return the last fit
         that worked with `found` set to False and the reason in `lost_light_error`.
 
+        `lost_light_settled` is False if the limit on iterations was reached first.
+
         Returns:
             (a, b, g) — optical properties of the slab
         """
@@ -1997,6 +2000,7 @@ class Experiment:
         self._lost_history = None
         self._lost_cautious = False
         self.lost_light_error = None
+        self.lost_light_settled = True
         a, b, g = self.invert_scalar_rt()
         self.first_pass_abg = (a, b, g)
 
@@ -2014,7 +2018,7 @@ class Experiment:
             return a, b, g
 
         previous_delta = None  # per-axis |Δparam| from the last MC stage; None on first pass
-        good = (a, b, g), self._get_losses()
+        good = (a, b, g), self._get_losses(), self.found, self.final_distance
         lost_change = 1.0
         n_photons = 0
         no_absorption = 0  # passes in a row
@@ -2049,7 +2053,7 @@ class Experiment:
 
             failed = self._last_invert_status_valid and not self.found and not too_much_known
             if not failed:
-                good = (a, b, g), self._get_losses()
+                good = (a, b, g), self._get_losses(), self.found, self.final_distance
 
             # nothing is left to make up for more lost light when there is no absorption
             spent = still_changing and mu_a is not None and mu_a < 1e-6 and (self.found or not too_much_known)
@@ -2061,7 +2065,7 @@ class Experiment:
                     self._debug(DEBUG_ITERATIONS, "going back to take smaller steps")
                     self._lost_cautious = True
                     no_absorption = 0
-                    (a, b, g), losses = good
+                    (a, b, g), losses, self.found, self.final_distance = good
                     self.sample.a, self.sample.b, self.sample.g = a, b, g
                     self._set_losses(losses)
                     continue
@@ -2088,6 +2092,8 @@ class Experiment:
 
             self._debug(DEBUG_ITERATIONS, "found!")
             break
+        else:  # stopped by the limit, unless that is zero because lost light is ignored
+            self.lost_light_settled = self._mc_iterations == 0
 
         return a, b, g
 

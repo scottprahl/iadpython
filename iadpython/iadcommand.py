@@ -1582,6 +1582,21 @@ def _invert_point(point):
     point.sample.a, point.sample.b, point.sample.g = a, b, g
 
 
+def _is_unsettled(exp):
+    """Return True for a row marked `*` that has lost light that was still changing."""
+    return bool(exp.found) and not exp.lost_light_settled
+
+
+def _warn_unsettled(unsettled, rows, verbosity):
+    """Say how many rows were stopped by `-M` while the lost light was still changing."""
+    if unsettled and verbosity > 0:
+        print(
+            f"\nWarning: lost light was still changing in {unsettled} of {rows} rows when the limit on\n"
+            "    iterations (-M) was reached.  These rows may be wrong although marked '*'.",
+            file=sys.stderr,
+        )
+
+
 def _warn_extra(exp):
     """Say when more is known than needed, and return True if it was."""
     if exp.extra <= 0 or exp.verbosity <= 0:
@@ -1607,6 +1622,7 @@ def invert_file(exp, args):
     last_point = None
     warned = False
     warned_extra = args.z
+    unsettled = 0
     start_time = time.time()
     global COUNTER  # pylint: disable=global-statement
     global ANY_ERROR  # pylint: disable=global-statement
@@ -1632,9 +1648,11 @@ def invert_file(exp, args):
             else:
                 print_dot(start_time, err, n_rows, True, point.verbosity)
             last_point = point
+            unsettled += _is_unsettled(point)
 
         if getattr(args, "J", False) and last_point is not None:
             _write_grid_file(last_point, args)
+    _warn_unsettled(unsettled, n_rows, exp.verbosity)
 
 
 def _join_negative_numbers(arguments):
@@ -1771,6 +1789,7 @@ def main():
             print_results_header(debug_lost_light=debug_lost_light)
         err = _result_input_error(point)
         print_result_row(point, debug_lost_light=debug_lost_light, err=err)
+        _warn_unsettled(_is_unsettled(point), 1, point.verbosity)
         if point.debug_level:
             print_debug_search_status(point)
         if getattr(args, "J", False):
