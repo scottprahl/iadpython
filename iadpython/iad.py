@@ -25,7 +25,7 @@ import itertools
 import numpy as np
 import scipy.optimize
 import iadpython as iad
-from iadpython.mc_lost import iad_lost_light
+from iadpython.mc_lost import iad_lost_light, iad_wall_effect
 from iadpython.search import CONSTRAINT_NAMES, choose, combine_constraints, same
 
 G_BOUND_EPS = 1e-6
@@ -636,6 +636,11 @@ class Experiment:
         self.ut1_lost = 0
         self.utu_lost = 0
 
+        self.wall_length_r = 0.0  # length of the wall of the sample port in the reflection sphere [mm]
+        self.wall_length_t = 0.0  # the same for the transmission sphere
+        self.wall_reflectance = None  # reflectance of both port walls, None means same as the sphere wall
+        self.wall_effect = None  # effect of the port walls on the calibration, found with the lost light
+
         self.default_a = default_a
         self.default_b = default_b
         self.default_g = default_g
@@ -1215,6 +1220,9 @@ class Experiment:
             "tolerance",
             "f_r",
             "max_mc_iterations",
+            "wall_length_r",
+            "wall_length_t",
+            "wall_reflectance",
         ]
         for attr in exp_attrs:
             setattr(point, attr, _point_value(getattr(self, attr, None), index))
@@ -1286,11 +1294,15 @@ class Experiment:
         ur1_calc = max(ur1 - ru - ur1_lost, 0.0)
         uru_calc = max(uru - uru_lost, 0.0)
 
-        gain_0 = _as_scalar_float(sphere.gain(0.0, 0.0), "G_0")
+        std_direct, std_diffuse, empty = sphere.r_std, sphere.r_std, 0.0
+        if include_lost and self.wall_effect is not None:
+            std_direct, std_diffuse, empty = self.wall_effect[:3]
+
+        gain_0 = _as_scalar_float(sphere.gain(empty, 0.0), "G_0")
         gain = _as_scalar_float(sphere.gain(uru_calc, 0.0), "G")
-        gain_cal = _as_scalar_float(sphere.gain(sphere.r_std, 0.0), "G_cal")
+        gain_cal = _as_scalar_float(sphere.gain(std_diffuse, 0.0), "G_cal")
         p_w = sphere.first_bounce_from_wall() * self.f_r * sphere.r_wall
-        p_cal = gain_cal * (sphere.first_bounce(sphere.r_std) * sphere.r_std * (1 - self.f_r) + p_w)
+        p_cal = gain_cal * (sphere.first_bounce(std_diffuse) * std_direct * (1 - self.f_r) + p_w)
         p_0 = gain_0 * p_w
         p_ss = sphere.first_bounce(uru_calc) * ur1_calc * (1 - self.f_r) + p_w
         p_su = sphere.r_wall * (1 - self.f_r) * self.fraction_of_rc_in_mr * ru
@@ -1350,7 +1362,8 @@ class Experiment:
         r_first = sphere.first_bounce(uru_calc, r_third)
 
         gain = _as_scalar_float(sphere.gain(uru_calc, r_third), "G")
-        gain_cal = _as_scalar_float(sphere.gain(0.0, r_cal), "G_cal")
+        empty = self.wall_effect.empty_t if include_lost and self.wall_effect is not None else 0.0
+        gain_cal = _as_scalar_float(sphere.gain(empty, r_cal), "G_cal")
         p_su = r_third * tu * self.fraction_of_tc_in_mt
         p_ss = r_first * ut1_calc
         p_cal = r_cal * gain_cal
@@ -1421,6 +1434,8 @@ class Experiment:
                     file=sys.stderr,
                 )
 
+            wall_effect = self.wall_effect if include_lost else None
+
             m_r = ur1_actual - (1.0 - self.fraction_of_rc_in_mr) * r_u
             m_t = ut1_actual - (1.0 - self.fraction_of_tc_in_mt) * t_u
 
@@ -1447,21 +1462,28 @@ class Experiment:
                     T_u=t_u,
                     f_ru=self.fraction_of_rc_in_mr,
                     f_tu=self.fraction_of_tc_in_mt,
+                    wall_effect=wall_effect,
                 )
                 return m_r, m_t
 
             if self.num_spheres == 1:
                 if self.method in ("comparison", 1):
+                    # the sample and the standard are in ports with the same wall
+                    if wall_effect is not None and wall_effect.standard_direct > 0:
+                        m_r = m_r * self.r_sphere.r_std / wall_effect.standard_direct
                     return m_r, m_t
 
                 if self.r_sphere is not None:
                     f_u = self.fraction_of_rc_in_mr
-                    m_r = self.r_sphere.MR(ur1_actual, uru_actual, R_u=r_u, f_u=f_u, f_w=self.f_r)
+                    m_r = self.r_sphere.MR(
+                        ur1_actual, uru_actual, R_u=r_u, f_u=f_u, f_w=self.f_r, wall_effect=wall_effect
+                    )
                     if debug_sphere and self.debug_level & DEBUG_SPHERE_GAIN:
                         self._debug_single_sphere_reflection(ur1, uru, r_u, m_r, include_lost)
 
                 if self.t_sphere is not None:
-                    m_t = self.t_sphere.MT(ut1_actual, uru_t_actual, T_u=t_u, f_u=self.fraction_of_tc_in_mt)
+                    f_u = self.fraction_of_tc_in_mt
+                    m_t = self.t_sphere.MT(ut1_actual, uru_t_actual, T_u=t_u, f_u=f_u, wall_effect=wall_effect)
                     if debug_sphere and self.debug_level & DEBUG_SPHERE_GAIN:
                         self._debug_single_sphere_transmission(ur1, ut1, uru, r_u, t_u, m_t, include_lost)
 
@@ -1844,6 +1866,69 @@ class Experiment:
         print(".", end="", file=sys.stderr)
         sys.stderr.flush()
 
+    def has_port_walls(self):
+        """Return True if the wall of a sample port has any length.  There are no ports without spheres."""
+        return self.num_spheres > 0 and (self.wall_length_r > 0 or self.wall_length_t > 0)
+
+    def beam_hits_port_wall(self):
+        """Return True if a tilted beam hits the wall of a sample port.
+
+        The beam is centered on the port where it hits the sample.  At the other end of a port with length
+        L the center has moved by L tan(theta).  Transmitted light has also moved sideways in the
+        sample and the slides before it gets to the second port.
+        """
+        s = self.sample
+        sine = np.sqrt(1 - s.nu_0**2)
+        if not self.has_port_walls() or sine < 1e-9:
+            return False
+        if s.nu_0 < 1e-9:
+            return True
+        slope = sine / s.nu_0
+        slop = 1 + 1e-9
+
+        if self.wall_length_r > 0:
+            if self.d_beam / 2 + self.wall_length_r * slope > slop * self.r_sphere.sample.d / 2:
+                return True
+        if self.wall_length_t <= 0:
+            return False
+
+        shift = 0
+        slides = [(n, d) for n, d in ((s.n_above, s.d_above), (s.n_below, s.d_below)) if n != 1]
+        for n, d in [(s.n, s.d), *slides]:
+            if n > sine:  # otherwise nothing is transmitted
+                shift += (d or 0) * sine / np.sqrt(n**2 - sine**2)
+        return self.d_beam / 2 + shift + self.wall_length_t * slope > slop * self.t_sphere.sample.d / 2
+
+    def _port_diameters(self):
+        """Return the sample port diameters of the reflection and transmission spheres."""
+        ports = [float(x.sample.d) for x in (self.r_sphere, self.t_sphere) if x is not None]
+        return ports[0], ports[-1]
+
+    def _port_walls(self):
+        """Return the arguments that describe the port walls to `iad_lost_light()`."""
+        reflectances = [self.wall_reflectance] * 2
+        if self.wall_reflectance is None:
+            walls = [x.r_wall for x in (self.r_sphere, self.t_sphere) if x is not None]
+            reflectances = walls[0], walls[-1]
+        return {
+            "wall_lengths": (float(self.wall_length_r), float(self.wall_length_t)),
+            "wall_reflectances": tuple(float(x) for x in reflectances),
+            "num_spheres": int(self.num_spheres),
+        }
+
+    def _find_wall_effect(self):
+        """Find what the port walls do to the calibration, or None if there are no walls."""
+        self.wall_effect = None
+        if self.has_port_walls():
+            self.wall_effect = iad_wall_effect(
+                float(1 if self.r_sphere is None else self.r_sphere.r_std),
+                self._port_diameters(),
+                float(self.d_beam),
+                seed=int(self._mc_lost_seed),
+                binary_path=self.mc_lost_path,
+                **self._port_walls(),
+            )
+
     def _lost_light(self, a, b, g, n_photons=None):
         """Return the light lost by a sample with these optical properties.
 
@@ -1851,7 +1936,7 @@ class Experiment:
             (ur1_lost, ut1_lost, uru_lost, utu_lost, uru_t_lost) as in `iad_lost_light()`
         """
         s = self.sample
-        ports = [float(x.sample.d) for x in (self.r_sphere, self.t_sphere) if x is not None]
+        walls = self._port_walls() if self.has_port_walls() else {}
         thickness = [float(self.t_slide if x is None else x) for x in (s.d_above, s.d_below)]
         return iad_lost_light(
             a=float(a),
@@ -1859,7 +1944,7 @@ class Experiment:
             g=float(g),
             n_sample=float(s.n),
             n_slides=(float(s.n_above), float(s.n_below)),
-            d_ports=(ports[0], ports[-1]),
+            d_ports=self._port_diameters(),
             d_beam=float(self.d_beam),
             t_sample=float(s.d),
             t_slides=thickness,
@@ -1870,6 +1955,7 @@ class Experiment:
             n_photons=int(self.n_photons if n_photons is None else n_photons),
             seed=int(self._mc_lost_seed),
             binary_path=self.mc_lost_path,
+            **walls,
         )
 
     def _update_lost_light(self, a, b, g, n_photons_override=None):
@@ -1891,6 +1977,7 @@ class Experiment:
             just found, and then the differences for UR1, UT1, URU, and UTU.
         """
         n_photons = self.n_photons if n_photons_override is None else n_photons_override
+        self._find_wall_effect()
         found = np.array(self._lost_light(a, b, g, n_photons))
         lost = np.array([self.ur1_lost, self.ut1_lost, self.uru_lost, self.utu_lost, self._uru_t_lost()], dtype=float)
         change = found - lost
@@ -1914,7 +2001,10 @@ class Experiment:
                 file=sys.stderr,
             )
 
-        self._set_losses(np.maximum(lost + factor * change, 0).tolist())
+        lost = lost + factor * change
+        if not self.has_port_walls():  # a wall can make a loss negative because it reflects light too
+            lost = np.maximum(lost, 0)
+        self._set_losses(lost.tolist())
         return float(np.max(np.abs(change))), *change[:4].tolist()
 
     def _uru_t_lost(self):

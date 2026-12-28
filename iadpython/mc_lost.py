@@ -37,17 +37,35 @@ Typical usage::
     ur1_lost, ut1_lost, uru_lost, utu_lost = lost
 """
 
+import functools
 import importlib
 import os
 import pathlib
 import shlex
 import shutil
 import subprocess
+from typing import NamedTuple
 
 import numpy as np
 
 _PHOTON_SEED_MULTIPLIER = 1812433253
 _PHOTON_SEED_MODULUS = 2**32
+
+
+class WallEffect(NamedTuple):
+    """What the port walls do to the measurements used for calibration.
+
+    The wall of a sphere has some thickness, and so the sample port is a short cylinder.  From inside the
+    sphere, the cylinder and whatever is behind it look like a flat surface with these reflectances.
+    """
+
+    standard_direct: float  # standard illuminated by the beam
+    standard_diffuse: float  # standard illuminated by diffuse light
+    empty_r: float = 0.0  # empty port of the reflection sphere
+    empty_t: float = 0.0  # empty port of the transmission sphere
+    joined_r: float = 0.0  # both ports empty and facing each other, seen from the reflection sphere
+    joined_t: float = 0.0  # the same from the transmission sphere
+    joined_through: float = 1.0  # diffuse light that passes through both ports
 
 
 def iad_repository():
@@ -280,6 +298,9 @@ def iad_lost_light(
     n_photons=100_000,
     seed=12345678,
     binary_path="mc_lost",
+    wall_lengths=(0.0, 0.0),
+    wall_reflectances=(1.0, 1.0),
+    num_spheres=1,
 ):
     """Return the lost light that ``iad`` would use for this sample and these ports.
 
@@ -303,6 +324,12 @@ def iad_lost_light(
         n_photons: number of photons, or the time in milliseconds if negative
         seed: random seed, use 0 for a different one each time
         binary_path: path to the ``mc_lost`` program
+        wall_lengths: length of the wall of the sample port of the (reflection, transmission) spheres [mm]
+        wall_reflectances: reflectance of these two walls
+        num_spheres: spheres used at the same time, which only matters when a port has a wall
+
+    A loss is the total light from the sample less the light that gets to the sphere.  It can be negative
+    when a port has a wall, because the wall reflects light too.
 
     Returns:
         (ur1_lost, ut1_lost, uru_lost, utu_lost, uru_t_lost).  The last is the diffuse
@@ -325,14 +352,30 @@ def iad_lost_light(
         "-F": b_slides[1],
         "-i": np.degrees(np.arccos(np.clip(cos_angle, 0, 1))),
     }
-    cmd = [binary_path, "-L", "-p", str(int(n_photons)), "-s", str(int(seed))]
+    cmd = ["-L", "-p", str(int(n_photons)), "-s", str(int(seed))]
     for flag, value in options.items():
         cmd += [flag, repr(float(value))]
     if flip_sample:
         cmd.append("-f")
     if comparison:
         cmd.append("-X")
+    if any(length > 0 for length in wall_lengths):
+        cmd += _port_wall_options(wall_lengths, wall_reflectances, num_spheres)
+    return _run_for_numbers(binary_path, cmd, 5)
 
+
+def _port_wall_options(wall_lengths, wall_reflectances, num_spheres):
+    """Return the ``mc_lost`` options that describe the port walls."""
+    options = {"-y": wall_lengths[0], "-Y": wall_lengths[1], "-K": wall_reflectances[0], "-W": wall_reflectances[1]}
+    words = ["-S", str(int(num_spheres))]
+    for flag, value in options.items():
+        words += [flag, repr(float(value))]
+    return words
+
+
+def _run_for_numbers(binary_path, options, count):
+    """Run ``mc_lost`` and return the numbers that it prints."""
+    cmd = [binary_path, *options]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, check=True)
     except FileNotFoundError as exc:
@@ -340,10 +383,40 @@ def iad_lost_light(
     except subprocess.CalledProcessError as exc:
         raise RuntimeError(f"mc_lost failed with status {exc.returncode}: {exc.stderr.strip()}") from exc
 
-    losses = result.stdout.split()
-    if len(losses) != 5:
+    numbers = result.stdout.split()
+    if len(numbers) != count:
         raise RuntimeError(f"{binary_path} is too old.  Build it again with: cd iad && make mc_lost")
-    return tuple(float(x) for x in losses)
+    return tuple(float(x) for x in numbers)
+
+
+@functools.lru_cache(maxsize=1024)
+def iad_wall_effect(
+    r_std, d_ports, d_beam, wall_lengths, wall_reflectances, num_spheres=1, seed=12345678, binary_path="mc_lost"
+):
+    """Return what the port walls do to the calibration, as in `MC_Wall_Effect()` in CWEB.
+
+    This takes about a second, but is usually the same for every row in a file.  Therefore the
+    answers are saved, and the arguments must be numbers or tuples.
+
+    Args:
+        r_std: reflectance of the standard used for M_R
+        d_ports: sample port diameter of the (reflection, transmission) spheres [mm]
+        d_beam: beam diameter [mm]
+        wall_lengths: length of the wall of the sample port of the (reflection, transmission) spheres [mm]
+        wall_reflectances: reflectance of these two walls
+        num_spheres: number of spheres used at the same time
+        seed: random seed
+        binary_path: path to the ``mc_lost`` program
+
+    Returns:
+        WallEffect
+    """
+    options = {"-R": r_std, "-P": d_ports[0], "-Q": d_ports[1], "-B": d_beam}
+    cmd = ["-c", "-s", str(int(seed))]
+    for flag, value in options.items():
+        cmd += [flag, repr(float(value))]
+    cmd += _port_wall_options(wall_lengths, wall_reflectances, num_spheres)
+    return WallEffect(*_run_for_numbers(binary_path, cmd, 7))
 
 
 def run_mc_lost_with_stderr(

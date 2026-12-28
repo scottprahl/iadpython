@@ -254,7 +254,7 @@ class Sphere:
             return self.r_wall, self.r_wall
         return (0 if f_u == 0 else self.r_std), self.r_std
 
-    def MR(self, sample_ur1, sample_uru=None, R_u=0, f_u=1, f_w=0):
+    def MR(self, sample_ur1, sample_uru=None, R_u=0, f_u=1, f_w=0, wall_effect=None):
         """
         Determine the value of MR due to multiple bounces in the sphere.
 
@@ -264,6 +264,7 @@ class Sphere:
             R_u (optional): The unscattered reflectance from the sample.
             f_u (optional): The fraction of unscattered reflected light collected.
             f_w (optional): The fraction of light that hits the sphere wall first.
+            wall_effect (optional): `WallEffect` when the sample port has a wall.
 
         Returns:
             float: The calibrated measured reflection
@@ -274,18 +275,24 @@ class Sphere:
 
         r_diffuse = sample_ur1 - R_u
 
+        # what the standard and an empty port look like from inside the sphere
+        if wall_effect is None:
+            std_direct, std_diffuse, empty = self.r_std, self.r_std, 0
+        else:
+            std_direct, std_diffuse, empty = wall_effect[:3]
+
         # nothing in sample port or third (entrance) port
-        gain_0 = self.gain(0, 0)
+        gain_0 = self.gain(empty, 0)
 
         # sample in sample port, third (entrance) port is empty
         gain = self.gain(sample_uru, 0)
 
         # sample port has known standard, third (entrance) port is empty
-        gain_cal = self.gain(self.r_std, 0)
+        gain_cal = self.gain(std_diffuse, 0)
 
         # light that hits the wall first is there whatever is in the sample port
         P_w = self.first_bounce_from_wall() * f_w * self.r_wall
-        P_cal = gain_cal * (self.first_bounce(self.r_std) * self.r_std * (1 - f_w) + P_w)
+        P_cal = gain_cal * (self.first_bounce(std_diffuse) * std_direct * (1 - f_w) + P_w)
         P_0 = gain_0 * P_w
 
         P_ss = self.first_bounce(sample_uru) * r_diffuse * (1 - f_w) + P_w
@@ -304,7 +311,7 @@ class Sphere:
 
         return MR
 
-    def MT(self, sample_ut1, sample_uru, T_u=0, f_u=1):
+    def MT(self, sample_ut1, sample_uru, T_u=0, f_u=1, wall_effect=None):
         """
         Determine the measured transmission (MT) due to multiple bounces in the sphere.
 
@@ -319,6 +326,7 @@ class Sphere:
             sample_uru: The reflectance of the sample for diffuse illumination.
             T_u (optional): The unscattered transmission of the sample.
             f_u (optional): The fraction of unscattered transmission collected.
+            wall_effect (optional): `WallEffect` when the sample port has a wall.
 
         Returns:
             float: The calculated measured transmission (MT) value.
@@ -329,7 +337,7 @@ class Sphere:
         ut1_diffuse = sample_ut1 - T_u
 
         gain = self.gain(sample_uru, r_third)
-        gain_cal = self.gain(0, r_cal)
+        gain_cal = self.gain(0 if wall_effect is None else wall_effect.empty_t, r_cal)
 
         P_ss = r_first * ut1_diffuse
         P_su = r_third * T_u * f_u

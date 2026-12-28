@@ -98,6 +98,8 @@ OPTIONS = [
     SAMPLE + ONE + " -i 40",
     SAMPLE + TWO,
     SLIDES + TWO + " -G t",
+    SAMPLE + ONE + " -y 9 -i 60",
+    SAMPLE + TWO + " -Y 9 -i 60",
 ]
 LOST_LIGHT_OPTIONS = [
     SAMPLE + ONE,
@@ -108,6 +110,12 @@ LOST_LIGHT_OPTIONS = [
     *[f"-V 1 -i 40 -r 0.15 -t 0.3 -g 0.5 {ABSORBING}{ONE} -G {side}" for side in "tbnf"],
     SAMPLE + ONE + " -X",
     SAMPLE + TWO,
+    SAMPLE + ONE + " -y 2 -Y 3",
+    SAMPLE + ONE + " -y 2 -Y 3 -f 0.1 -H 0 -R 0.9 -K 0.5",
+    SAMPLE + ONE + " -y 3 -X",
+    SLIDES + ONE + " -y 1 -Y 1 -i 40 -G t",
+    SAMPLE + TWO + " -y 2 -Y 3",
+    SLIDES + TWO.replace("2,0.95 -2", "2,0.98 -2") + " -y 2 -Y 1 -c 0 -G b",
 ]
 
 
@@ -247,6 +255,12 @@ def test_column_is_like_option(letter, tmp_path):
 def test_iteration_column_is_like_option(tmp_path):
     """The `M` column limits the lost-light iterations."""
     check_column("M", (0, 19), [], tmp_path, 0.01)
+
+
+@pytest.mark.parametrize("letter, values, others", [("y", (0, 2), []), ("Y", (0, 2), []), ("K", (0.5, 1), ["-y", "2"])])
+def test_port_wall_column_is_like_option(letter, values, others, tmp_path):
+    """The columns for port walls need lost light."""
+    check_column(letter, values, others, tmp_path, 0.01)
 
 
 @pytest.mark.parametrize("limit, unsettled", [(0, 0), (1, 6), (2, 6), (19, 0)])

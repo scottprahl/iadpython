@@ -157,8 +157,8 @@ def fill_in_data_fixed(exp, data_in_columns):
 # A column has the same limits as the command-line option with the same letter.  The measurements
 # and the reflectances of the wall and the standards only affect one row and are tested later.
 _COLUMN_LIMITS = {
-    **dict.fromkeys("acCf", (0, 1, 0)),
-    **dict.fromkeys("AbBdDeEFj", (0, np.inf, 0)),
+    **dict.fromkeys("acCfK", (0, 1, 0)),
+    **dict.fromkeys("AbBdDeEFjyY", (0, np.inf, 0)),
     "g": (-1, 1, 0),
     "H": (0, 3, 1),
     "i": (0, 90, 0),
@@ -251,6 +251,12 @@ def fill_in_data_variable(exp, data_in_columns, column_letters_str):
                 exp.t_sphere.set_unchecked(r_wall=data_in_columns[:, col])
         elif letter == "W":
             exp.t_sphere.set_unchecked(r_wall=data_in_columns[:, col])
+        elif letter == "y":
+            exp.wall_length_r = data_in_columns[:, col]
+        elif letter == "Y":
+            exp.wall_length_t = data_in_columns[:, col]
+        elif letter == "K":
+            exp.wall_reflectance = data_in_columns[:, col]
         else:
             raise ValueError('unimplemented column type "%s"' % letter)
 

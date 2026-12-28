@@ -478,7 +478,7 @@ class DoubleSphere:
         x = x + self.gain_single(self.TRANSMISSION_SPHERE, uru_t, r_third) * t_unscat
         return (self.t_sphere.detector.a or 1.0) * x
 
-    def measured_rt(self, ur1, uru, ut1, utu, uru_t=None, R_u=0, T_u=0, f_ru=1, f_tu=1):
+    def measured_rt(self, ur1, uru, ut1, utu, uru_t=None, R_u=0, T_u=0, f_ru=1, f_tu=1, wall_effect=None):
         """
         Two-sphere normalization for measured `M_R` and `M_T`, as in CWEB.
 
@@ -488,6 +488,9 @@ class DoubleSphere:
         All of the light through an empty port is unscattered, and it is reflected by the
         wall or standard in the third port of the transmission sphere.  With a black
         reflection sphere this is the same as `Sphere.MT()`.
+
+        If the sample ports have walls then the standard and the empty ports look different from inside
+        the spheres.  The spheres are assumed to touch when there is nothing between them.
 
         Args:
             ur1: total reflectance for normal incidence, with any lost light removed
@@ -500,17 +503,22 @@ class DoubleSphere:
             f_ru: fraction of the unscattered reflectance that is collected
             f_tu: fraction of the unscattered transmittance that is collected.  If this is
                 zero then the third port of the transmission sphere is open.
+            wall_effect: `WallEffect` when the sample ports have walls
         """
         r_third, r_cal = self.t_sphere.third_port(f_tu)
         r_std = self.r_sphere.r_std
         sample = (ur1 - R_u, uru, ut1 - T_u, utu, uru_t, f_ru * R_u, f_tu * T_u, r_third)
 
-        r_0 = self.two_sphere_r(0.0, 0.0, 0.0, 0.0)
+        port = iad.mc_lost.WallEffect(r_std, r_std) if wall_effect is None else wall_effect
+
+        r_0 = self.two_sphere_r(0.0, port.empty_r, 0.0, 0.0, uru_t=port.empty_t)
         m_r = r_std * (self.two_sphere_r(*sample) - r_0)
-        m_r *= self._safe_inverse(self.two_sphere_r(r_std, r_std, 0.0, 0.0) - r_0)
+        r_100 = self.two_sphere_r(port.standard_direct, port.standard_diffuse, 0.0, 0.0, uru_t=port.empty_t)
+        m_r *= self._safe_inverse(r_100 - r_0)
 
         m_t = self.two_sphere_t(*sample)
-        m_t *= self._safe_inverse(self.two_sphere_t(0.0, 0.0, 0.0, 1.0, T_u=1.0, r_third=r_cal))
+        empty = (0.0, port.joined_r, 0.0, port.joined_through, port.joined_t)
+        m_t *= self._safe_inverse(self.two_sphere_t(*empty, T_u=1.0, r_third=r_cal))
 
         return m_r, m_t
 

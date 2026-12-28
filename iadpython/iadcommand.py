@@ -70,7 +70,7 @@ def print_error_legend():
     print("   U  ==> M_U is too big   ")
     print("   u  ==> M_U is too small")
     print("   !  ==> M_R + M_T > 1    ")
-    print("   P  ==> Beam does not fit through a port, or sample ports differ")
+    print("   P  ==> Beam does not fit through a port or hits its wall, or sample ports differ")
     print("   m  ==> Lost-light correction failed")
     print("   L  ==> Lost light puts data out of reach")
     print("   C  ==> Constraints disagree")
@@ -173,7 +173,7 @@ def validator_positive(value):
         fvalue = float(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(f"Commandline: {value} is not a valid number") from exc
-    if fvalue < 0:
+    if np.isnan(fvalue) or fvalue < 0:
         raise argparse.ArgumentTypeError(f"{value} is not positive")
     return fvalue
 
@@ -352,6 +352,11 @@ arg_specs = [
         "help": "Use this reduced scattering coefficient, even if g changes",
     },
     {"flags": ["-J"], "action": "store_true", "help": "Generate grid after inverse calculation"},
+    {
+        "flags": ["-K"],
+        "type": validator_01,
+        "help": "Reflectance of the port walls (default: same as the sphere wall)",
+    },
     {"flags": ["-l"], "type": validator_wave_limits, "help": "Wavelength limits"},
     {"flags": ["-L"], "type": float, "help": "Specify the wavelength lambda"},
     {"flags": ["-M"], "type": validator_mc_iterations, "help": "Number of Monte Carlo iterations"},
@@ -416,6 +421,16 @@ arg_specs = [
     {"flags": ["-W"], "type": validator_01, "help": "Transmission sphere wall reflectivity"},
     {"flags": ["-x"], "type": int, "help": "Set debugging level"},
     {"flags": ["-X"], "action": "store_true", "help": "Dual beam configuration"},
+    {
+        "flags": ["-y"],
+        "type": validator_positive,
+        "help": "Length of the wall of the sample port in the reflection sphere",
+    },
+    {
+        "flags": ["-Y"],
+        "type": validator_positive,
+        "help": "Length of the wall of the sample port in the transmission sphere",
+    },
     {"flags": ["-z"], "action": "store_true", "help": "Do forward calculation"},
     {
         "flags": ["filename"],
@@ -591,6 +606,9 @@ def _filter_experiment_by_wavelength(exp, limits):
         "tolerance",
         "f_r",
         "max_mc_iterations",
+        "wall_length_r",
+        "wall_length_t",
+        "wall_reflectance",
     ]
     for attr in exp_attrs:
         setattr(filtered, attr, _slice_if_matching_length(getattr(filtered, attr), mask))
@@ -780,6 +798,15 @@ def add_experiment_constraints(exp, args):
     if getattr(args, "W", None) is not None and exp.t_sphere is not None:
         exp.t_sphere.r_wall = args.W
 
+    if getattr(args, "y", None) is not None:
+        exp.wall_length_r = args.y
+
+    if getattr(args, "Y", None) is not None:
+        exp.wall_length_t = args.Y
+
+    if getattr(args, "K", None) is not None:
+        exp.wall_reflectance = args.K
+
     if getattr(args, "H", None) is not None:
         r_baffle = args.H in (1, 3)
         t_baffle = args.H in (2, 3)
@@ -889,12 +916,14 @@ def forward_calculation(exp):
 
     num_spheres = int(exp.num_spheres) if np.isscalar(exp.num_spheres) else 0
     if num_spheres > 0:
+        if exp.max_mc_iterations > 0 and exp.beam_hits_port_wall():
+            raise argparse.ArgumentTypeError("Commandline: the tilted beam hits the wall of a sample port")
         print()
         print("Sphere properties (%d sphere%s)" % (num_spheres, "" if num_spheres == 1 else "s"))
         if exp.r_sphere is not None:
-            _print_forward_sphere_block(exp.r_sphere, "Reflection sphere", reflection=True)
+            _print_forward_sphere_block(exp, "Reflection sphere", reflection=True)
         if num_spheres == 2 and exp.t_sphere is not None:
-            _print_forward_sphere_block(exp.t_sphere, "Transmission sphere", reflection=False)
+            _print_forward_sphere_block(exp, "Transmission sphere", reflection=False)
 
     ur1, ut1, uru, utu = exp.sample.rt()
     ru, tu = exp.sample.unscattered_rt()
@@ -914,8 +943,9 @@ def forward_calculation(exp):
     sys.exit(0)
 
 
-def _print_forward_sphere_block(sphere, title, reflection):
+def _print_forward_sphere_block(exp, title, reflection):
     """Print sphere properties for the -z forward calculation output."""
+    sphere = exp.r_sphere if reflection else exp.t_sphere
     baffle_text = "has a baffle" if bool(getattr(sphere, "baffle", False)) else "has no baffle"
     third_label = "entrance port diameter" if reflection else "  third port diameter"
     print("   %s %s between sample and detector" % (title, baffle_text))
@@ -925,6 +955,11 @@ def _print_forward_sphere_block(sphere, title, reflection):
     print("               detector port diameter = %7.1f mm" % float(sphere.detector.d))
     print("                 detector reflectance = %7.1f %%" % (float(sphere.detector.uru) * 100))
     print("                     wall reflectance = %7.1f %%" % (float(sphere.r_wall) * 100))
+    if exp.has_port_walls():
+        length = exp.wall_length_r if reflection else exp.wall_length_t
+        reflectance = sphere.r_wall if exp.wall_reflectance is None else exp.wall_reflectance
+        print("                     port wall length = %7.1f mm" % float(length))
+        print("                port wall reflectance = %7.1f %%" % (float(reflectance) * 100))
     print("                 calibration standard = %7.1f %%" % (float(sphere.r_std) * 100))
 
 
@@ -993,6 +1028,15 @@ def _print_sphere_header(exp, sphere_name, title, third_label):
     wall_reflectance = _format_header_value(exp, "w", "%7.1f %%", _sphere_attr(sphere, "r_wall") * 100)
     print(f"#                 detector reflectance = {detector_reflectance:7.1f} %")
     print(f"#                     wall reflectance = {wall_reflectance}")
+    has_column = any(label in _input_column_labels(exp) for label in "yY")
+    if has_column or exp.wall_length_r > 0 or exp.wall_length_t > 0:
+        label, attr = ("y", "wall_length_r") if sphere_name == "r_sphere" else ("Y", "wall_length_t")
+        length = _format_header_value(exp, label, "%7.1f mm", getattr(exp, attr))
+        reflectance = wall_reflectance
+        if exp.wall_reflectance is not None:
+            reflectance = _format_header_value(exp, "K", "%7.1f %%", np.asarray(exp.wall_reflectance) * 100)
+        print(f"#                     port wall length = {length}")
+        print(f"#                port wall reflectance = {reflectance}")
     if sphere_name == "r_sphere":
         standard = _format_header_value(exp, "R", "%7.1f %%", _sphere_attr(sphere, "r_std") * 100)
     else:
@@ -1232,6 +1276,8 @@ def _ports_are_bad(exp):
     # if the exit port holds the standard then there is only a warning
     if exp.fraction_of_tc_in_mt == 0 and 0 < leave * (1 + 1e-9) < beam:
         return True
+    if exp.beam_hits_port_wall():
+        return True
     return exp.num_spheres == 2 and not np.isclose(exp.r_sphere.sample.d, exp.t_sphere.sample.d, rtol=1e-6, atol=0)
 
 
@@ -1321,7 +1367,9 @@ def _print_long_error(err):
     if err == InputError.TOO_MUCH_LIGHT:
         print("Failed Search, Total light bigger than 1", file=sys.stderr)
     if err == InputError.BAD_PORTS:
-        print("Failed Search, beam does not fit through a port, or sample ports differ", file=sys.stderr)
+        print(
+            "Failed Search, beam does not fit through a port or hits its wall, or sample ports differ", file=sys.stderr
+        )
     if err == InputError.LOST_LIGHT_FAILED:
         print("Failed Search, nothing fits after correcting for lost light", file=sys.stderr)
     if err == InputError.LOST_LIGHT_OUT_OF_REACH:
@@ -1388,6 +1436,9 @@ def _point_experiment(exp, index=None):
         "tolerance",
         "f_r",
         "max_mc_iterations",
+        "wall_length_r",
+        "wall_length_t",
+        "wall_reflectance",
     ]
     for attr in exp_attrs:
         setattr(point, attr, _point_value(getattr(exp, attr), index))
@@ -1446,8 +1497,10 @@ def _grid_filename(args):
 def _populate_grid_lost_light(exp):
     """Find the lost light for a scalar grid point."""
     losses = (0, 0, 0, 0, 0)
+    exp.wall_effect = None
     if exp.max_mc_iterations > 0 and exp.num_spheres > 0 and exp.mc_lost_path is not None:
         s = exp.sample
+        exp._find_wall_effect()  # pylint: disable=protected-access
         losses = exp._lost_light(s.a, s.b, s.g)  # pylint: disable=protected-access
     exp.ur1_lost, exp.ut1_lost, exp.uru_lost, exp.utu_lost, exp.uru_t_lost = losses
 
@@ -1568,6 +1621,18 @@ def _warn_exit_port(exp, forward=False):
     return True
 
 
+def _warn_port_wall(exp):
+    """Warn if the walls of the sample ports are ignored, and return True if they are."""
+    if not (exp.wall_length_r > 0 or exp.wall_length_t > 0):
+        return False
+    if exp.num_spheres > 0 and exp.max_mc_iterations > 0:
+        return False
+    if exp.verbosity > 0:
+        reason = "-M 0 turns off lost light" if exp.num_spheres > 0 else "no spheres are used"
+        print(f"Warning: the port walls (-y and -Y) are ignored because {reason}.", file=sys.stderr)
+    return True
+
+
 def _invert_point(point):
     """Find the optical properties for one measurement, or set them to zero."""
     a, b, g = 0.0, 0.0, 0.0
@@ -1621,6 +1686,7 @@ def invert_file(exp, args):
     debug_lost_light = bool(exp.debug_level & iadpython.DEBUG_LOST_LIGHT)
     last_point = None
     warned = False
+    warned_wall = False
     warned_extra = args.z
     unsettled = 0
     start_time = time.time()
@@ -1637,6 +1703,7 @@ def invert_file(exp, args):
         for i in range(n_rows):
             point = _point_experiment(exp, i)
             warned = warned or _warn_exit_port(point)
+            warned_wall = warned_wall or _warn_port_wall(point)
             print_debug_data_point(point)
             _invert_point(point)
             exp.grid = point.grid
@@ -1743,7 +1810,9 @@ def main():
                         )
 
                 if file_args.z:
-                    _warn_exit_port(_point_experiment(exp, 0), forward=True)
+                    point = _point_experiment(exp, 0)
+                    _warn_exit_port(point, forward=True)
+                    _warn_port_wall(point)
                     forward_calculation(exp)
 
                 invert_file(exp, file_args)
@@ -1773,6 +1842,7 @@ def main():
 
         if args.z:
             _warn_exit_port(exp, forward=True)
+            _warn_port_wall(exp)
             forward_calculation(exp)
 
         if (exp.m_r is None) and (exp.m_t is None) and (exp.m_u is None):
@@ -1780,6 +1850,7 @@ def main():
 
         point = _point_experiment(_filter_experiment_by_wavelength(exp, getattr(args, "l", None)))
         _warn_exit_port(point)
+        _warn_port_wall(point)
         print_debug_data_point(point)
         _invert_point(point)
         if not args.z:
