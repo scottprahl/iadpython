@@ -113,6 +113,43 @@ def test_no_walls(commands):
     assert min(exp._get_losses()) == 0
 
 
+def test_largest_m_r(commands, monkeypatch):
+    """A white wall raises the largest possible M_R, and a dark one does not lower it."""
+    exp = _experiment(wall_effect=EFFECT)
+    exp.r_sphere.r_std = 0.8
+    flat = exp.largest_m_r()
+    assert flat > 1 and not commands
+
+    def largest(white, standard):
+        effects = {1.0: WallEffect(*white), 0.8: WallEffect(*standard)}
+        monkeypatch.setattr(exp, "_wall_effect_for", effects.get)
+        return exp.largest_m_r()
+
+    exp.wall_length_r = 2
+    exp.ur1_lost = 0.1
+    before = exp._get_losses()
+    assert largest((1, 1), (0.8, 0.8)) == pytest.approx(flat)
+    assert largest((0.99, 0.99), (0.77, 0.77)) > flat + 0.01
+    assert largest((0.5, 0.5), (0.45, 0.45)) == flat
+    assert exp._get_losses() == before and exp.wall_effect == EFFECT
+
+
+def test_largest_m_r_without_mc_lost(monkeypatch):
+    """The limit without a wall is used when `mc_lost` is missing."""
+    exp = _experiment()
+    flat = exp.largest_m_r()
+    exp.wall_length_r = 2
+    exp.mc_lost_path = None
+    assert exp.largest_m_r() == flat
+
+    def missing(*_args, **_kwargs):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(exp, "_wall_effect_for", missing)
+    exp.mc_lost_path = "nothing"
+    assert exp.largest_m_r() == flat
+
+
 def test_old_program(monkeypatch):
     """Say so when `mc_lost` prints the wrong number of values."""
     monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: SimpleNamespace(stdout="1 2 3"))

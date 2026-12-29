@@ -227,6 +227,17 @@ def test_white_samples(spheres, options, tmp_path):
     compare(options, options, tmp_path, 0.002, 80)
 
 
+@pytest.mark.parametrize("spheres", [1, 2])
+def test_white_samples_behind_walls(spheres, tmp_path):
+    """Both programs have the same limit for M_R when the sample port has a wall."""
+    values = itertools.product((1.02, 1.033, 1.059, 1.072, 1.09), (0.9, 0.8), ((5, 1), (5, 0)))
+    path = tmp_path / "data.rxt"
+    header = f"IAD1 1.4 1.5 1 1 1 0.99 {spheres}  100 20 12 5 0.97  100 20 0 5 0.97\nr t R y K\n"
+    path.write_text(header + "".join(f"{m_r:.4f} 0 {r} {y} {k}\n" for m_r, r, (y, k) in values), encoding="utf-8")
+    options = ["-M", "0", "-V", "0", "-o", "out.txt", str(path)]
+    compare(options, options, tmp_path, 0.002, 20)
+
+
 @pytest.mark.parametrize("source", SPHERE_FILES, ids=lambda path: path.stem)
 def test_file_with_lost_light(source, tmp_path):
     """Data files with lost light."""

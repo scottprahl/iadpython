@@ -937,17 +937,37 @@ class Experiment:
     def largest_m_r(self):
         """Return the reading for a sample that reflects all of the light, or 1 if that is larger.
 
-        A sphere is brighter with this sample than with a standard that is not perfectly white.
+        A sphere is brighter with this sample than with a standard that is not perfectly white.  A white wall
+        around the sample port makes this difference larger.
         """
         if not self.num_spheres:
             return 1.0
+        losses, wall_effect = self._get_losses(), self.wall_effect
         original = (self.sample.a, self.sample.b, self.sample.g, self.debug_level)
         try:
             self.debug_level = 0
             self.sample.a, self.sample.b, self.sample.g = 0.0, np.inf, 0.0
             m_r, _ = self.measured_rt_from_raw(1.0, 0.0, 1.0, 0.0, include_lost=False, debug_sphere=False)
-            return max(1.0, float(m_r))
+            limit = max(1.0, float(m_r))
+            if not self.has_port_walls() or self.mc_lost_path is None:
+                return limit
+            try:
+                white = self._wall_effect_for(1.0)
+                self._find_wall_effect()
+            except FileNotFoundError:
+                return limit
+
+            # light reflected by the surface of the sample does not hit the wall
+            s = self.sample
+            nu_inside = iad.cos_snell(1, s.nu_0, s.n)
+            r_u, _ = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, nu_inside, s.b_above, s.b_below)
+            self._set_losses((0.0, 0.0, 0.0, 0.0, 0.0))
+            ur1 = r_u + (1 - r_u) * white.standard_direct
+            m_r, _ = self.measured_rt_from_raw(ur1, 0.0, white.standard_diffuse, 0.0, debug_sphere=False)
+            return max(limit, float(m_r))
         finally:
+            self._set_losses(losses)
+            self.wall_effect = wall_effect
             self.sample.a, self.sample.b, self.sample.g, self.debug_level = original
 
     def check_measurements(self):
@@ -2127,18 +2147,22 @@ class Experiment:
             "num_spheres": int(self.num_spheres),
         }
 
+    def _wall_effect_for(self, r_std):
+        """Return what the port walls do to the calibration with a standard that has this reflectance."""
+        return iad_wall_effect(
+            float(r_std),
+            self._port_diameters(),
+            float(self.d_beam),
+            seed=int(self._mc_lost_seed),
+            binary_path=self.mc_lost_path,
+            **self._port_walls(),
+        )
+
     def _find_wall_effect(self):
         """Find what the port walls do to the calibration, or None if there are no walls."""
         self.wall_effect = None
         if self.has_port_walls():
-            self.wall_effect = iad_wall_effect(
-                float(1 if self.r_sphere is None else self.r_sphere.r_std),
-                self._port_diameters(),
-                float(self.d_beam),
-                seed=int(self._mc_lost_seed),
-                binary_path=self.mc_lost_path,
-                **self._port_walls(),
-            )
+            self.wall_effect = self._wall_effect_for(1 if self.r_sphere is None else self.r_sphere.r_std)
 
     def _lost_light(self, a, b, g, n_photons=None):
         """Return the light lost by a sample with these optical properties.

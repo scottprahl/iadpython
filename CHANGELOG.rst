@@ -1,16 +1,13 @@
 Changelog for ``iadpython`` package
 ===================================
 
-Unreleased
-----------
+0.7.0 (2026-12-25)
+------------------
 * the wall of a sample port can have a thickness, as in ``iad``.  Use ``-y``, ``-Y``, and ``-K``, columns with the same letters, or ``wall_length_r``, ``wall_length_t``, and ``wall_reflectance`` of an ``Experiment``.  Nothing changes without them
 * add a notebook about port walls, which shows that they matter most for samples that absorb little
 * port walls need a version of ``mc_lost`` with the ``-c`` option
 * ``iadc`` has port walls, and needs a ``libiad`` that has them too
 * ``iadc`` uses the diffuse light lost by the transmission sphere, instead of using that of the reflection sphere for both
-
-0.7.0 (2026-12-25)
-------------------
 * fix light incident at an angle (``-i``), which never worked.  The angle replaced the index of refraction and the sample was ignored, so ``iadp -i 40`` did not finish
 * the ``i`` column in a data file is the angle of incidence, as in ``iad``.  It was used as the number of quadrature points
 * choose the search the same way as ``iad`` for every combination of measurements and known values.  Known values are never changed, and a fit is successful only when every measurement and known value matches

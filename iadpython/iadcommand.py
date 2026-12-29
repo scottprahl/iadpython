@@ -652,7 +652,12 @@ def _uses_sphere(exp):
 
 def _configure_mc_lost(exp):
     """Attach the MC lost-light binary when the experiment can use it."""
-    if np.all(np.asarray(exp.max_mc_iterations) <= 0) or not _uses_sphere(exp):
+    if not _uses_sphere(exp):
+        return
+    if np.all(np.asarray(exp.max_mc_iterations) <= 0):
+        # port walls still change the largest possible M_R
+        if np.any(np.asarray(exp.wall_length_r) > 0) or np.any(np.asarray(exp.wall_length_t) > 0):
+            exp.mc_lost_path = _discover_mc_lost_binary()
         return
 
     exp.mc_lost_path = _discover_mc_lost_binary()
