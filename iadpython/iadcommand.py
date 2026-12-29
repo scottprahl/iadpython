@@ -375,7 +375,7 @@ arg_specs = [
         "type": int,
         "help": "Number of quadrature points (default=8, or 12 with -i)",
     },
-    {"flags": ["-r"], "type": validator_01, "help": "Total reflection measurement"},
+    {"flags": ["-r"], "type": validator_positive, "help": "Total reflection measurement"},
     {
         "flags": ["-R"],
         "type": validator_01,
@@ -751,6 +751,8 @@ def add_experiment_constraints(exp, args):
         exp.d_beam = args.diameter
 
     if args.r is not None:
+        if args.r > 1 and np.all(np.asarray(exp.num_spheres) == 0):
+            raise argparse.ArgumentTypeError(f"Commandline: -r {args.r:g} is not between 0 and 1")
         exp.m_r = args.r
 
     if args.t is not None:
@@ -1289,7 +1291,7 @@ def _input_error(exp):
 
     if m_r < 0:
         return InputError.MR_TOO_SMALL
-    if _exceeds(m_r, 1, exp.tolerance):
+    if m_r > 1 and _exceeds(m_r, exp.largest_m_r(), exp.tolerance):
         return InputError.MR_TOO_BIG
 
     if m_u < 0:

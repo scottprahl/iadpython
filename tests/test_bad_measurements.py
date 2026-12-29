@@ -83,8 +83,16 @@ SPHERES = """
     t  -0.1    -0.1    0.1
     T  1.1     1.1     0.1
     """
+# a white sample reads more than the standard if that is not white
+WHITE = """
+    R  1.05    0       0.99
+    *  1.05    0       0.8
+    R  1.07    0       0.8
+    *  1.2     0       0.2
+    R  1.3     0       0.2
+    """
 CASES = [(0, columns, options, rows) for (columns, options), rows in NO_SPHERES.items()]
-CASES += [(1, "r t u", "", SPHERES), (2, "r t u", "", SPHERES)]
+CASES += [(1, "r t u", "", SPHERES), (2, "r t u", "", SPHERES), (1, "r t R", "", WHITE), (2, "r t R", "", WHITE)]
 
 
 def run(monkeypatch, *args):
@@ -116,6 +124,14 @@ def test_marks(monkeypatch, tmp_path, spheres, columns, options, rows):
 def test_command_line(monkeypatch, option, value):
     """Impossible values are refused on the command line."""
     assert run(monkeypatch, option, value) != 0
+
+
+@pytest.mark.parametrize("value, mark", [("1.05", "*"), ("1.07", "R")])
+def test_dark_standard(capsys, monkeypatch, value, mark):
+    """M_R above 1 is possible on the command line too."""
+    spheres = ["-S", "1", "-1", "100 20 12 5 0.97", "-2", "100 20 0 5 0.97", "-R", "0.8"]
+    assert run(monkeypatch, *spheres, "-n", "1.4", "-t", "0", "-r", value) == 0
+    assert capsys.readouterr().out.split()[-1] == mark
 
 
 @pytest.mark.parametrize("name", ["r", "t", "u"])

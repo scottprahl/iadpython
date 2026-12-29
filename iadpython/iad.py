@@ -929,6 +929,22 @@ class Experiment:
             s += iad.stringify("%.5f", self.m_u) + "\n"
         return s
 
+    def largest_m_r(self):
+        """Return the reading for a sample that reflects all of the light, or 1 if that is larger.
+
+        A sphere is brighter with this sample than with a standard that is not perfectly white.
+        """
+        if not self.num_spheres:
+            return 1.0
+        original = (self.sample.a, self.sample.b, self.sample.g, self.debug_level)
+        try:
+            self.debug_level = 0
+            self.sample.a, self.sample.b, self.sample.g = 0.0, np.inf, 0.0
+            m_r, _ = self.measured_rt_from_raw(1.0, 0.0, 1.0, 0.0, include_lost=False, debug_sphere=False)
+            return max(1.0, float(m_r))
+        finally:
+            self.sample.a, self.sample.b, self.sample.g, self.debug_level = original
+
     def check_measurements(self):
         """Make sure measurements are sane."""
         between = " Must be between 0 and 1."
@@ -941,8 +957,9 @@ class Experiment:
             raise ValueError("invert_scalar_rt() is only for scalar m_r, m_t, m_u")
 
         if self.m_r is not None:
-            if not 0 <= self.m_r <= largest:
-                raise ValueError("Invalid refl. %.4f" % self.m_r + between)
+            largest_m_r = self.largest_m_r() if self.m_r > 1 else 1.0
+            if not 0 <= self.m_r <= largest_m_r * largest:
+                raise ValueError("Invalid refl. %.4f Must be between 0 and %.4g." % (self.m_r, largest_m_r))
 
         if self.m_t is not None:
             if not 0 <= self.m_t <= largest:

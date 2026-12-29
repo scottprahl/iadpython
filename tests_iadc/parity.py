@@ -205,6 +205,20 @@ def test_impossible_measurements(spheres, options, tmp_path):
     assert [x for x in zip(rows, *marks) if x[1] != x[2]] == []
 
 
+@pytest.mark.parametrize("spheres", [1, 2])
+@pytest.mark.parametrize("options", ["", "-c 0", "-f 0.2", "-H 0", "-i 30 -q 12"])
+def test_white_samples(spheres, options, tmp_path):
+    """Both programs have the same limit for M_R when the standard is not white."""
+    if spheres == 2 and "-f" in options:
+        pytest.skip("not allowed with two spheres")
+    values = itertools.product([1 + 0.013 * i for i in range(20)], (0.99, 0.8, 0.5, 0.2))
+    path = tmp_path / "data.rxt"
+    header = f"IAD1 1.4 1.5 1 1 1 0.99 {spheres}  100 20 12 5 0.97  100 20 0 5 0.97\nr t R\n"
+    path.write_text(header + "".join(f"{m_r:.4f} 0 {r_std}\n" for m_r, r_std in values), encoding="utf-8")
+    options = ["-M", "0", "-V", "0", *options.split(), "-o", "out.txt", str(path)]
+    compare(options, options, tmp_path, 0.002, 80)
+
+
 @pytest.mark.parametrize("source", SPHERE_FILES, ids=lambda path: path.stem)
 def test_file_with_lost_light(source, tmp_path):
     """Data files with lost light."""
