@@ -61,7 +61,7 @@ def _command_line_row(capsys, monkeypatch, *options):
 
 def test_more_light_out_than_in(capsys, monkeypatch):
     """Without a sphere, M_R + M_T cannot exceed 1."""
-    row = _command_line_row(capsys, monkeypatch, "-r", "0.5", "-t", "0.501")
+    row = _command_line_row(capsys, monkeypatch, "-r", "0.5", "-t", "0.502")
     assert row[-1] == "!"
     assert float(row[5]) == float(row[6]) == 0
     assert _command_line_row(capsys, monkeypatch, "-r", "0.5", "-t", "0.5")[-1] == "*"

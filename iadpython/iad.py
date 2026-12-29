@@ -932,6 +932,7 @@ class Experiment:
     def check_measurements(self):
         """Make sure measurements are sane."""
         between = " Must be between 0 and 1."
+        largest = 1 + self.tolerance**0.5  # a white sample can be rounded up
         if (
             not (self.m_r is None or np.isscalar(self.m_r))
             or not (self.m_t is None or np.isscalar(self.m_t))
@@ -940,15 +941,15 @@ class Experiment:
             raise ValueError("invert_scalar_rt() is only for scalar m_r, m_t, m_u")
 
         if self.m_r is not None:
-            if self.m_r < 0 or self.m_r > 1:
+            if not 0 <= self.m_r <= largest:
                 raise ValueError("Invalid refl. %.4f" % self.m_r + between)
 
         if self.m_t is not None:
-            if self.m_t < 0 or self.m_t > 1:
+            if not 0 <= self.m_t <= largest:
                 raise ValueError("Invalid trans. %.4f" % self.m_t + between)
 
         if self.m_u is not None:
-            if self.m_u < 0 or self.m_u > 1:
+            if not 0 <= self.m_u <= largest:
                 raise ValueError("Invalid unscattered trans. %.4f." % self.m_u + between)
 
         if self.num_spheres:

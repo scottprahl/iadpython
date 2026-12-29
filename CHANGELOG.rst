@@ -47,6 +47,11 @@ Changelog for ``iadpython`` package
 * ``-e`` no longer changes how well lost light must settle
 * fix lost light without slides.  A 1 mm air gap was left on each side of the sample, which made ``mu_a`` about 10% too small
 * ``iadp`` reports ``!`` when ``M_R + M_T > 1`` without a sphere, as ``iad`` does
+* ``iadp`` and ``iad`` test ``M_R``, ``M_T``, and ``M_U`` in the same way and in the same order.  A row that is refused has only zeros for results
+* a measurement that is ``nan`` is refused on the command line and marked ``?`` in a data file
+* mark ``M_T`` ``T`` and ``M_U`` ``U`` when they are more than a clear sample transmits.  ``M_U`` is also marked when ``M_T`` is zero
+* mark a row ``!`` when ``M_R + M_U > 1`` and ``M_T`` was not measured
+* a clear or white sample is no longer refused because its measurements were rounded
 * ``iadp`` shows zeros for impossible measurements on the command line, as it does for files
 * add a notebook with drawings of every way to collect or lose unscattered light (``-c`` and ``-C``)
 * fix ``M_R`` and ``M_T`` for spheres without a baffle, which let light leaving the flat sample fall back on it

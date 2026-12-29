@@ -56,6 +56,7 @@ class InputError(Enum):
     CONSTRAINTS_DISAGREE = 12
     NOT_ENOUGH_KNOWN = 13
     BAD_SPHERE = 14
+    NOT_A_NUMBER = 15
 
 
 def print_error_legend():
@@ -75,7 +76,7 @@ def print_error_legend():
     print("   L  ==> Lost light puts data out of reach")
     print("   C  ==> Constraints disagree")
     print("   N  ==> Not enough is known")
-    print("   ?  ==> Sphere description is wrong")
+    print("   ?  ==> Sphere is wrong or M_R, M_T, or M_U is nan")
     print("   +  ==> Did not converge\n")
     sys.exit(0)
 
@@ -173,7 +174,7 @@ def validator_positive(value):
         fvalue = float(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(f"Commandline: {value} is not a valid number") from exc
-    if fvalue < 0:
+    if fvalue < 0 or np.isnan(fvalue):
         raise argparse.ArgumentTypeError(f"{value} is not positive")
     return fvalue
 
@@ -1206,7 +1207,7 @@ def _minimum_mr_mt(exp):
         exp.sample.g = 0.0 if known["g"] is None else known["g"]
         exp.debug_level &= ~iadpython.DEBUG_EVERY_CALC
         ur1, ut1, uru, utu = exp.sample.rt()
-        return exp.measured_rt_from_raw(ur1, ut1, uru, utu, include_lost=False)
+        return exp.measured_rt_from_raw(ur1, ut1, uru, utu, include_lost=False, debug_sphere=False)
     finally:
         exp.sample.a, exp.sample.b, exp.sample.g = original_abg
         exp.debug_level = original_debug
@@ -1235,58 +1236,87 @@ def _ports_are_bad(exp):
     return exp.num_spheres == 2 and not np.isclose(exp.r_sphere.sample.d, exp.t_sphere.sample.d, rtol=1e-6, atol=0)
 
 
-def _too_much_light(exp):
-    """Return True when more light leaves the sample than hits it.
+def _exceeds(value, limit, tolerance):
+    """Return True when value is larger than limit by more than the error allowed in a fit.
 
-    Sphere readings are relative to a standard and may add up to more than one.
+    Measurements are rounded, and those of a clear or white sample are exactly at a limit.
     """
-    return exp.num_spheres == 0 and (exp.m_r or 0) + (exp.m_t or 0) > 1
+    return value > limit + max(limit, 0.01) * tolerance**0.5
 
 
-def _cannot_be_inverted(exp):
-    """Return True when a row should be reported without searching."""
-    for measurement in (exp.m_r, exp.m_t, exp.m_u):
-        if measurement is not None and not 0 <= measurement <= 1:
-            return True
-    return _too_much_light(exp) or _sphere_is_bad(exp) or _ports_are_bad(exp)
+def _clear_sample_limits(exp):
+    """Return the largest possible `M_T` and `M_U` when there are fewer than two spheres."""
+    original = (exp.sample.a, exp.sample.b, exp.sample.g, exp.debug_level)
+    try:
+        exp.debug_level &= ~iadpython.DEBUG_EVERY_CALC
+        exp.sample.a, exp.sample.b, exp.sample.g = 0.0, 0.0, 0.0
+        nu_inside = iadpython.cos_snell(1, exp.sample.nu_0, exp.sample.n)
+        r_u, t_u = iadpython.specular_rt(
+            exp.sample.n_above,
+            exp.sample.n,
+            exp.sample.n_below,
+            0,
+            nu_inside,
+            exp.sample.b_above,
+            exp.sample.b_below,
+        )
+        if exp.num_spheres == 2:
+            return None, t_u
+        # all of the transmitted light is unscattered, or all of it is scattered
+        unscattered = exp.measured_rt_from_raw(r_u, t_u, 1.0, 0.0, include_lost=False, debug_sphere=False)[1]
+        exp.sample.b = np.inf
+        scattered = exp.measured_rt_from_raw(r_u, t_u, 1.0, 0.0, include_lost=False, debug_sphere=False)[1]
+        return max(float(unscattered), float(scattered)), t_u
+    finally:
+        exp.sample.a, exp.sample.b, exp.sample.g, exp.debug_level = original
 
 
-def _debug_input_error(exp):
-    """Approximate CWEB `measure_OK()` for long debug status output."""
+def _input_error(exp):
+    """Return why a row cannot be inverted, with the same tests in the same order as CWEB `measure_OK()`."""
+    # pylint: disable=too-many-return-statements
     m_r = 0.0 if exp.m_r is None else float(exp.m_r)
     m_t = 0.0 if exp.m_t is None else float(exp.m_t)
     m_u = 0.0 if exp.m_u is None else float(exp.m_u)
 
+    if np.isnan([m_r, m_t, m_u]).any():
+        return InputError.NOT_A_NUMBER
+
+    max_mt, max_mu = _clear_sample_limits(exp)
     if m_t < 0:
         return InputError.MT_TOO_SMALL
-    if m_t > 1:
+    if _exceeds(m_t, 1, exp.tolerance) or (max_mt is not None and _exceeds(m_t, max_mt, exp.tolerance)):
         return InputError.MT_TOO_BIG
+
     if m_r < 0:
         return InputError.MR_TOO_SMALL
-    if m_r > 1:
+    if _exceeds(m_r, 1, exp.tolerance):
         return InputError.MR_TOO_BIG
-    if _too_much_light(exp):
-        return InputError.TOO_MUCH_LIGHT
-
-    try:
-        min_mr, _min_mt = _minimum_mr_mt(exp)
-    except (ValueError, FloatingPointError, OverflowError):
-        min_mr = None
-    # a sample that does not scatter has the smallest M_R, so allow for rounding
-    if exp.m_r is not None and min_mr is not None and m_r < float(min_mr) * (1 - exp.tolerance**0.5):
-        return InputError.MR_TOO_SMALL
 
     if m_u < 0:
         return InputError.MU_TOO_SMALL
-    # they are the same for a sample that does not scatter, so allow for rounding, and
-    # M_T measured with a sphere may be smaller because it is relative to a standard
-    if exp.num_spheres == 0 and 0 < m_t < m_u * exp.fraction_of_tc_in_mt * (1 - exp.tolerance**0.5):
+    if _exceeds(m_u, max_mu, exp.tolerance):
         return InputError.MU_TOO_BIG
+    # M_T measured with a sphere may be smaller because it is relative to a standard
+    if exp.num_spheres == 0 and exp.m_t is not None and _exceeds(exp.fraction_of_tc_in_mt * m_u, m_t, exp.tolerance):
+        return InputError.MU_TOO_BIG
+
+    if exp.m_r is not None and _exceeds(float(_minimum_mr_mt(exp)[0]), m_r, exp.tolerance):
+        return InputError.MR_TOO_SMALL
+
+    # readings with a sphere are relative to a standard and may add up to more than one
+    if exp.num_spheres == 0 and _exceeds(m_r + (m_u if exp.m_t is None else m_t), 1, exp.tolerance):
+        return InputError.TOO_MUCH_LIGHT
+
     if _sphere_is_bad(exp):
         return InputError.BAD_SPHERE
     if _ports_are_bad(exp):
         return InputError.BAD_PORTS
-    return _search_error(exp)
+    return InputError.NO_ERROR
+
+
+def _cannot_be_inverted(exp):
+    """Return True when a row should be reported without searching."""
+    return _input_error(exp) != InputError.NO_ERROR
 
 
 def _search_error(exp):
@@ -1320,9 +1350,12 @@ def _print_long_error(err):
     if err == InputError.MU_TOO_BIG:
         print("Failed Search, M_U is too big", file=sys.stderr)
     if err == InputError.MU_TOO_SMALL:
-        print("Failed Search, M_U is too snall", file=sys.stderr)
+        print("Failed Search, M_U is too small", file=sys.stderr)
     if err == InputError.TOO_MUCH_LIGHT:
-        print("Failed Search, Total light bigger than 1", file=sys.stderr)
+        print("Failed Search, M_R + M_T exceeds 1", file=sys.stderr)
+        print("    M_U is used if M_T was not measured", file=sys.stderr)
+    if err == InputError.NOT_A_NUMBER:
+        print("Failed Search, a measurement is not a number", file=sys.stderr)
     if err == InputError.BAD_PORTS:
         print("Failed Search, beam does not fit through a port, or sample ports differ", file=sys.stderr)
     if err == InputError.LOST_LIGHT_FAILED:
@@ -1350,11 +1383,9 @@ def print_debug_search_status(exp):
 
 def _result_input_error(exp):
     """Return and store the one-character result status for an inversion."""
-    debugging = getattr(exp, "debug_level", 0) and not exp.debug_level & iadpython.DEBUG_A_LITTLE
-    if debugging and not _cannot_be_inverted(exp):
+    err = _input_error(exp)
+    if err == InputError.NO_ERROR:
         err = _search_error(exp)
-    else:
-        err = _debug_input_error(exp)
     exp.error = err.value
     return err
 

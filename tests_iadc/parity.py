@@ -7,6 +7,7 @@ PLAN.md in the iad repository).  Use ``make parity``.  The name of this file kee
 ``make iadc-test`` from collecting it.
 """
 
+import itertools
 import os
 import re
 import subprocess
@@ -181,11 +182,27 @@ def compare(iad_options, iadp_options, folder, tolerance, count=1):
 @pytest.mark.parametrize("source", FILES, ids=lambda path: path.stem)
 def test_file(source, tmp_path):
     """Data files without lost light."""
-    if source.stem == "ville2":
-        pytest.xfail("M_T is too big and M_R + M_T > 1.  iad reports the first (T) and iadp the second (!)")
     path, count, extra = shorten(source, ROWS, tmp_path)
     options = ["-M", "0", "-V", "0", "-o", "out.txt", str(path)]
     compare(extra + options, options, tmp_path, 0.002, count)
+
+
+@pytest.mark.parametrize("spheres", [0, 1, 2])
+@pytest.mark.parametrize("options", ["", "-C 0", "-c 0", "-g 0.8", "-b 1"])
+def test_impossible_measurements(spheres, options, tmp_path):
+    """Both programs give the same mark however many measurements are impossible."""
+    values = itertools.product((-0.1, 0.02, 0.3, 0.6, 1.1), (-0.1, 0, 0.3, 0.93, 0.99, 1.1), (-0.1, 0, 0.3, 0.93, 1.1))
+    rows = [" ".join(map(str, row)) for row in values]
+    path = tmp_path / "data.rxt"
+    header = f"IAD1 1.4 1.5 1 1 1 0.99 {spheres}  100 20 12 5 0.97  100 20 0 5 0.97\nr t u\n"
+    path.write_text(header + "\n".join(rows) + "\n", encoding="utf-8")
+    options = ["-M", "0", "-V", "0", *options.split(), "-o", "out.txt", str(path)]
+    marks = []
+    for command in ([str(IAD_REPO / "iad")], IADP):
+        marks.append([mark for _, mark in results(command, options, tmp_path)])
+        (tmp_path / "out.txt").unlink()
+    assert len(marks[0]) == len(marks[1]) == len(rows)
+    assert [x for x in zip(rows, *marks) if x[1] != x[2]] == []
 
 
 @pytest.mark.parametrize("source", SPHERE_FILES, ids=lambda path: path.stem)
