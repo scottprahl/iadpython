@@ -22,6 +22,9 @@ def test_measure_type_matches_c():
     assert (measure.lost_t.direct, measure.lost_t.diffuse) == (0, 0)
     assert measure.utu_lost == 0
     assert (measure.d_sphere_r, measure.d_sphere_t) == (203.2, 203.2)
+    for wall in (measure.wall_r, measure.wall_t):
+        assert (wall.length, wall.reflectance) == (0, -99)
+    assert [getattr(measure.effect, name) for name, _ in measure.effect._fields_] == [0] * 8
 
 
 def test_a_library_that_does_not_match_is_refused(monkeypatch):

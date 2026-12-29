@@ -19,6 +19,7 @@ Example:
 import os
 import ctypes
 import ctypes.util
+import warnings
 import numpy as np
 
 from iadpython.mc_lost import compiled_package, iad_repository
@@ -134,6 +135,30 @@ class LostType(ctypes.Structure):
     )
 
 
+class PortWallType(ctypes.Structure):
+    """ctypes mirror of the C `struct port_wall_type`."""
+
+    _fields_ = (
+        ("length", ctypes.c_double),
+        ("reflectance", ctypes.c_double),
+    )
+
+
+class WallEffectType(ctypes.Structure):
+    """ctypes mirror of the C `struct wall_effect_type`."""
+
+    _fields_ = (
+        ("known", ctypes.c_int),
+        ("standard_direct", ctypes.c_double),
+        ("standard_diffuse", ctypes.c_double),
+        ("empty_r", ctypes.c_double),
+        ("empty_t", ctypes.c_double),
+        ("joined_r", ctypes.c_double),
+        ("joined_t", ctypes.c_double),
+        ("joined_through", ctypes.c_double),
+    )
+
+
 class MeasureType(ctypes.Structure):
     """ctypes mirror of the C `struct measure_type`."""
 
@@ -181,6 +206,9 @@ class MeasureType(ctypes.Structure):
         ("d_sphere_r", ctypes.c_double),
         ("d_sphere_t", ctypes.c_double),
         ("given", ctypes.c_int),
+        ("wall_r", PortWallType),
+        ("wall_t", PortWallType),
+        ("effect", WallEffectType),
     )
 
 
@@ -554,6 +582,9 @@ libiad.MC_Lost.argtypes = (
 )
 libiad.MC_Lost.restype = None
 
+libiad.MC_Wall_Effect.argtypes = (ctypes.POINTER(MeasureType),)
+libiad.MC_Wall_Effect.restype = None
+
 libiad.Gain.argtypes = (ctypes.c_int, MeasureType, ctypes.c_double, ctypes.c_double)
 libiad.Gain.restype = ctypes.c_double
 
@@ -589,6 +620,12 @@ def _apply_sphere_to_measure(measure, sphere, reflection):
     setattr(measure, f"rw_{prefix}", float(sphere.r_wall))
     setattr(measure, f"rstd_{prefix}", float(sphere.r_std))
     setattr(measure, f"baffle_{prefix}", int(bool(sphere.baffle)))
+
+
+def _set_port_wall(wall, length, reflectance):
+    """Describe the wall of a sample port.  It is like the inside of the sphere if reflectance is None."""
+    wall.length = float(length)
+    wall.reflectance = float(_UNINITIALIZED if reflectance is None else reflectance)
 
 
 def _measure_from_experiment(experiment):
@@ -630,10 +667,16 @@ def _measure_from_experiment(experiment):
     if measure.num_spheres > 0:
         measure.lost_r.direct = float(experiment.ur1_lost)
         measure.lost_t.direct = float(experiment.ut1_lost)
-        # Python uses the same loss for diffuse light on either side of the sample
+        # this is the same on both sides of the sample unless the losses came from mc_lost
+        uru_t_lost = experiment.uru_lost if experiment.uru_t_lost is None else experiment.uru_t_lost
         measure.lost_r.diffuse = float(experiment.uru_lost)
-        measure.lost_t.diffuse = float(experiment.uru_lost)
+        measure.lost_t.diffuse = float(uru_t_lost)
         measure.utu_lost = float(experiment.utu_lost)
+
+    _set_port_wall(measure.wall_r, experiment.wall_length_r, experiment.wall_reflectance)
+    _set_port_wall(measure.wall_t, experiment.wall_length_t, experiment.wall_reflectance)
+    if experiment.wall_effect is not None:
+        measure.effect = WallEffectType(1, *(float(x) for x in experiment.wall_effect))
 
     return measure
 
@@ -941,7 +984,11 @@ class CSample:
 
 
 class CSphere:
-    """Class for spheres."""
+    """Class for spheres.
+
+    The sample port is a short cylinder if `port_wall_length` is not zero.  The wall of the port is like the inside
+    of the sphere unless `port_wall_refl` is given.  Neither one is part of the arrays.
+    """
 
     def __init__(self):
         """Initialize class."""
@@ -951,6 +998,8 @@ class CSphere:
         self.d_detector = 0.5 * 25.4
         self.refl_wall = 0.98
         self.refl_detector = 0.05
+        self.port_wall_length = 0.0  # mm
+        self.port_wall_refl = None
 
     def init_from_array(self, a):
         """Initialize with an array."""
@@ -986,6 +1035,11 @@ class CSphere:
         s += "detector port diameter = %.1f mm\n" % self.d_detector
         s += "wall reflectivity      = %.3f\n" % self.refl_wall
         s += "detector reflectivity  = %.3f" % self.refl_detector
+        if self.port_wall_length > 0:
+            s += "\nport wall length       = %.1f mm" % self.port_wall_length
+            s += "\nport wall reflectivity = %.3f" % (
+                self.refl_wall if self.port_wall_refl is None else self.port_wall_refl
+            )
         return s
 
 
@@ -1175,6 +1229,7 @@ class Experiment:
             setattr(m, f"aw_{side}", 1.0 - sample - empty - detector)
             setattr(m, f"rw_{side}", sphere.refl_wall)
             setattr(m, f"rd_{side}", sphere.refl_detector)
+            _set_port_wall(getattr(m, f"wall_{side}"), sphere.port_wall_length, sphere.port_wall_refl)
 
         m.rstd_r = self.measurement.standard_reflectance
         m.m_r = self.measurement.reflectance
@@ -1185,6 +1240,9 @@ class Experiment:
 
     def invert(self):
         """Calculate optical properties that match experiment.
+
+        The walls of the sample ports are part of the lost light, and so they are ignored unless
+        `analysis.monte_carlo_runs` is at least one.
 
         Returns:
             list with the albedo, optical thickness, and anisotropy
@@ -1200,6 +1258,11 @@ class Experiment:
 
         # light can only be lost through the ports of a sphere
         runs = int(self.analysis.monte_carlo_runs) if m.num_spheres > 0 else 0
+        if m.wall_r.length > 0 or m.wall_t.length > 0:
+            if runs == 0:
+                warnings.warn("the port walls are ignored because lost light is not calculated", stacklevel=2)
+            else:
+                libiad.MC_Wall_Effect(m)
         for _ in range(runs):
             totals = [ctypes.c_double() for _ in range(4)]
             lost_r, lost_t, utu_lost = LostType(), LostType(), ctypes.c_double()
