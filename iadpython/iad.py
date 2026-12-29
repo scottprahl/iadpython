@@ -833,7 +833,6 @@ class Experiment:
         self._known = None  # everything that is known or assumed during a search
 
         self.search = "unknown"
-        self.metric = 1
         self.tolerance = 1e-6  # largest squared relative error
         self.MC_tolerance = 0.01
         self.final_distance = 1

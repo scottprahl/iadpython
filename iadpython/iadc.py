@@ -22,7 +22,8 @@ import ctypes.util
 import warnings
 import numpy as np
 
-from iadpython.mc_lost import compiled_package, iad_repository
+from iadpython.iad import SEARCH_CODE_TO_NAME
+from iadpython.mc_lost import WallEffect, compiled_package, iad_repository
 
 __all__ = (
     "basic_rt",
@@ -35,6 +36,7 @@ __all__ = (
     "rt_cone",
     "rt_oblique",
     "rt_inverse",
+    "invert_rt",
 )
 
 _UNKNOWN = 0
@@ -46,6 +48,12 @@ _UNINITIALIZED = -99
 _HENYEY_GREENSTEIN = 1
 _REFLECTION_SPHERE = 1
 _TRANSMISSION_SPHERE = 0
+_TOO_MANY_ITERATIONS = 1
+_SEARCH_STALLED = 40
+_LOST_LIGHT_FAILED = 41
+_LOST_LIGHT_OUT_OF_REACH = 47
+_CONSTRAINTS_DISAGREE = 48
+_NOT_ENOUGH_KNOWN = 49
 _QUADRATURE_POINTS = 16  # must be a multiple of 4
 
 
@@ -248,16 +256,17 @@ class InvertType(ctypes.Structure):
 
 
 def _check_structures(library, path):
-    """Raise ImportError unless the structures above are the same size as those in libiad.
+    """Raise ImportError unless libiad is new enough and has structures of the same size as those above.
 
-    A library with different structures would give wrong answers instead of an error.
+    A library with different structures would give wrong answers instead of an error.  An older one
+    can have the same structures, but it does not have the function that corrects for lost light.
     """
     expected = [ctypes.sizeof(x) for x in (ADSlabType, ADMethodType, MeasureType, InvertType)]
     try:
         found = list((ctypes.c_int * 4).in_dll(library, "Struct_Sizes"))
     except ValueError:
         found = None
-    if found != expected:
+    if found != expected or not hasattr(library, "Correct_For_Lost_Light"):
         raise ImportError(
             f"The library {path} does not match this version of iadpython.  Update "
             "https://github.com/scottprahl/iad, run 'make lib' in it, and remove old copies of libiad."
@@ -539,6 +548,15 @@ libiad.Initialize_Result.restype = None
 libiad.Inverse_RT.argtypes = (MeasureType, ctypes.POINTER(InvertType))
 libiad.Inverse_RT.restype = None
 
+libiad.Correct_For_Lost_Light.argtypes = (
+    ctypes.POINTER(MeasureType),
+    ctypes.POINTER(InvertType),
+    ctypes.c_long,
+    ctypes.c_int,
+    ctypes.c_void_p,  # a function that shows the progress, or None
+)
+libiad.Correct_For_Lost_Light.restype = ctypes.c_int
+
 libiad.Set_Calc_State.argtypes = (MeasureType, InvertType)
 libiad.Set_Calc_State.restype = None
 
@@ -687,9 +705,10 @@ def _result_from_experiment(experiment, measure):
     result = InvertType()
     libiad.Initialize_Result(measure, ctypes.byref(result), 1)
 
-    result.slab.a = float(sample.a)
-    result.slab.b = float(sample.b)
-    result.slab.g = float(sample.g)
+    # these are None before a search
+    for name in "abg":
+        if getattr(sample, name) is not None:
+            setattr(result.slab, name, float(getattr(sample, name)))
     result.slab.phase_function = _HENYEY_GREENSTEIN
     result.slab.n_slab = float(sample.n)
     result.slab.n_top_slide = float(sample.n_above)
@@ -700,7 +719,6 @@ def _result_from_experiment(experiment, measure):
 
     result.tolerance = float(experiment.tolerance)
     result.MC_tolerance = float(experiment.MC_tolerance)
-    result.metric = int(experiment.metric)
     result.method.quad_pts = int(sample.quad_pts)
     if sample.b_thinnest is not None:
         result.method.b_thinnest = float(sample.b_thinnest)
@@ -721,6 +739,9 @@ def _result_from_experiment(experiment, measure):
             setattr(result, attr, float(value))
         else:
             setattr(result, attr, float(_UNINITIALIZED))
+
+    if experiment.search_override not in (None, "auto"):
+        result.search = next(code for code, name in SEARCH_CODE_TO_NAME.items() if name == experiment.search_override)
 
     return result
 
@@ -795,6 +816,77 @@ def _c_invert_experiment(experiment):
     result = _result_from_experiment(experiment, measure)
     libiad.Inverse_RT(measure, ctypes.byref(result))
     return result.a, result.b, result.g, result.error
+
+
+def _invert_point(experiment):
+    """Find a, b, and g for a single measurement, as `iad` does, and store everything in `experiment`."""
+    measure = _measure_from_experiment(experiment)
+    result = _result_from_experiment(experiment, measure)
+    libiad.Inverse_RT(measure, ctypes.byref(result))
+    unsettled = libiad.Correct_For_Lost_Light(
+        ctypes.byref(measure),
+        ctypes.byref(result),
+        int(experiment.n_photons),
+        int(experiment.max_mc_iterations),
+        None,
+    )
+
+    error = result.error
+    if not result.found and error == 0:
+        error = _SEARCH_STALLED
+    has_answer = error in (0, _TOO_MANY_ITERATIONS, _SEARCH_STALLED, _LOST_LIGHT_FAILED, _LOST_LIGHT_OUT_OF_REACH)
+
+    sample = experiment.sample
+    sample.a, sample.b, sample.g = (result.slab.a, result.slab.b, result.slab.g) if has_answer else (np.nan,) * 3
+    experiment.error = error
+    experiment.found = bool(result.found)
+    experiment.final_distance = result.final_distance
+    experiment.iterations = result.AD_iterations
+    experiment.extra = result.extra
+    experiment.request_error = {_CONSTRAINTS_DISAGREE: "disagree", _NOT_ENOUGH_KNOWN: "not enough"}.get(error)
+    experiment.lost_light_error = {
+        _LOST_LIGHT_FAILED: "not converged",
+        _LOST_LIGHT_OUT_OF_REACH: "unreachable",
+    }.get(error)
+    experiment.lost_light_settled = not unsettled
+    experiment._mc_iterations = result.MC_iterations  # pylint: disable=protected-access
+    if measure.num_spheres > 0:
+        experiment.ur1_lost, experiment.uru_lost = measure.lost_r.direct, measure.lost_r.diffuse
+        experiment.ut1_lost, experiment.uru_t_lost = measure.lost_t.direct, measure.lost_t.diffuse
+        experiment.utu_lost = measure.utu_lost
+        effect = measure.effect
+        experiment.wall_effect = None
+        if effect.known and experiment.has_port_walls():
+            experiment.wall_effect = WallEffect(*(getattr(effect, name) for name in WallEffect._fields))
+    return sample.a, sample.b, sample.g
+
+
+def invert_rt(experiment):
+    """Find a, b, and g with the C library, and with the same results as the `iad` program.
+
+    This is a faster version of `iadpython.Experiment.invert_rt()`.  All the constraints and options of
+    the experiment are used.  Light lost at the edges of the sample is included whenever there are spheres,
+    even if `mc_lost_path` is None, because the library does not need the `mc_lost` program.  Use
+    `max_mc_iterations = 0` to ignore it.
+
+    The sample, the lost light, `found`, and the reasons for a failure are stored in the experiment when
+    there is one measurement.  `error` is the number that `libiad` uses, or 0 if there was none.
+
+    Args:
+        experiment: an `iadpython.Experiment` with measurements that are numbers or arrays
+
+    Returns:
+        - `a` is the single scattering albedo of the slab
+        - `b` is the optical thickness of the slab
+        - `g` is the anisotropy of single scattering
+
+        These are nan if the measurements are impossible, or if the constraints disagree.
+    """
+    measured = [x for x in (experiment.m_r, experiment.m_t, experiment.m_u) if x is not None]
+    if not measured or any(np.isscalar(x) for x in measured):
+        return _invert_point(experiment)
+    points = [_invert_point(experiment.point_at(i)) for i in range(len(measured[0]))]
+    return tuple(np.array(points, dtype=float).reshape(-1, 3).T)
 
 
 def _for_each(function, *args):
@@ -1261,14 +1353,7 @@ class Experiment:
         if m.wall_r.length > 0 or m.wall_t.length > 0:
             if runs == 0:
                 warnings.warn("the port walls are ignored because lost light is not calculated", stacklevel=2)
-            else:
-                libiad.MC_Wall_Effect(m)
-        for _ in range(runs):
-            totals = [ctypes.c_double() for _ in range(4)]
-            lost_r, lost_t, utu_lost = LostType(), LostType(), ctypes.c_double()
-            libiad.MC_Lost(m, r, int(self.analysis.num_photons), *totals, lost_r, lost_t, utu_lost)
-            m.lost_r, m.lost_t, m.utu_lost = lost_r, lost_t, utu_lost.value
-            libiad.Inverse_RT(m, r)
+        libiad.Correct_For_Lost_Light(m, r, int(self.analysis.num_photons), runs, None)
 
         if r.error != 0:
             raise RuntimeError(f"libiad could not match the measurements (error {r.error})")

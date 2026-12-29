@@ -53,7 +53,7 @@ iadc-test:
 	$(MAKE) -C $(IAD_REPO) iad mc_lost lib
 	IAD_REPO=$(abspath $(IAD_REPO)) RXT_REPO=$(abspath $(RXT_REPO)) $(RUN) pytest $(PYTEST_OPTS) -n 8 -m "not slow" tests_iadc
 
-## parity         - Compare iadp with iad on the same measurements (local only, under 2 minutes)
+## parity         - Compare iadp and iadc with iad on the same measurements (local only, under 2 minutes)
 .PHONY: parity
 parity:
 	$(MAKE) -C $(IAD_REPO) iad mc_lost

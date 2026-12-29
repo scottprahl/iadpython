@@ -1,4 +1,7 @@
-"""Run `iad` and `iadp` on the same measurements and compare the results.
+"""Run `iad`, `iadp`, and `iadc` on the same measurements and compare the results.
+
+`iadc` uses the same C code as `iad`, and so they must agree to every digit that is printed.  See
+iadc_command.py.
 
 Every file that has been used to test `iad` is used, from `../iad_rxt` if it is there, but only
 a few rows from the long ones.  The command-line cases cover options that no data file needs.  They
@@ -20,7 +23,10 @@ from rxt_repo import rxt_files
 
 ROOT = Path(__file__).resolve().parent.parent
 IAD_REPO = Path(os.environ.get("IAD_REPO", ROOT.parent / "iad"))
+IAD = [str(IAD_REPO / "iad")]
 IADP = [sys.executable, "-c", "from iadpython.iadcommand import main; main()"]
+IADC = [sys.executable, str(Path(__file__).with_name("iadc_command.py"))]
+PROGRAMS = (IAD, IADP, IADC)
 
 ROWS = 12  # rows from each file without lost light
 LOST_LIGHT_ROWS = 2  # rows from each file with lost light, which is much slower
@@ -170,12 +176,16 @@ def results(command, options, folder):
 
 
 def compare(iad_options, iadp_options, folder, tolerance, count=1):
-    """Fail if the two programs disagree on any row."""
-    c_rows = results([str(IAD_REPO / "iad")], iad_options, folder)
+    """Fail if the programs disagree on any row."""
+    c_rows = results(IAD, iad_options, folder)
     p_rows = results(IADP, iadp_options, folder)
-    assert len(c_rows) == len(p_rows) == count
+    library_rows = results(IADC, iadp_options, folder)
+    assert len(c_rows) == len(p_rows) == len(library_rows) == count
 
     problems = []
+    for i, ((c, c_mark), (x, x_mark)) in enumerate(zip(c_rows, library_rows)):
+        if c_mark != x_mark or x != pytest.approx(c, abs=0.00011):
+            problems.append(f"row {i + 1}\n  iad  {c} {c_mark}\n  iadc {x} {x_mark}")
     for i, ((c, c_mark), (p, p_mark)) in enumerate(zip(c_rows, p_rows)):
         same = c_mark == p_mark
         if same and c_mark == "*":
@@ -198,7 +208,7 @@ def test_file(source, tmp_path):
 @pytest.mark.parametrize("spheres", [0, 1, 2])
 @pytest.mark.parametrize("options", ["", "-C 0", "-c 0", "-g 0.8", "-b 1"])
 def test_impossible_measurements(spheres, options, tmp_path):
-    """Both programs give the same mark however many measurements are impossible."""
+    """All programs give the same mark however many measurements are impossible."""
     values = itertools.product((-0.1, 0.02, 0.3, 0.6, 1.1), (-0.1, 0, 0.3, 0.93, 0.99, 1.1), (-0.1, 0, 0.3, 0.93, 1.1))
     rows = [" ".join(map(str, row)) for row in values]
     path = tmp_path / "data.rxt"
@@ -206,11 +216,11 @@ def test_impossible_measurements(spheres, options, tmp_path):
     path.write_text(header + "\n".join(rows) + "\n", encoding="utf-8")
     options = ["-M", "0", "-V", "0", *options.split(), "-o", "out.txt", str(path)]
     marks = []
-    for command in ([str(IAD_REPO / "iad")], IADP):
+    for command in PROGRAMS:
         marks.append([mark for _, mark in results(command, options, tmp_path)])
         (tmp_path / "out.txt").unlink()
-    assert len(marks[0]) == len(marks[1]) == len(rows)
-    assert [x for x in zip(rows, *marks) if x[1] != x[2]] == []
+    assert [len(x) for x in marks] == [len(rows)] * 3
+    assert [x for x in zip(rows, *marks) if len(set(x[1:])) > 1] == []
 
 
 @pytest.mark.parametrize("spheres", [1, 2])
@@ -267,7 +277,6 @@ COLUMNS = {
     "S": (0, 1), "t": (0.1, 0.3), "T": (0.8, 0.95), "u": (0.01, 0.02), "w": (0.9, 0.98), "W": (0.9, 0.98),
 }  # fmt: skip
 COLUMN_HEADER = "IAD1 1.4 1.5 2 1 5 0.99 1  100 20 13 2 0.95  100 20 13 2 0.95\n"
-PROGRAMS = ([str(IAD_REPO / "iad")], IADP)
 
 
 def write_data(folder, letters, rows):
@@ -334,7 +343,7 @@ def test_big_port(bad, spheres, debug, tmp_path):
     """A port that is too big for its sphere is refused if the sphere is used."""
     options = ("-V 0 -M 0 -r 0.3 -t 0.1 -B 2 " + spheres.format(bad, GOOD_SPHERE) + debug).split()
     marks = [results(command, options, tmp_path)[0][1] for command in PROGRAMS]
-    assert marks == (["*", "*"] if "-S 0" in spheres else ["?", "?"])
+    assert marks == (["*"] if "-S 0" in spheres else ["?"]) * 3
 
 
 @pytest.mark.parametrize("letter", "wWRT")
@@ -377,4 +386,4 @@ def forward(command, options):
 def test_forward(angle, spheres, side):
     """Forward calculations with slides at an angle.  Python prints only three decimals."""
     options = f"-z -a 0.8 -b 1 -g 0.5 {ABSORBING}{spheres} -q 12 -M 0 -i {angle} -G {side}".split()
-    assert forward(IADP, options) == pytest.approx(forward([str(IAD_REPO / "iad")], options), abs=0.0011)
+    assert forward(IADP, options) == pytest.approx(forward(IAD, options), abs=0.0011)

@@ -28,7 +28,10 @@ Changelog for ``iadpython`` package
 * fix rows that were marked ``+`` although they matched, because ``-M`` was reached just after going back to an earlier fit
 * a row that is refused has the same mark when debugging (``-x``)
 * say which line of a data file has a missing value, an extra value, or something that is not a number
-* add ``make parity`` to compare ``iadp`` with ``iad`` on the same measurements
+* add ``make parity`` to compare ``iadp`` and ``iadc`` with ``iad`` on the same measurements
+* add ``iadc.invert_rt()``, which inverts an ``iadpython.Experiment`` with the C library and gives the same results as ``iad``, including lost light
+* ``iadc.Experiment`` corrects for lost light in the same way as ``iad``, and so it needs the newest ``libiad``.  It used to do a fixed number of passes
+* fix ``iadc`` for measurements that cannot be matched.  The absolute error was made as small as possible, and not the relative error as in ``iad`` and ``iadp``
 * fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``
 * unscattered light includes every reflection inside the sample and absorption by the slides, and is right for oblique light without slides
 * ``iadp -G`` works without ``-N`` by using the slides in the file, and a slide that is removed no longer absorbs light
