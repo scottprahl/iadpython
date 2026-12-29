@@ -22,10 +22,11 @@ API for ``iadpython`` package
 
 .. automodapi:: iadpython.iad
    :no-inheritance-diagram:
-   :skip: advance_photon_seed, run_mc_lost
+   :skip: choose, combine_constraints, iad_lost_light, iad_wall_effect, same
 
 .. automodapi:: iadpython.mc_lost
    :no-inheritance-diagram:
+   :skip: NamedTuple
 
 ..
    .. automodapi:: iadpython.iadc
