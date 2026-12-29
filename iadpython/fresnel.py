@@ -303,14 +303,14 @@ def absorbing_glass_RT(n_i, n_g, n_t, nu_i, b):
     r2 = fresnel_reflection(n_g, nu_g, n_t)
 
     # make sure exponential is zero when nu_g == 0
-    d = np.divide(b, nu_g, out=np.zeros_like(nu_g), where=nu_g != 0)
+    d = np.divide(b, nu_g, out=np.zeros_like(nu_g, dtype=float), where=nu_g != 0)
     expo = np.exp(-d)
     denom = 1.0 - r1 * r2 * expo**2
     numer = (1 - r1) * expo * r2 * expo * (1 - r1)
     # denom is zero only when everything is reflected, and then r1 is already one
-    r = r1 + np.divide(numer, denom, out=np.zeros_like(numer), where=denom != 0)
+    r = r1 + np.divide(numer, denom, out=np.zeros_like(numer, dtype=float), where=denom != 0)
     numer = (1.0 - r1) * (1.0 - r2) * expo
-    t = np.divide(numer, denom, out=np.zeros_like(numer), where=denom != 0)
+    t = np.divide(numer, denom, out=np.zeros_like(numer, dtype=float), where=denom != 0)
 
     return r, t
 

@@ -150,8 +150,6 @@ def fill_in_data_fixed(exp, data_in_columns):
         exp.r_sphere.set_unchecked(r_std=data_in_columns[:, col + 5])
     if exp.num_measures >= 7:
         exp.t_sphere.set_unchecked(r_std=data_in_columns[:, col + 6])
-    if exp.num_measures > 7:
-        raise ValueError("unimplemented")
 
 
 # A column has the same limits as the command-line option with the same letter.  The measurements
@@ -308,9 +306,6 @@ def read_rxt(filename):
         Experiment object
     """
     iad_opts = _parse_iad_options_from_comments(filename)
-    if not Path(filename).exists():
-        raise ValueError('input file "%s" must end in ".rxt"' % filename)
-
     lines = _read_lines(filename)
     x = _read_header(lines)
     column_letters_str, num_measures, terse = _read_legend(lines)
@@ -383,9 +378,7 @@ def read_rxt(filename):
             exp.fraction_of_rc_in_mr = iad_opts["fraction_of_rc_in_mr"]
     if "H" in iad_opts and "H" not in column_letters_str:
         h_val = iad_opts["H"]
-        if exp.r_sphere is not None:
-            exp.r_sphere.baffle = h_val in (1, 3)
-        if exp.t_sphere is not None:
-            exp.t_sphere.baffle = h_val in (2, 3)
+        exp.r_sphere.baffle = h_val in (1, 3)
+        exp.t_sphere.baffle = h_val in (2, 3)
 
     return exp

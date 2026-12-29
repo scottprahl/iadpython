@@ -272,9 +272,6 @@ def unscattered_rt(s):
     Oh, yes.  The mysterious multiplication by a factor of 'n_slab*n_slab'
     is required to account for the n**2-law of radiance.
     """
-    r01, t01 = iad.zero_layer(s)
-    r10, t10 = iad.zero_layer(s)
-
     r01, t01 = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, s.nu, s.b_above, s.b_below)
     r10, t10 = iad.specular_rt(s.n_below, s.n, s.n_above, s.b, s.nu, s.b_below, s.b_above)
 
@@ -313,19 +310,20 @@ def unscattered(s):
     Oh, yes.  The mysterious multiplication by a factor of 'n_slab*n_slab'
     is required to account for the n**2-law of radiance.
     """
-    n = s.quad_pts
+    if s.nu is None:
+        s.update_quadrature()
 
     uru = 0
     utu = 0
 
-    for i in range(n):
-        nu_outside = iad.cos_snell(s.n, s.nu[i], 1.0)
-        if nu_outside == 0:
-            r, t = iad.specular_rt(s.n_above, s.n, s.n_below, s.b_above, s.b, s.b_below, nu_outside)
-            uru += s.twonuw[i] * r[i, i]
-            utu += s.twonuw[i] * t[i, i]
+    for nu, weight in zip(s.nu, s.twonuw):
+        if iad.cos_snell(s.n, nu, 1.0) > 0:  # otherwise this light never gets out
+            r, t = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, nu, s.b_above, s.b_below)
+            uru += weight * r
+            utu += weight * t
 
-    ur1, ut1 = iad.specular_rt(s.n_above, s.n, s.n_below, s.b_above, s.b, s.b_below, s.nu_0)
+    nu_inside = iad.cos_snell(1.0, s.nu_0, s.n)
+    ur1, ut1 = iad.specular_rt(s.n_above, s.n, s.n_below, s.b, nu_inside, s.b_above, s.b_below)
 
     uru *= s.n**2
     utu *= s.n**2

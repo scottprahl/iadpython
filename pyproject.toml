@@ -141,7 +141,7 @@ omit = ["iadpython/iadc.py"]  # needs the C library, see tests_iadc
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 70
+fail_under = 100
 
 [tool.check-manifest]
 ignore = [

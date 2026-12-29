@@ -96,7 +96,7 @@ def hg_elliptic(sample):
         sample.update_quadrature()
 
     n = sample.quad_pts
-    g = sample.g**n
+    g = sample.g
     if g == 0:
         h = np.ones([n, n])
         return h, h
@@ -111,12 +111,12 @@ def hg_elliptic(sample):
 
             alpha = 1 + g**2 - 2 * g * ni * nj
             const = 2 / np.pi * (1 - g**2) / (alpha - gamma) / np.sqrt(alpha + gamma)
-            arg = np.sqrt(2 * gamma / (alpha + gamma))
+            arg = 2 * gamma / (alpha + gamma)  # scipy wants the square of the modulus
             hp[i, j] = const * scipy.special.ellipe(arg)
 
             alpha = 1 + g**2 + 2 * g * ni * nj
             const = 2 / np.pi * (1 - g**2) / (alpha - gamma) / np.sqrt(alpha + gamma)
-            arg = np.sqrt(2 * gamma / (alpha + gamma))
+            arg = 2 * gamma / (alpha + gamma)  # scipy wants the square of the modulus
             hm[i, j] = const * scipy.special.ellipe(arg)
 
     # fill symmetric entries

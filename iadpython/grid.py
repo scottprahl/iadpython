@@ -134,13 +134,8 @@ class Grid:
         self.default = default
         self._stale_context = None
         self.N = N
-        self.a = np.zeros((N, N))
-        self.b = np.zeros((N, N))
-        self.g = np.zeros((N, N))
-        self.ur1 = np.zeros((N, N))
-        self.ut1 = np.zeros((N, N))
-        self.uru = np.zeros((N, N))
-        self.utu = np.zeros((N, N))
+        self.a = self.b = self.g = None
+        self.ur1 = self.ut1 = self.uru = self.utu = None
 
     def __str__(self):
         """Return basic details as a string for printing."""
@@ -198,6 +193,7 @@ class Grid:
             self.a = np.full((N, N), self.default)
             self.b, self.g = np.meshgrid(b, g)
 
+        self.ur1, self.ut1, self.uru, self.utu = (np.zeros((N, N)) for _ in range(4))
         for i in range(N):
             for j in range(N):
                 exp.sample.a = self.a[i, j]
@@ -215,9 +211,8 @@ class Grid:
             "a": self.a[i, j],
             "b": self.b[i, j],
             "g": self.g[i, j],
+            "debug_sphere": False,
         }
-        if hasattr(exp, "debug_level"):
-            kwargs["debug_sphere"] = False
         _fit_r, _fit_t, delta = exp.measurement_distance_from_raw(
             self.ur1[i, j],
             self.ut1[i, j],

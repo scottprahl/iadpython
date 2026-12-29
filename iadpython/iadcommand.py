@@ -60,25 +60,24 @@ class InputError(Enum):
 
 
 def print_error_legend():
-    """Print error explanation and quit."""
-    print("----------------- Sorry, but ... errors encountered ---------------")
-    print("   *  ==> Success          ")
-    print("  0-9 ==> Monte Carlo Iteration")
-    print("   R  ==> M_R is too big   ")
-    print("   r  ==> M_R is too small")
-    print("   T  ==> M_T is too big   ")
-    print("   t  ==> M_T is too small")
-    print("   U  ==> M_U is too big   ")
-    print("   u  ==> M_U is too small")
-    print("   !  ==> M_R + M_T > 1    ")
-    print("   P  ==> Beam does not fit through a port or hits its wall, or sample ports differ")
-    print("   m  ==> Lost-light correction failed")
-    print("   L  ==> Lost light puts data out of reach")
-    print("   C  ==> Constraints disagree")
-    print("   N  ==> Not enough is known")
-    print("   ?  ==> Sphere is wrong or M_R, M_T, or M_U is nan")
-    print("   +  ==> Did not converge\n")
-    sys.exit(0)
+    """Explain the characters at the end of the rows."""
+    print("----------------- Sorry, but ... errors encountered ---------------", file=sys.stderr)
+    print("   *  ==> Success          ", file=sys.stderr)
+    print("  0-9 ==> Monte Carlo Iteration", file=sys.stderr)
+    print("   R  ==> M_R is too big   ", file=sys.stderr)
+    print("   r  ==> M_R is too small", file=sys.stderr)
+    print("   T  ==> M_T is too big   ", file=sys.stderr)
+    print("   t  ==> M_T is too small", file=sys.stderr)
+    print("   U  ==> M_U is too big   ", file=sys.stderr)
+    print("   u  ==> M_U is too small", file=sys.stderr)
+    print("   !  ==> M_R + M_T > 1    ", file=sys.stderr)
+    print("   P  ==> Beam does not fit through a port or hits its wall, or sample ports differ", file=sys.stderr)
+    print("   m  ==> Lost-light correction failed", file=sys.stderr)
+    print("   L  ==> Lost light puts data out of reach", file=sys.stderr)
+    print("   C  ==> Constraints disagree", file=sys.stderr)
+    print("   N  ==> Not enough is known", file=sys.stderr)
+    print("   ?  ==> Sphere is wrong or M_R, M_T, or M_U is nan", file=sys.stderr)
+    print("   +  ==> Did not converge\n", file=sys.stderr)
 
 
 def what_char(err):
@@ -114,30 +113,24 @@ def what_char(err):
     return "?"
 
 
-def print_dot(start_time, err, points, final, verbosity):
+def print_dot(start_time, err, verbosity):
     """Print a character for each datapoint during analysis."""
     global COUNTER  # pylint: disable=global-statement
     global ANY_ERROR  # pylint: disable=global-statement
     COUNTER += 1
 
     if err != InputError.NO_ERROR:
-        ANY_ERROR = err
+        ANY_ERROR = True
 
     if verbosity == 0:
         return
 
-    if final:
-        print(what_char(err), end="", file=sys.stderr)
-    else:
-        COUNTER -= 1
-        print(f"{points % 10}\b", end="", file=sys.stderr)
-
-    if final:
-        if COUNTER % 50 == 0:
-            rate = (time.time() - start_time) / COUNTER
-            print(f"  {COUNTER:3d} done ({rate:.2f} s/pt)", file=sys.stderr)
-        elif COUNTER % 10 == 0:
-            print(" ", end="", file=sys.stderr)
+    print(what_char(err), end="", file=sys.stderr)
+    if COUNTER % 50 == 0:
+        rate = (time.time() - start_time) / COUNTER
+        print(f"  {COUNTER:3d} done ({rate:.2f} s/pt)", file=sys.stderr)
+    elif COUNTER % 10 == 0:
+        print(" ", end="", file=sys.stderr)
 
     sys.stderr.flush()
 
@@ -547,9 +540,6 @@ def _command_line_for_file(args, filename):
 
 def _resolve_scattering_constraint(constraint, wavelength):
     """Resolve a constant or power-law scattering constraint."""
-    if constraint is None:
-        return None
-
     if not (isinstance(constraint, tuple) and constraint and constraint[0] == "power"):
         return constraint
 
@@ -797,11 +787,10 @@ def add_experiment_constraints(exp, args):
     if getattr(args, "w", None) is not None and exp.r_sphere is not None:
         exp.r_sphere.r_wall = args.w
         # both measurements when one sphere is used at a time
-        if exp.t_sphere is not None:
-            if np.ndim(exp.num_spheres) > 0:
-                exp.t_sphere.set_unchecked(r_wall=np.where(exp.num_spheres == 1, args.w, exp.t_sphere.r_wall))
-            elif exp.num_spheres == 1:
-                exp.t_sphere.r_wall = args.w
+        if np.ndim(exp.num_spheres) > 0:
+            exp.t_sphere.set_unchecked(r_wall=np.where(exp.num_spheres == 1, args.w, exp.t_sphere.r_wall))
+        elif exp.num_spheres == 1:
+            exp.t_sphere.r_wall = args.w
 
     if getattr(args, "W", None) is not None and exp.t_sphere is not None:
         exp.t_sphere.r_wall = args.W
@@ -1732,9 +1721,7 @@ def invert_file(exp, args):
     unsettled = 0
     start_time = time.time()
     global COUNTER  # pylint: disable=global-statement
-    global ANY_ERROR  # pylint: disable=global-statement
     COUNTER = 0
-    ANY_ERROR = False
 
     with Path(args.out_fname).open("w", encoding="utf-8") as output_stream, redirect_stdout(output_stream):
         if exp.verbosity > 0:
@@ -1754,7 +1741,7 @@ def invert_file(exp, args):
             if point.debug_level:
                 print_debug_search_status(point)
             else:
-                print_dot(start_time, err, n_rows, True, point.verbosity)
+                print_dot(start_time, err, point.verbosity)
             last_point = point
             unsettled += _is_unsettled(point)
 
@@ -1780,6 +1767,8 @@ def _join_negative_numbers(arguments):
 
 def main():
     """Main command-line interface."""
+    global ANY_ERROR  # pylint: disable=global-statement
+    ANY_ERROR = False
     parser = build_parser()
 
     try:
@@ -1830,14 +1819,6 @@ def main():
                 add_experiment_constraints(exp, file_args)
                 add_analysis_constraints(exp, file_args)
 
-                # follow iad behavior: sphere measurements default to substitution mode
-                if (
-                    np.isscalar(exp.num_spheres)
-                    and exp.num_spheres > 0
-                    and getattr(exp, "method", "unknown") == "unknown"
-                ):
-                    exp.method = "substitution"
-
                 _configure_mc_lost(exp)
 
                 if getattr(exp, "method", "unknown") in ("comparison", 1):
@@ -1858,6 +1839,9 @@ def main():
 
                 invert_file(exp, file_args)
 
+            if ANY_ERROR and args.V > 1:
+                print("\n", file=sys.stderr)
+                print_error_legend()
             sys.exit(0)
 
         exp = iadpython.Experiment()
@@ -1889,13 +1873,20 @@ def main():
         if (exp.m_r is None) and (exp.m_t is None) and (exp.m_u is None):
             raise argparse.ArgumentTypeError("Commandline: One measurement needed or use '-z' for forward calc.")
 
+        both = exp.num_spheres == 2
+        if exp.num_spheres > 0:
+            for number, sphere, value in ((1, exp.r_sphere, exp.m_r), (2, exp.t_sphere, exp.m_t)):
+                if sphere is None and (both or value is not None):
+                    raise argparse.ArgumentTypeError(
+                        f"Commandline: -S {exp.num_spheres} needs a description of the sphere, use -{number}"
+                    )
+
         point = _point_experiment(_filter_experiment_by_wavelength(exp, getattr(args, "l", None)))
         _warn_exit_port(point)
         _warn_port_wall(point)
         print_debug_data_point(point)
         _invert_point(point)
-        if not args.z:
-            _warn_extra(point)
+        _warn_extra(point)
         debug_lost_light = bool(point.debug_level & iadpython.DEBUG_LOST_LIGHT)
         if point.verbosity > 0:
             print_results_header(debug_lost_light=debug_lost_light)

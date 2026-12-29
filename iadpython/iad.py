@@ -453,8 +453,6 @@ _GRID_FILL_NAMES = {
     "find_ab": "AB",
     "find_ag": "AG",
     "find_bg": "BG",
-    "find_bag": "BaG",
-    "find_bsg": "BsG",
 }
 
 _SEARCH_DEBUG_NAMES = {
@@ -511,14 +509,6 @@ def _as_scalar_float(value, label):
     raise ValueError(f"{label} must be scalar, got shape {arr.shape}")
 
 
-def _debug_values_differ(left, right):
-    """Return True if two scalar-ish debug context values differ."""
-    try:
-        return bool(left != right)
-    except ValueError:
-        return bool(np.any(np.asarray(left) != np.asarray(right)))
-
-
 def _grid_stale_debug_reason(grid, exp, search, default):
     """Return CWEB-style DEBUG_GRID reason text when a grid is stale."""
     if grid is None:
@@ -531,28 +521,24 @@ def _grid_stale_debug_reason(grid, exp, search, default):
     if context["search"] != search:
         return "GRID: Fill because search type changed"
 
-    if getattr(exp, "num_measurements", 0) == 3 and _debug_values_differ(exp.m_u, context["m_u"]):
+    if getattr(exp, "num_measurements", 0) == 3 and exp.m_u != context["m_u"]:
         return "GRID: Fill because unscattered light changed"
 
     sample = exp.sample
-    if _debug_values_differ(sample.n, context["slab_index"]):
+    if sample.n != context["slab_index"]:
         return "GRID: Fill because slab refractive index changed"
-    if _debug_values_differ(sample.nu_0, context["slab_cos_angle"]):
+    if sample.nu_0 != context["slab_cos_angle"]:
         return "GRID: Fill because light angle changed"
-    if _debug_values_differ(sample.n_above, context["top_slide_index"]):
+    if sample.n_above != context["top_slide_index"]:
         return "GRID: Fill because top slide index changed"
-    if _debug_values_differ(sample.n_below, context["bottom_slide_index"]):
+    if sample.n_below != context["bottom_slide_index"]:
         return "GRID: Fill because bottom slide index changed"
 
-    if search == "find_ab" and _debug_values_differ(sample.g, context["fixed_g"]):
+    if search == "find_ab" and sample.g != context["fixed_g"]:
         return "GRID: Fill because anisotropy changed"
-    if search == "find_ag" and _debug_values_differ(sample.b, context["fixed_b"]):
+    if search == "find_ag" and sample.b != context["fixed_b"]:
         return "GRID: Fill because optical depth changed"
-    if search == "find_bsg" and _debug_values_differ(exp.default_ba, context["default_ba"]):
-        return "GRID: Fill because mu_a changed"
-    if search == "find_bag" and _debug_values_differ(exp.default_bs, context["default_bs"]):
-        return "GRID: Fill because mu_s changed"
-    if _debug_values_differ(context["default"], default):
+    if context["default"] != default:
         return "GRID: Fill because search type changed"
 
     return None
@@ -560,9 +546,7 @@ def _grid_stale_debug_reason(grid, exp, search, default):
 
 def _print_grid_fill_debug(search, default):
     """Emit CWEB-style DEBUG_GRID fill text for the current search."""
-    name = _GRID_FILL_NAMES.get(search)
-    if name is None:
-        return
+    name = _GRID_FILL_NAMES[search]
 
     if search == "find_ab":
         print(f"GRID: Filling AB grid (g={float(default):.5f})", file=sys.stderr)
@@ -573,16 +557,10 @@ def _print_grid_fill_debug(search, default):
         print("GRID: a        = %9.7f to %9.7f " % (0.0, 1.0), file=sys.stderr)
         print("GRID: b        = %9.5f " % float(default), file=sys.stderr)
         print("GRID: g  range = %9.6f to %9.6f " % (-0.999999, 0.999999), file=sys.stderr)
-    elif search == "find_bg":
+    else:
         print("GRID: a        = %9.7f " % float(default), file=sys.stderr)
         print("GRID: b  range = %9.5f to %9.3f " % (np.exp(-8), np.exp(10)), file=sys.stderr)
         print("GRID: g  range = %9.6f to %9.6f " % (-0.999999, 0.999999), file=sys.stderr)
-    elif search == "find_bag":
-        print("GRID:       bs = %9.5f" % float(default), file=sys.stderr)
-        print("GRID: ba range = %9.6f to %9.3f " % (np.exp(-8), np.exp(10)), file=sys.stderr)
-    elif search == "find_bsg":
-        print("GRID:       ba = %9.5f" % float(default), file=sys.stderr)
-        print("GRID: bs range = %9.6f to %9.3f " % (np.exp(-8), np.exp(10)), file=sys.stderr)
 
 
 def _distance_for_abg(exp, a, b, g):
@@ -690,11 +668,9 @@ def _simplex_debug_guesses(search, guesses):
     elif search == "find_ag":
         second = _first_different_guess(guesses, "a")
         third = _third_simplex_guess(guesses, second, "g")
-    elif search == "find_bg":
+    else:
         second = _first_different_guess(guesses, "b")
         third = _third_simplex_guess(guesses, second, "g")
-    else:
-        return []
     return [guesses[0], guesses[second], guesses[third]]
 
 
@@ -708,12 +684,8 @@ def _print_best_guess_debug(search, guesses):
             file=sys.stderr,
         )
 
-    simplex_guesses = _simplex_debug_guesses(search, guesses)
-    if not simplex_guesses:
-        return
-
     print("-----------------------------------------------------", file=sys.stderr)
-    for index, guess in enumerate(simplex_guesses, start=1):
+    for index, guess in enumerate(_simplex_debug_guesses(search, guesses), start=1):
         print(
             "BEST: <%d> %10.5f %10.5f %10.5f %10.5f" % (index, guess["a"], guess["b"], guess["g"], guess["distance"]),
             file=sys.stderr,
@@ -726,8 +698,8 @@ def _print_grid_calc_fill_header():
     print("+   i   j       a         b          g     |     M_R        grid  |     M_T        grid", file=sys.stderr)
 
 
-def _grid_calc_distance(grid, exp, i, j, print_row=False):
-    """Return a corrected grid distance and optionally emit its CWEB debug row."""
+def _grid_calc_distance(grid, exp, i, j):
+    """Return a corrected grid distance and print its CWEB debug row."""
     fit_r, fit_t, distance = exp.measurement_distance_from_raw(
         grid.ur1[i, j],
         grid.ut1[i, j],
@@ -739,23 +711,22 @@ def _grid_calc_distance(grid, exp, i, j, print_row=False):
         g=grid.g[i, j],
         debug_sphere=False,
     )
-    if print_row:
-        print(
-            "g %3d %3d %10.5f %10.4f %10.5f | %10.5f %10.5f | %10.5f %10.5f |%10.3f"
-            % (
-                i,
-                j,
-                grid.a[i, j],
-                grid.b[i, j],
-                grid.g[i, j],
-                exp._debug_measurement_value(exp.m_r),  # pylint: disable=protected-access
-                fit_r,
-                exp._debug_measurement_value(exp.m_t),  # pylint: disable=protected-access
-                fit_t,
-                distance,
-            ),
-            file=sys.stderr,
-        )
+    print(
+        "g %3d %3d %10.5f %10.4f %10.5f | %10.5f %10.5f | %10.5f %10.5f |%10.3f"
+        % (
+            i,
+            j,
+            grid.a[i, j],
+            grid.b[i, j],
+            grid.g[i, j],
+            exp._debug_measurement_value(exp.m_r),  # pylint: disable=protected-access
+            fit_r,
+            exp._debug_measurement_value(exp.m_t),  # pylint: disable=protected-access
+            fit_t,
+            distance,
+        ),
+        file=sys.stderr,
+    )
     return float(distance)
 
 
@@ -768,7 +739,7 @@ def _debug_grid_calc_min_abg(grid, exp):
     distances = np.zeros((grid.N, grid.N))
     for i in range(grid.N):
         for j in range(grid.N):
-            distances[i, j] = _grid_calc_distance(grid, exp, i, j, print_row=True)
+            distances[i, j] = _grid_calc_distance(grid, exp, i, j)
 
     flat_index = int(distances.argmin())
     i_best = flat_index // distances.shape[1]
@@ -782,7 +753,7 @@ def _debug_grid_calc_min_abg(grid, exp):
         ni = i_best + di
         nj = j_best + dj
         if 0 <= ni < grid.N and 0 <= nj < grid.N:
-            distance = _grid_calc_distance(grid, exp, ni, nj, print_row=True)
+            distance = _grid_calc_distance(grid, exp, ni, nj)
             if distance < best_dist:
                 best_dist = distance
                 a_best = grid.a[ni, nj]
@@ -915,7 +886,7 @@ class Experiment:
             s += "No spheres used.\n"
         elif self.num_spheres == 1:
             s += "A single integrating sphere was used.\n"
-        elif self.num_spheres == 2:
+        else:
             s += "Double integrating spheres were used.\n"
         if self.r_sphere is not None:
             s += "Reflectance Sphere--------\n"
@@ -1335,8 +1306,6 @@ class Experiment:
 
     def _debug_lost_light_header(self):
         """Emit the CWEB-style lost-light table header for ``-x 8``."""
-        if not self.debug_level & DEBUG_LOST_LIGHT:
-            return
         print(
             "#      | Meas      M_R  | Meas      M_T  |  calc   calc   calc  |"
             "  Lost   Lost   Lost   Lost  | MC    AD  Error",
@@ -1406,20 +1375,6 @@ class Experiment:
             s.a = b_s / s.b if b_s < s.b else 1.0
         elif self.default_ba is not None and self.default_a is None and self.default_b is None:
             self._set_sample_from_ba_bs(self.default_ba, b_s)
-
-    def _positive_guess(self, value, floor=1e-6):
-        """Return a usable non-negative optimizer starting point."""
-        if value is None:
-            return floor
-        if np.isscalar(value):
-            if np.isfinite(value):
-                return max(float(value), floor)
-            return 1.0
-        arr = np.asarray(value)
-        finite = arr[np.isfinite(arr)]
-        if finite.size == 0:
-            return 1.0
-        return max(float(np.max(finite)), floor)
 
     def scale_constraints(self):
         """Find the products of the known coefficients and the thickness of the sample."""
@@ -1518,11 +1473,8 @@ class Experiment:
         point.reset_debug_search_reported()
         return point
 
-    def _debug_single_sphere_reflection(self, ur1, uru, ru, m_r, include_lost, stream=None):
+    def _debug_single_sphere_reflection(self, ur1, uru, ru, m_r, include_lost):
         """Emit CWEB DEBUG_SPHERE_GAIN output for a reflectance sphere."""
-        if stream is None:
-            stream = sys.stderr
-
         sphere = self.r_sphere
         ur1 = _as_scalar_float(ur1, "UR1")
         uru = _as_scalar_float(uru, "URU")
@@ -1553,27 +1505,24 @@ class Experiment:
             p_none = gain_none * (p_ss + p_su)
             m_none = sphere.r_std * (p_none - p_0) / (p_cal - p_0)
 
-        print("SPHERE: REFLECTION", file=stream)
-        print("SPHERE:       baffle = %d" % int(bool(sphere.baffle)), file=stream)
-        print("SPHERE:       R_u collected = %5.1f%%" % (self.fraction_of_rc_in_mr * 100), file=stream)
-        print("SPHERE:       hits sphere wall first = %5.1f%%" % (self.f_r * 100), file=stream)
-        print("SPHERE:       UR1 = %7.3f   UR1_calc = %7.3f" % (ur1, ur1_calc), file=stream)
-        print("SPHERE:       URU = %7.3f   URU_calc = %7.3f" % (uru, uru_calc), file=stream)
-        print("SPHERE:       R_u = %7.3f" % ru, file=stream)
-        print("SPHERE:       G_0 = %7.3f        P_0 = %7.3f" % (gain_0, p_0), file=stream)
-        print("SPHERE:         G = %7.3f          P = %7.3f" % (gain, p), file=stream)
+        print("SPHERE: REFLECTION", file=sys.stderr)
+        print("SPHERE:       baffle = %d" % int(bool(sphere.baffle)), file=sys.stderr)
+        print("SPHERE:       R_u collected = %5.1f%%" % (self.fraction_of_rc_in_mr * 100), file=sys.stderr)
+        print("SPHERE:       hits sphere wall first = %5.1f%%" % (self.f_r * 100), file=sys.stderr)
+        print("SPHERE:       UR1 = %7.3f   UR1_calc = %7.3f" % (ur1, ur1_calc), file=sys.stderr)
+        print("SPHERE:       URU = %7.3f   URU_calc = %7.3f" % (uru, uru_calc), file=sys.stderr)
+        print("SPHERE:       R_u = %7.3f" % ru, file=sys.stderr)
+        print("SPHERE:       G_0 = %7.3f        P_0 = %7.3f" % (gain_0, p_0), file=sys.stderr)
+        print("SPHERE:         G = %7.3f          P = %7.3f" % (gain, p), file=sys.stderr)
         if show_no_lost:
-            print("SPHERE: G_no_lost = %7.3f  P_no_lost = %7.3f" % (gain_none, p_none), file=stream)
-        print("SPHERE:     G_cal = %7.3f      P_cal = %7.3f" % (gain_cal, p_cal), file=stream)
+            print("SPHERE: G_no_lost = %7.3f  P_no_lost = %7.3f" % (gain_none, p_none), file=sys.stderr)
+        print("SPHERE:     G_cal = %7.3f      P_cal = %7.3f" % (gain_cal, p_cal), file=sys.stderr)
         if show_no_lost:
-            print("SPHERE: M_no_lost = %7.3f" % m_none, file=stream)
-        print("SPHERE:       M_R = %7.3f" % m_r, file=stream)
+            print("SPHERE: M_no_lost = %7.3f" % m_none, file=sys.stderr)
+        print("SPHERE:       M_R = %7.3f" % m_r, file=sys.stderr)
 
-    def _debug_single_sphere_transmission(self, ur1, ut1, uru, ru, tu, m_t, include_lost, stream=None):
+    def _debug_single_sphere_transmission(self, ur1, ut1, uru, ru, tu, m_t, include_lost):
         """Emit CWEB DEBUG_SPHERE_GAIN output for a transmission sphere."""
-        if stream is None:
-            stream = sys.stderr
-
         sphere = self.t_sphere
         ur1 = _as_scalar_float(ur1, "UR1")
         ut1 = _as_scalar_float(ut1, "UT1")
@@ -1613,24 +1562,24 @@ class Experiment:
             p_none = p_ss + p_su
             m_none = (p_su + p_ss) * gain_none / p_cal
 
-        print("SPHERE: TRANSMISSION", file=stream)
-        print("SPHERE:       baffle = %d" % int(bool(sphere.baffle)), file=stream)
-        print("SPHERE:       T_u collected = %5.1f%%" % (self.fraction_of_tc_in_mt * 100), file=stream)
-        print("SPHERE:       UR1 = %7.3f   UR1_calc = %7.3f" % (ur1, ur1_calc), file=stream)
-        print("SPHERE:       URU = %7.3f   URU_calc = %7.3f" % (uru, uru_calc), file=stream)
-        print("SPHERE:       UT1 = %7.3f   UT1_calc = %7.3f" % (ut1, ut1_calc), file=stream)
-        print("SPHERE:       T_u = %7.3f" % tu, file=stream)
-        print("SPHERE:         G = %7.3f          P = %7.3f" % (gain, p_su + p_ss), file=stream)
+        print("SPHERE: TRANSMISSION", file=sys.stderr)
+        print("SPHERE:       baffle = %d" % int(bool(sphere.baffle)), file=sys.stderr)
+        print("SPHERE:       T_u collected = %5.1f%%" % (self.fraction_of_tc_in_mt * 100), file=sys.stderr)
+        print("SPHERE:       UR1 = %7.3f   UR1_calc = %7.3f" % (ur1, ur1_calc), file=sys.stderr)
+        print("SPHERE:       URU = %7.3f   URU_calc = %7.3f" % (uru, uru_calc), file=sys.stderr)
+        print("SPHERE:       UT1 = %7.3f   UT1_calc = %7.3f" % (ut1, ut1_calc), file=sys.stderr)
+        print("SPHERE:       T_u = %7.3f" % tu, file=sys.stderr)
+        print("SPHERE:         G = %7.3f          P = %7.3f" % (gain, p_su + p_ss), file=sys.stderr)
         if show_no_lost:
-            print("SPHERE: G_no_lost = %7.3f  P_no_lost = %7.3f" % (gain_none, p_none), file=stream)
-        print("SPHERE:     G_cal = %7.3f      P_cal = %7.3f" % (gain_cal, p_cal), file=stream)
-        print("SPHERE:   r_third = %7.3f      r_cal = %7.3f" % (r_third, r_cal), file=stream)
-        print("SPHERE:   r_first = %7.3f" % r_first, file=stream)
-        print("SPHERE:       Psu = %7.3f        Pss = %7.3f" % (p_su, p_ss), file=stream)
+            print("SPHERE: G_no_lost = %7.3f  P_no_lost = %7.3f" % (gain_none, p_none), file=sys.stderr)
+        print("SPHERE:     G_cal = %7.3f      P_cal = %7.3f" % (gain_cal, p_cal), file=sys.stderr)
+        print("SPHERE:   r_third = %7.3f      r_cal = %7.3f" % (r_third, r_cal), file=sys.stderr)
+        print("SPHERE:   r_first = %7.3f" % r_first, file=sys.stderr)
+        print("SPHERE:       Psu = %7.3f        Pss = %7.3f" % (p_su, p_ss), file=sys.stderr)
         if show_no_lost:
-            print("SPHERE: M_no_lost = %7.3f" % m_none, file=stream)
-        print("SPHERE:       M_T = %7.3f" % m_t, file=stream)
-        print(file=stream)
+            print("SPHERE: M_no_lost = %7.3f" % m_none, file=sys.stderr)
+        print("SPHERE:       M_T = %7.3f" % m_t, file=sys.stderr)
+        print(file=sys.stderr)
 
     def measured_rt_from_raw(self, ur1, ut1, uru, utu, include_lost=True, a=None, b=None, g=None, debug_sphere=True):
         """Convert raw RT values into the measured `M_R/M_T` for this experiment."""
@@ -1772,11 +1721,8 @@ class Experiment:
         finally:
             self.debug_level = debug_level
 
-    def debug_a_little_summary(self, stream=None):
+    def debug_a_little_summary(self):
         """Emit the compact CWEB `DEBUG_A_LITTLE` final summary."""
-        if stream is None:
-            stream = sys.stderr
-
         ur1, ut1, uru, utu = self.sample.rt()
         mr_no_corr, mt_no_corr = self._debug_no_sphere_rt_from_raw(ur1, ut1, include_lost=False)
         mr_mc, mt_mc = self._debug_no_sphere_rt_from_raw(ur1, ut1, include_lost=True)
@@ -1791,32 +1737,32 @@ class Experiment:
             f"AD iterations= {int(self.iterations):3d}   MC iterations={int(self._mc_iterations):3d}"
             f"            a={float(self.sample.a):6.4f}, b={float(self.sample.b):.4f},"
             f" g={float(self.sample.g):.4f}, mu_a={mu_a:6.4f}, mu_s={mu_s:6.4f}, mus'={mu_sp:6.4f}",
-            file=stream,
+            file=sys.stderr,
         )
         print(
             f"    M_R loss           {float(self.ur1_lost):8.5f}  M_T loss           {float(self.ut1_lost):8.5f}",
             end="",
-            file=stream,
+            file=sys.stderr,
         )
         if self._mc_iterations == 0:
-            print(" (none yet)", file=stream)
+            print(" (none yet)", file=sys.stderr)
         else:
-            print(file=stream)
+            print(file=sys.stderr)
         print(
             f"    M_R no corrections {float(mr_no_corr):8.5f}  M_T no corrections {float(mt_no_corr):8.5f}",
-            file=stream,
+            file=sys.stderr,
         )
         print(
             f"    M_R + sphere       {float(mr_sphere):8.5f}  M_T + sphere       {float(mt_sphere):8.5f}",
-            file=stream,
+            file=sys.stderr,
         )
-        print(f"    M_R + mc           {float(mr_mc):8.5f}  M_T + mc           {float(mt_mc):8.5f}", file=stream)
+        print(f"    M_R + mc           {float(mr_mc):8.5f}  M_T + mc           {float(mt_mc):8.5f}", file=sys.stderr)
         print(
             f"    M_R + sphere + mc  {float(mr_sphere_mc):8.5f}  M_T + sphere + mc  {float(mt_sphere_mc):8.5f}",
-            file=stream,
+            file=sys.stderr,
         )
-        print(f"    M_R measured       {measured_r:8.5f}  M_T measured       {measured_t:8.5f}", file=stream)
-        print(f"Final distance {float(self.final_distance):8.5f}\n", file=stream)
+        print(f"    M_R measured       {measured_r:8.5f}  M_T measured       {measured_t:8.5f}", file=sys.stderr)
+        print(f"Final distance {float(self.final_distance):8.5f}\n", file=sys.stderr)
 
     def measurement_distance_from_raw(
         self, ur1, ut1, uru, utu, include_lost=True, a=None, b=None, g=None, debug_sphere=True

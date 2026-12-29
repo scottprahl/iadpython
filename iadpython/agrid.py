@@ -9,6 +9,8 @@ which typically requires fewer RT evaluations than a dense uniform grid.
 
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
 from .cache import Cache
@@ -169,9 +171,8 @@ class AGrid:
             "a": a,
             "b": b,
             "g": g,
+            "debug_sphere": False,
         }
-        if hasattr(self.exp, "debug_level"):
-            kwargs["debug_sphere"] = False
         m_r, m_t, _delta = self.exp.measurement_distance_from_raw(ur1, ut1, uru, utu, **kwargs)
         return float(m_r), float(m_t)
 
@@ -301,9 +302,8 @@ class AGrid:
             "a": a,
             "b": b,
             "g": g,
+            "debug_sphere": False,
         }
-        if hasattr(exp, "debug_level"):
-            kwargs["debug_sphere"] = False
         _fit_r, _fit_t, delta = exp.measurement_distance_from_raw(ur1, ut1, uru, utu, **kwargs)
         return delta
 
@@ -403,12 +403,13 @@ class AGrid:
 
         ur1 = np.zeros((N, N))
         ut1 = np.zeros((N, N))
+        sample = copy.deepcopy(self.exp.sample)
         for i in range(N):
             for j in range(N):
-                self.exp.sample.a = aaa[i, j]
-                self.exp.sample.b = bbb[i, j]
-                self.exp.sample.g = ggg[i, j]
-                ur1[i, j], ut1[i, j], _, _ = self.exp.sample.rt()
+                sample.a = aaa[i, j]
+                sample.b = bbb[i, j]
+                sample.g = ggg[i, j]
+                ur1[i, j], ut1[i, j], _, _ = sample.rt()
 
         return aaa, bbb, ggg, ur1, ut1
 

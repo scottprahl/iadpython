@@ -103,6 +103,15 @@ Changelog for ``iadpython`` package
 * wire two-sphere forward measurement path into ``Experiment.measured_rt()`` for ``num_spheres == 2``
 * fix ``DoubleSphere.do_one_photon()`` return contract to return two values by default
 * expand two-sphere tests to cover CWEB-equation parity, normalization anchors, and experiment wiring
+* ``iadp`` explains the marks at the end of the rows when a file has errors, as in ``iad``.  Use ``-V 1`` to leave this out
+* ``iadp`` refuses ``-S 1`` or ``-S 2`` without a description of the sphere.  The answer used to be marked ``*`` although nothing was corrected for the sphere
+* fix ``start.unscattered``, which always failed, and ``hg_elliptic``, which was 2 to 8% wrong.  Neither is used to find optical properties
+* fix ``specular_rt`` for light that travels along the surface of the sample
+* ``AGrid.square_grid`` and ``AGrid.plot`` do not change the sample
+* ``iadplus`` accepts the options for port walls (``-y``, ``-Y``, and ``-K``)
+* ``iadplus`` and ``iadsum`` use the ``d`` column for the thickness of the sample, and not a ``D`` column before it
+* the links in a report are never to the repository that has the measurements
+* test every line and branch of the Python code
 
 0.6.0 (never released)
 ----------------------
