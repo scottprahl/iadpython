@@ -54,6 +54,8 @@
 
    low_absorbing_samples
 
+   port_walls
+
 .. toctree::
    :caption: Inverse Calculations
    :hidden:
