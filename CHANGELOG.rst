@@ -55,6 +55,12 @@ Unreleased
 * ``-e`` no longer changes how well lost light must settle
 * fix lost light without slides.  A 1 mm air gap was left on each side of the sample, which made ``mu_a`` about 10% too small
 * ``iadp`` reports ``!`` when ``M_R + M_T > 1`` without a sphere, as ``iad`` does
+* ``iadp`` and ``iad`` test ``M_R``, ``M_T``, and ``M_U`` in the same way and in the same order.  A row that is refused has only zeros for results
+* a measurement that is ``nan`` is refused on the command line and marked ``?`` in a data file
+* mark ``M_T`` ``T`` and ``M_U`` ``U`` when they are more than a clear sample transmits.  ``M_U`` is also marked when ``M_T`` is zero
+* with spheres, ``M_R`` can be as large as the reading for a perfectly white sample, about 1.05 for an 80% standard.  The limit was 1
+* mark a row ``!`` when ``M_R + M_U > 1`` and ``M_T`` was not measured
+* a clear or white sample is no longer refused because its measurements were rounded
 * ``iadp`` shows zeros for impossible measurements on the command line, as it does for files
 * add a notebook with drawings of every way to collect or lose unscattered light (``-c`` and ``-C``)
 * fix ``M_R`` and ``M_T`` for spheres without a baffle, which let light leaving the flat sample fall back on it
@@ -64,6 +70,10 @@ Unreleased
 * fix two-sphere photon simulations, which let too little light through the sample and lost some detected light
 * follow many photons at once in ``DoubleSphere.do_N_photons()``, and add ``DoubleSphere.photon_measured_rt()``
 * fix searches that stopped at zero absorption for measurements that can be matched exactly
+* fix searches for ``g`` with ``a``, ``b``, ``mu_a``, or ``mu_s`` that stopped at ``g=1`` or ``g=-1``.  When nothing matches, every ``g`` is tried in turn, as in ``iad``
+* when two samples match exactly, the one that scatters backward less is usually chosen
+* fix rows marked ``U`` when ``M_U`` was rounded up, when a sphere is used, or when ``-C`` leaves unscattered light out of ``M_T``
+* fix searches for one unknown value (``a``, ``b``, ``g``, ``mu_a``, or ``mu_s``).  Many failed for thick samples because they jumped over the answer.  They now look over the whole range first, as in ``iad``
 * fix ``w`` columns in ``.rxt`` files, which set only the reflection sphere wall when there was no ``W`` column
 * ``iadp`` marks a row that is out of range (``r``, ``R``, ``t``, ``T``) or has impossible ports (``P``) and continues
 * fix ``n`` and ``N`` columns in ``.rxt`` files, which were ignored instead of setting the sample and slide indices

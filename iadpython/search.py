@@ -141,7 +141,7 @@ def choose(constraints, has_r, has_t, has_u, opaque, r_is_specular, t_is_unscatt
         and r_is_specular
         and ((has_t and not opaque) or has_u)
         and all(known[name] is None for name in ("a", "ba", "bs", "bsp"))
-        and (known["b"] is None or has_u)
+        and (known["b"] is None or has_u or measurements == 0)
     )
     if no_scattering:
         known["a"] = 0.0

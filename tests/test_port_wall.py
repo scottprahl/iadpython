@@ -138,7 +138,7 @@ def test_tilted_beam(angle, spheres, walls, hits):
     exp.sample.nu_0 = np.cos(np.radians(angle))
     assert bool(exp.beam_hits_port_wall()) == hits
     if angle < 90 and spheres:
-        assert (iadcommand._debug_input_error(exp) == iadcommand.InputError.BAD_PORTS) == hits
+        assert (iadcommand._input_error(exp) == iadcommand.InputError.BAD_PORTS) == hits
 
 
 def test_columns(tmp_path):

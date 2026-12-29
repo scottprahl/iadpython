@@ -135,7 +135,7 @@ def test_tilted_beam():
     exp.r_sphere.port_wall_length = 10
     measure = exp._as_measure()
     result = iadc.InvertType()
-    for cos_angle, error in ((1.0, 0), (0.5, 50)):
+    for cos_angle, error in ((1.0, 0), (0.5, 51)):
         measure.slab_cos_angle = cos_angle
         iadc.libiad.Initialize_Result(measure, result, 1)
         result.method.quad_pts = 12

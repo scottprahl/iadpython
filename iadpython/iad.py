@@ -45,6 +45,16 @@ _MINIMIZER_BOUNDARY_NUDGE = 1e-4
 _NUMBER_OF_RESTARTS = 3
 _CLOSE_MATCH = 1e-8
 _BA_BS_TRIES = (0.001, 0.01, 0.1, 0.3, 1, 3, 10, 30, 100)  # starting values for mu_a*d or mu_s*d
+_LOG_DEPTH_TRIES = np.arange(-20, 21) * np.log(2)  # every factor of two
+_LOGIT_ALBEDO_TRIES = (-30, -10, -5, -3, -1.5, 0, 1.5, 3, 5, 7, 9, 12, 15, 20, 30)
+_ALL_G_TRIES = (
+    *(-0.99, -0.97, -0.93, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0.0),
+    *(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.93, 0.97, 0.99),
+)
+_ALONG_G_TRIES = (
+    *(0.99, 0.97, 0.93, 0.88, 0.8, 0.7, 0.6, 0.45, 0.3, 0.15, 0.0),
+    *(-0.15, -0.3, -0.45, -0.6, -0.75, -0.9, -0.97),
+)
 _G_TRIES = (-0.6, 0.0, 0.4, 0.7, 0.9, 0.97)
 _FORWARD_G_TRIES = (0.0, 0.3, 0.6, 0.9)
 _BACKWARD_G_TRIES = (-0.3, -0.6, -0.9, -0.97)
@@ -114,6 +124,211 @@ def _minimize_with_restarts(fn, start, exp, bounds, initial_simplex=None):
     return best
 
 
+def _logistic(x):
+    """Return the albedo for ln(a/(1-a))."""
+    return 0.0 if x < -25 else 1.0 if x > 25 else float(1 / (1 + np.exp(-x)))
+
+
+def _search_everywhere(fn, tries, tolerance, from_end=False):
+    """Find the value with the smallest error, wherever it is.
+
+    The error is calculated for every value in `tries`, and then each one that is lower than its
+    neighbors is refined until there is a match.  If none matches, repeat once with half the spacing.
+    A search from one starting point can jump over the answer for thick samples because the error
+    hardly changes there.  There can also be several low points, and the lowest is not always next
+    to the answer.
+
+    This matches ``search_everywhere`` in ``iad_find.w``.
+
+    Args:
+        fn: function of one number that returns the error
+        tries: increasing values that cover the whole range
+        tolerance: stop when the error is smaller than this
+        from_end: start with the largest value instead of the lowest error
+
+    Returns:
+        scipy result with the best value `x`, its error `fun`, and the number of evaluations `nfev`
+    """
+    tries = [float(x) for x in tries]
+    errors = [fn(x) for x in tries]
+    evaluations = len(tries)
+    best = scipy.optimize.OptimizeResult(x=tries[0], fun=np.inf)
+
+    def refine():
+        """Look near each low value until one matches."""
+        nonlocal evaluations
+        last = len(tries) - 1
+        low = [
+            i
+            for i in range(last + 1)
+            if (i == 0 or errors[i] < errors[i - 1]) and (i == last or errors[i] <= errors[i + 1])
+        ]
+        for i in sorted(low, key=lambda i: -i if from_end else errors[i]):
+            bounds = (tries[max(i - 1, 0)], tries[min(i + 1, last)])
+            result = scipy.optimize.minimize_scalar(fn, bounds=bounds, method="bounded", options={"xatol": 1e-7})
+            evaluations += result.nfev
+            # the ends of the range are never tried by the bounded search
+            for x, error in ((tries[i], errors[i]), (result.x, result.fun)):
+                if error < best.fun:
+                    best.x, best.fun = float(x), error
+            if best.fun < tolerance:
+                return
+
+    refine()
+    if best.fun >= tolerance:
+        # a low point may be narrower than the spacing, so add a value halfway between each pair
+        middle = [(x + y) / 2 for x, y in zip(tries, tries[1:])]
+        evaluations += len(middle)
+        pairs = sorted([*zip(tries, errors), *((x, fn(x)) for x in middle)])
+        tries, errors = [x for x, _ in pairs], [error for _, error in pairs]
+        refine()
+
+    best.nfev = evaluations
+    return best
+
+
+class _AlongG:
+    """Samples with the measured `M_T`, one for each anisotropy.
+
+    Four searches vary `g` together with one other value.  The transmission always increases with
+    `a`, and always decreases with `b`, `mu_a`, or `mu_s`.  So for each `g` it is easy to find the
+    other value that has the right `M_T`, and then only the error in `M_R` is left.
+
+    `other` is ln(a/(1-a)) when `a` is unknown, and otherwise the logarithm of an optical depth.
+    """
+
+    def __init__(self, exp):
+        """Start in the middle of the range."""
+        self.exp = exp
+        self.limit = 30 if exp.search == "find_ag" else 13.86
+        self.other = 0.0
+        self.m_r = self.m_t = self.distance = np.nan
+        self.evaluations = 0
+        self.known = {}
+
+    def error_in_mt(self, other):
+        """Calculate a sample and return the error in `M_T`."""
+        exp, s = self.exp, self.exp.sample
+        if exp.search == "find_ag":
+            s.a = _logistic(other)
+        elif exp.search == "find_bg":
+            s.b = _exp(other)
+        elif exp.search == "find_bag":
+            exp._set_sample_from_ba_bs(_exp(other), exp._scattering_depth(s.g))  # pylint: disable=protected-access
+        else:
+            exp._set_sample_from_ba_bs(exp.default_ba, _exp(other))  # pylint: disable=protected-access
+        self.other = other
+        self.m_r, self.m_t = (float(x) for x in exp.measured_rt())
+        self.distance = exp.measurement_distance(self.m_r, self.m_t)
+        self.evaluations += 1
+        return self.m_t - exp.m_t
+
+    def distance_at(self, g):
+        """Find the sample with the right `M_T` for this `g` and return its total error."""
+        self.exp.sample.g = float(g)
+        middle, width = self.other, 0.5
+        while True:
+            lo, hi = max(middle - width, -self.limit), min(middle + width, self.limit)
+            f_lo, f_hi = self.error_in_mt(lo), self.error_in_mt(hi)
+            if (f_lo > 0) != (f_hi > 0):
+                self.error_in_mt(scipy.optimize.brentq(self.error_in_mt, lo, hi, xtol=1e-9))
+                break
+            if lo == -self.limit and hi == self.limit:
+                if abs(f_lo) < abs(f_hi):
+                    self.error_in_mt(lo)
+                break
+            width *= 4
+        return self.distance
+
+    def distance_near(self, x):
+        """Return the total error when both values are varied."""
+        self.exp.sample.g = float(np.clip(np.tanh(x[1]), -1 + G_BOUND_EPS, 1 - G_BOUND_EPS))
+        self.error_in_mt(float(np.clip(x[0], -self.limit, self.limit)))
+        return self.distance
+
+    def error_in_mr(self, g):
+        """Return the error in `M_R`, or infinity if no sample has the right `M_T`."""
+        # rounding can change the sign of a tiny error when it is calculated again
+        if g not in self.known:
+            self.distance_at(g)
+            possible = abs(self.m_t - self.exp.m_t) <= np.sqrt(self.exp.tolerance) * self.exp.m_t
+            self.known[g] = self.m_r - self.exp.m_r if possible else np.inf
+        return self.known[g]
+
+
+def _match_along_g(exp, result):
+    """Look for a better sample by trying each anisotropy in turn.
+
+    The simplex can get stuck when `g` is close to -1 or 1.  Often two samples match exactly, one
+    that scatters forward and one that scatters backward, and the simplex finds whichever is closer
+    to its first guess.  Samples that scatter backward are rare.  So when nothing matched, or the
+    match scatters backward, start with strong forward scattering and stop at the next match.
+
+    This matches ``match_along_g`` in ``iad_find.w``.
+    """
+    s = exp.sample
+    if exp.m_r is None or exp.m_t is None:
+        return result
+    matched = result.fun < exp.tolerance
+    if matched and s.g >= 0:
+        return result
+
+    best = [result.fun, s.a, s.b, s.g]
+    along = _AlongG(exp)
+
+    def save_if_better():
+        """Keep this sample, but replace a match only with another match."""
+        if along.distance < exp.tolerance or along.distance < best[0]:
+            best[:] = along.distance, s.a, s.b, s.g
+
+    g_tries = [g for g in _ALONG_G_TRIES if not matched or g > s.g]
+    distances, others, last = [], [], np.inf
+    for i, g in enumerate(g_tries):
+        error = along.error_in_mr(g)
+        distances.append(along.distance)
+        others.append(along.other)
+        if np.isfinite(error) and np.isfinite(last) and (error > 0) != (last > 0):
+            along.distance_at(scipy.optimize.brentq(along.error_in_mr, g_tries[i - 1], g, xtol=1e-7))
+            save_if_better()
+            if along.distance < exp.tolerance:
+                break
+            along.distance_at(g)
+        last = error
+
+    if best[0] >= exp.tolerance:
+        # The error may touch zero, or change sign where M_T is barely possible.  In a sphere M_T can
+        # even rise a little as the scattering of a clear sample increases.
+        low = int(np.argmin(distances))
+        start = np.array([others[low], np.arctanh(g_tries[low])])
+        simplex = {"initial_simplex": np.vstack([start, start + np.diag([0.1, 0.1])])}
+        near = scipy.optimize.minimize(along.distance_near, start, method="Nelder-Mead", options=simplex)
+        along.distance_near(near.x)
+        save_if_better()
+
+    result.fun, s.a, s.b, s.g = best
+    result.nfev = getattr(result, "nfev", 0) + along.evaluations
+    return result
+
+
+def _minimize_depth(fn, exp):
+    """Find one optical depth, using its logarithm so that it is never negative."""
+    best = _search_everywhere(lambda x: fn(_exp(x), exp), _LOG_DEPTH_TRIES, exp.tolerance)
+    # leave the sample holding the best answer and not the last one tried
+    fn(_exp(best.x), exp)
+    return best
+
+
+def _minimize_a(exp):
+    """Find the albedo.
+
+    Light that crosses a thick sample depends on how close the albedo is to one, and therefore
+    the search uses ln(a/(1-a)).  The ends of the range are rounded to zero and one.
+    """
+    best = _search_everywhere(lambda x: afun(_logistic(x), exp), _LOGIT_ALBEDO_TRIES, exp.tolerance)
+    afun(_logistic(best.x), exp)
+    return best
+
+
 def _minimize_g(exp):
     """Find the best anisotropy when everything else is known.
 
@@ -129,24 +344,10 @@ def _minimize_g(exp):
     if exp.default_b is not None and exp.default_bsp is not None and exp.default_bs is None:
         g_max = 1 - exp.default_bsp / exp.default_b if exp.default_b > 0 else 0.0
         g_max = float(np.clip(g_max, -0.99, limit))
-    g_try = (-limit, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.8, 0.9, 0.97)
-    g_try = (*(g for g in g_try if g < g_max), g_max)
-    tried = [gfun(g, exp) for g in g_try]
-    last = len(g_try) - 1
-    best = None
-    for i in range(last, -1, -1):
-        lo, hi = max(i - 1, 0), min(i + 1, last)
-        if tried[i] > tried[lo] or tried[i] > tried[hi]:
-            continue
-        result = scipy.optimize.minimize_scalar(
-            gfun, args=(exp), bounds=(g_try[lo], g_try[hi]), method="bounded", options={"xatol": 1e-7}
-        )
-        if best is None or result.fun < best.fun:
-            best = result
-        if best.fun < exp.tolerance:
-            break
+    g_try = (-limit, *(g for g in _ALL_G_TRIES if g < g_max), g_max)
+    best = _search_everywhere(lambda x: gfun(np.tanh(x), exp), np.arctanh(g_try), exp.tolerance, from_end=True)
     # leave the sample holding the best answer and not the last one tried
-    gfun(best.x, exp)
+    gfun(float(np.tanh(best.x)), exp)
     return best
 
 
@@ -733,9 +934,26 @@ class Experiment:
             s += iad.stringify("%.5f", self.m_u) + "\n"
         return s
 
+    def largest_m_r(self):
+        """Return the reading for a sample that reflects all of the light, or 1 if that is larger.
+
+        A sphere is brighter with this sample than with a standard that is not perfectly white.
+        """
+        if not self.num_spheres:
+            return 1.0
+        original = (self.sample.a, self.sample.b, self.sample.g, self.debug_level)
+        try:
+            self.debug_level = 0
+            self.sample.a, self.sample.b, self.sample.g = 0.0, np.inf, 0.0
+            m_r, _ = self.measured_rt_from_raw(1.0, 0.0, 1.0, 0.0, include_lost=False, debug_sphere=False)
+            return max(1.0, float(m_r))
+        finally:
+            self.sample.a, self.sample.b, self.sample.g, self.debug_level = original
+
     def check_measurements(self):
         """Make sure measurements are sane."""
         between = " Must be between 0 and 1."
+        largest = 1 + self.tolerance**0.5  # a white sample can be rounded up
         if (
             not (self.m_r is None or np.isscalar(self.m_r))
             or not (self.m_t is None or np.isscalar(self.m_t))
@@ -744,15 +962,16 @@ class Experiment:
             raise ValueError("invert_scalar_rt() is only for scalar m_r, m_t, m_u")
 
         if self.m_r is not None:
-            if self.m_r < 0 or self.m_r > 1:
-                raise ValueError("Invalid refl. %.4f" % self.m_r + between)
+            largest_m_r = self.largest_m_r() if self.m_r > 1 else 1.0
+            if not 0 <= self.m_r <= largest_m_r * largest:
+                raise ValueError("Invalid refl. %.4f Must be between 0 and %.4g." % (self.m_r, largest_m_r))
 
         if self.m_t is not None:
-            if self.m_t < 0 or self.m_t > 1:
+            if not 0 <= self.m_t <= largest:
                 raise ValueError("Invalid trans. %.4f" % self.m_t + between)
 
         if self.m_u is not None:
-            if self.m_u < 0 or self.m_u > 1:
+            if not 0 <= self.m_u <= largest:
                 raise ValueError("Invalid unscattered trans. %.4f." % self.m_u + between)
 
         if self.num_spheres:
@@ -1640,15 +1859,6 @@ class Experiment:
 
         return self.sample.a, self.sample.b, self.sample.g
 
-    def _minimize_b(self):
-        """Find the optical thickness using its logarithm so that it is never negative."""
-        result = scipy.optimize.minimize_scalar(
-            lambda x: bfun(_exp(x), self), bracket=(np.log(0.1), np.log(10)), method="brent"
-        )
-        # leave the sample holding the best answer and not the last one tried
-        bfun(_exp(result.x), self)
-        return result
-
     def _search_for_properties(self, hot_start, initial_simplex):
         """Do the search with all known and assumed values in the constraints."""
         self.sample.rt_evals = 0
@@ -1670,10 +1880,10 @@ class Experiment:
 
         result = None
         if self.search == "find_a":
-            result = scipy.optimize.minimize_scalar(afun, args=(self), bounds=(0, 1), method="bounded")
+            result = _minimize_a(self)
 
         if self.search == "find_b":
-            result = self._minimize_b()
+            result = _minimize_depth(bfun, self)
 
         if self.search == "find_g":
             result = _minimize_g(self)
@@ -1796,6 +2006,7 @@ class Experiment:
                 np.array([1, 1 - G_BOUND_EPS]),
             )
             result = _minimize_with_restarts(agfun, [a, g], self, x, initial_simplex)
+            self.sample.a, self.sample.g = (float(x) for x in result.x)  # and not the last one tried
 
         if self.search == "find_bg":
             x = scipy.optimize.Bounds(
@@ -1803,13 +2014,10 @@ class Experiment:
                 np.array([np.inf, 1 - G_BOUND_EPS]),
             )
             result = _minimize_with_restarts(bgfun, [b, g], self, x, initial_simplex)
+            self.sample.b, self.sample.g = (float(x) for x in result.x)  # and not the last one tried
 
         if self.search in ("find_ba", "find_bs"):
-            fn = bafun if self.search == "find_ba" else bsfun
-            result = scipy.optimize.minimize_scalar(
-                lambda x: fn(_exp(x), self), bracket=(np.log(0.1), np.log(1.0)), method="brent"
-            )
-            fn(_exp(result.x), self)
+            result = _minimize_depth(bafun if self.search == "find_ba" else bsfun, self)
 
         if self.search in ("find_bag", "find_bsg"):
             fn = bagfun if self.search == "find_bag" else bsgfun
@@ -1837,11 +2045,14 @@ class Experiment:
 
         if self.search == "find_b_no_absorption":
             self.sample.a = 1.0
-            result = self._minimize_b()
+            result = _minimize_depth(bfun, self)
 
         if self.search == "find_b_no_scattering":
             self.sample.a = 0.0
-            result = self._minimize_b()
+            result = _minimize_depth(bfun, self)
+
+        if self.search in ("find_ag", "find_bg", "find_bag", "find_bsg"):
+            result = _match_along_g(self, result)
 
         self._optimizer_evals = self.sample.rt_evals - self._grid_evals
 
