@@ -79,6 +79,7 @@ def test_arrays():
     exp = experiment(g=0.5)
     exp.m_r, exp.m_t = np.array([0.3, 0.2, 0.9]), np.array([0.2, 0.3, 0.9])
     a, b, g = iadc.invert_rt(exp)
+    assert exp.found.tolist() == [True, True, False]
     assert np.isnan([a[2], b[2], g[2]]).all()
     for i in range(2):
         one = experiment(g=0.5)

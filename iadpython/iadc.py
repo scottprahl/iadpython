@@ -870,7 +870,8 @@ def invert_rt(experiment):
     `max_mc_iterations = 0` to ignore it.
 
     The sample, the lost light, `found`, and the reasons for a failure are stored in the experiment when
-    there is one measurement.  `error` is the number that `libiad` uses, or 0 if there was none.
+    there is one measurement.  If the measurements are arrays, then only `found` is stored, and it is an array
+    that says which rows were matched.  `error` is the number that `libiad` uses, or 0 if there was none.
 
     Args:
         experiment: an `iadpython.Experiment` with measurements that are numbers or arrays
@@ -885,7 +886,9 @@ def invert_rt(experiment):
     measured = [x for x in (experiment.m_r, experiment.m_t, experiment.m_u) if x is not None]
     if not measured or any(np.isscalar(x) for x in measured):
         return _invert_point(experiment)
-    points = [_invert_point(experiment.point_at(i)) for i in range(len(measured[0]))]
+    rows = [experiment.point_at(i) for i in range(len(measured[0]))]
+    points = [_invert_point(row) for row in rows]
+    experiment.found = np.array([row.found for row in rows], dtype=bool)
     return tuple(np.array(points, dtype=float).reshape(-1, 3).T)
 
 

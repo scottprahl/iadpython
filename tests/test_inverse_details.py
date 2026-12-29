@@ -522,3 +522,22 @@ def fixture_no_warnings():
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
         yield
+
+
+def test_found_for_each_row():
+    """Inverting arrays tells which rows were matched, and can be repeated with other measurements."""
+    sample = iadpython.Sample(n=1.4, quad_pts=4)
+    exp = iadpython.Experiment(r=np.array([0.3, 0.7, 0.2]), t=np.array([0.2, 0.6, 0.3]), sample=sample, default_g=G)
+    a, _, _ = exp.invert_rt()
+    assert len(a) == 3
+    assert exp.found.dtype == bool
+    assert exp.found.tolist() == [True, False, True]
+    assert exp.point_at(0).found is False  # because this copy has not been inverted
+
+    exp.m_r, exp.m_t = np.array([0.7, 0.3]), np.array([0.6, 0.2])
+    exp.invert_rt()
+    assert exp.found.tolist() == [False, True]
+
+    exp.m_r, exp.m_t = 0.3, 0.2
+    exp.invert_rt()
+    assert exp.found is True

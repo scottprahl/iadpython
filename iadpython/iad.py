@@ -1469,6 +1469,8 @@ class Experiment:
         if point.sample.d_below == 0:
             point.sample.n_below = 1
 
+        if not np.isscalar(point.found):
+            point.found = False  # this row has not been inverted
         point.grid = None
         point.include_measurements = False
         point.first_pass_abg = None
@@ -2374,6 +2376,9 @@ class Experiment:
         """Find a,b,g for experimental measurements.
 
         This method works if `m_r`, `m_t`, and `m_u` are scalars or arrays.
+        If they are arrays, then `found` becomes an array that says which rows
+        were matched.  The sample does not change.
+
         When mc_lost_path is set and num_spheres > 0, an outer MC iteration
         loop refines the lost-light fractions before returning.
 
@@ -2400,12 +2405,15 @@ class Experiment:
         a = np.zeros(N)
         b = np.zeros(N)
         g = np.zeros(N)
+        found = np.zeros(N, dtype=bool)
 
         for i in range(N):
             x = self.point_at(i)
             a[i], b[i], g[i] = x._invert_scalar_with_mc()  # pylint: disable=protected-access
+            found[i] = x.found
             self.print_dot()
 
+        self.found = found
         print(file=sys.stderr)
         return a, b, g
 

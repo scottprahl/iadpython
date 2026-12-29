@@ -4,6 +4,7 @@ Changelog for ``iadpython`` package
 0.7.0 (2026-12-25)
 ------------------
 * the wall of a sample port can have a thickness, as in ``iad``.  Use ``-y``, ``-Y``, and ``-K``, columns with the same letters, or ``wall_length_r``, ``wall_length_t``, and ``wall_reflectance`` of an ``Experiment``.  Nothing changes without them
+* ``found`` is an array when ``invert_rt()`` is given arrays, so that rows without a match can be recognized
 * add a notebook that shows how to find optical properties from measurements
 * add a notebook that shows how to analyze a data file
 * shorten the titles of the notebooks and put them in a better order in the documentation
