@@ -6,6 +6,7 @@
 
    ad_basics
    ad_sample
+   finding_properties
 
 .. toctree::
    :caption: Integrating Spheres

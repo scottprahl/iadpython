@@ -4,6 +4,7 @@ Changelog for ``iadpython`` package
 0.7.0 (2026-12-25)
 ------------------
 * the wall of a sample port can have a thickness, as in ``iad``.  Use ``-y``, ``-Y``, and ``-K``, columns with the same letters, or ``wall_length_r``, ``wall_length_t``, and ``wall_reflectance`` of an ``Experiment``.  Nothing changes without them
+* add a notebook that shows how to find optical properties from measurements
 * shorten the titles of the notebooks and put them in a better order in the documentation
 * remove three notebooks: a copy of another one, a prototype of the adaptive grid, and an experiment with ``mc_lost`` that was abandoned
 * add a notebook about port walls, which shows that they matter most for samples that absorb little
