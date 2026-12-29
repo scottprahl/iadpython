@@ -31,6 +31,7 @@ Changelog for ``iadpython`` package
 * add ``make parity`` to compare ``iadp`` and ``iadc`` with ``iad`` on the same measurements
 * add ``iadc.invert_rt()``, which inverts an ``iadpython.Experiment`` with the C library and gives the same results as ``iad``, including lost light
 * ``iadc.Experiment`` corrects for lost light in the same way as ``iad``, and so it needs the newest ``libiad``.  It used to do a fixed number of passes
+* ``iadc.rt_inverse()`` returns error 40 and ``iadc.Experiment.invert()`` raises an error when no sample matches the measurements.  They used to return the closest sample as though it were an answer
 * fix ``iadc`` for measurements that cannot be matched.  The absolute error was made as small as possible, and not the relative error as in ``iad`` and ``iadp``
 * fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``
 * unscattered light includes every reflection inside the sample and absorption by the slides, and is right for oblique light without slides

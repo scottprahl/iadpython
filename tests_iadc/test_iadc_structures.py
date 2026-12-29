@@ -126,6 +126,13 @@ def test_experiment_errors():
     exp.measurement.transmittance = 0.9
     with pytest.raises(RuntimeError, match="could not match"):
         exp.invert()
+    # nothing that transmits 60% can reflect only 3%
+    exp.sample.sample_index = 1.4
+    exp.sample.top_slide_index = exp.sample.bot_slide_index = 1
+    exp.measurement.reflectance = 0.03
+    exp.measurement.transmittance = 0.6
+    with pytest.raises(RuntimeError, match="error 40"):
+        exp.invert()
     exp.illumination.diffuse_illumination = 1
     with pytest.raises(NotImplementedError):
         exp.invert()
@@ -142,3 +149,9 @@ def test_arrays():
     assert iadc.rt_inverse(1.4, 1.5, ur1[0], ut1[:1], 0)[0] == a[:1]
     with pytest.raises(RuntimeError, match="same length"):
         iadc.rt(1.4, 1.5, [0.5, 0.9], [1, 2, 3], 0)
+
+
+def test_impossible_measurements():
+    """The closest sample is not an answer."""
+    assert iadc.rt_inverse(1.4, 1.0, 0.03, 0.6, 0)[3] == 40
+    assert iadc.rt_inverse(1.4, 1.0, 0.3, 0.2, 0)[3] == 0

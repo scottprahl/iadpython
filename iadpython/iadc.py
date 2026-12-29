@@ -530,6 +530,7 @@ def basic_rt_inverse(nslab, nslide, ur1, ut1, tc):
         - `a` is the single scattering albedo of the slab
         - `b` is the optical thickness of the slab
         - `g` is the anisotropy of single scattering
+        - `error` is 0, or the reason that no sample was found.  The other values mean nothing then.
     """
     a = ctypes.c_double()
     b = ctypes.c_double()
@@ -1021,6 +1022,7 @@ def rt_inverse(nslab, nslide, ur1, ut1, t_unscattered):
         - `a` is the single scattering albedo of the slab
         - `b` is the optical thickness of the slab
         - `g` is the anisotropy of single scattering
+        - `error` is 0, or the reason that no sample was found.  The other values mean nothing then.
     """
     return _for_each(basic_rt_inverse, nslab, nslide, ur1, ut1, t_unscattered)
 
@@ -1355,6 +1357,6 @@ class Experiment:
                 warnings.warn("the port walls are ignored because lost light is not calculated", stacklevel=2)
         libiad.Correct_For_Lost_Light(m, r, int(self.analysis.num_photons), runs, None)
 
-        if r.error != 0:
-            raise RuntimeError(f"libiad could not match the measurements (error {r.error})")
+        if r.error != 0 or not r.found:
+            raise RuntimeError(f"libiad could not match the measurements (error {r.error or _SEARCH_STALLED})")
         return [r.a, r.b, r.g]

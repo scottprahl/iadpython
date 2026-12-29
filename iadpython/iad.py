@@ -799,9 +799,7 @@ class Experiment:
         self.m_u = u
         self.lambda0 = None
 
-        # these will have to be eventually supported
         self.d_beam = 1
-        self.lambda0 = None
 
         self.fraction_of_rc_in_mr = 1
         self.fraction_of_tc_in_mt = 1
