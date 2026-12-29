@@ -6,14 +6,11 @@ matches them.  Because the measurements are exact, there is always a match.
 The same samples are tested in the `iad` repository by `tests/cli/test_iad_one_parameter.sh`.
 """
 
-import numpy as np
 import pytest
 
-import iadpython as iad
+from search_samples import FEW, SAMPLES, SETUPS, THICKNESS, known_values, make_experiment
 from iadpython import iadcommand
 from iadpython.iad import _search_everywhere
-
-THICKNESS = 5
 
 # known values for each search: A = mu_a, F = mu_s, j = mu_s'
 SEARCHES = {
@@ -31,42 +28,6 @@ SEARCHES = {
 # Only one sample has these measurements, so the coefficients must be right too.
 UNIQUE = {("a", "r"), ("a", "t"), ("b", "t"), ("bs", "t"), ("ba", "r"), ("ba", "t"), ("ba_musp", "r"), ("ba_musp", "t")}
 
-# spheres, index of slide above, index of slide below, angle in degrees, baffles
-SETUPS = {
-    "no_slides": (0, 1.0, 1.0, 0, True),
-    "slides": (0, 1.5, 1.5, 0, True),
-    "top_slide": (0, 1.5, 1.0, 0, True),
-    "tilted": (0, 1.5, 1.5, 50, True),
-    "one_sphere": (1, 1.5, 1.5, 0, True),
-    "no_baffle": (1, 1.0, 1.0, 0, False),
-    "two_spheres": (2, 1.5, 1.5, 0, True),
-}
-
-# albedo, optical thickness, anisotropy
-SAMPLES = [
-    (0.0, 0.03, 0.0),
-    (0.0, 3.0, 0.0),
-    (0.3, 0.03, -0.7),
-    (0.3, 1.0, 0.0),
-    (0.6, 1.0, 0.5),
-    (0.9, 0.03, 0.8),
-    (0.9, 0.3, 0.5),
-    (0.9, 1.0, -0.7),
-    (0.9, 10.0, 0.8),
-    (0.99, 0.3, -0.7),
-    (0.99, 3.0, 0.5),
-    (0.99, 10.0, 0.95),
-    (0.99, 40.0, 0.8),
-    (0.999, 30.0, -0.7),
-    (0.999, 100.0, 0.5),
-    (0.999, 100.0, 0.95),
-    (1.0, 0.3, 0.0),
-    (1.0, 30.0, 0.5),
-    (1.0, 100.0, 0.0),
-    (1.0, 1000.0, 0.8),
-]
-FEW = SAMPLES[3::4]
-
 # the error has a dip that is narrower than the first spacing of the trial values
 NARROW = [
     ("one_sphere", "g_a_musp", "rt", (0.99806, 0.282, 0.646)),
@@ -76,37 +37,6 @@ NARROW = [
     ("no_baffle", "g_mua_musp", "rt", (0.98824, 1.178, -0.361)),
     ("two_spheres", "g_b_musp", "rt", (0.7602, 13.0, -0.719)),
 ]
-
-
-def make_experiment(setup, a=None, b=None, g=None):
-    """Return an experiment without measurements."""
-    spheres, n_above, n_below, angle, baffle = SETUPS[setup]
-    sample = iad.Sample(a=a, b=b, g=g, n=1.4, n_above=n_above, n_below=n_below, d=THICKNESS, quad_pts=8)
-    if angle:
-        sample.quad_pts = 12
-        sample.nu_0 = float(np.cos(np.radians(angle)))
-    exp = iad.Experiment(sample=sample, num_spheres=spheres)
-    exp.method = "substitution"
-    exp.max_mc_iterations = 0
-    if spheres:
-        exp.r_sphere = iad.Sphere(100, 20, d_third=12, d_detector=5, r_wall=0.97, r_std=0.98)
-        exp.t_sphere = iad.Sphere(100, 20, d_third=0, d_detector=5, r_wall=0.97, r_std=1, refl=False)
-        exp.r_sphere.baffle = exp.t_sphere.baffle = baffle
-    return exp
-
-
-def known_values(search, a, b, g):
-    """Return the constraints for a search."""
-    mu_a, mu_s, mu_sp = b * (1 - a), b * a, b * a * (1 - g)
-    values = {
-        "a": {"a": a},
-        "b": {"b": b},
-        "g": {"g": g},
-        "A": {"mua": mu_a / THICKNESS, "ba": mu_a},
-        "F": {"mus": mu_s / THICKNESS, "bs": mu_s},
-        "j": {"musp": mu_sp / THICKNESS, "bsp": mu_sp},
-    }
-    return {name: value for letter in SEARCHES[search] for name, value in values[letter].items()}
 
 
 def check(setup, search, measured, truth):
@@ -119,7 +49,7 @@ def check(setup, search, measured, truth):
     exp = make_experiment(setup)
     exp.m_r = float(m_r) if "r" in measured else None
     exp.m_t = float(m_t) if "t" in measured else None
-    for name, value in known_values(search, a, b, g).items():
+    for name, value in known_values(SEARCHES[search], a, b, g).items():
         setattr(exp, "default_" + name, value)
     exp.invert_rt()
 

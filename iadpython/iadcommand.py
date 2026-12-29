@@ -1278,7 +1278,9 @@ def _debug_input_error(exp):
 
     if m_u < 0:
         return InputError.MU_TOO_SMALL
-    if 0 < m_t < m_u:
+    # they are the same for a sample that does not scatter, so allow for rounding, and
+    # M_T measured with a sphere may be smaller because it is relative to a standard
+    if exp.num_spheres == 0 and 0 < m_t < m_u * exp.fraction_of_tc_in_mt * (1 - exp.tolerance**0.5):
         return InputError.MU_TOO_BIG
     if _sphere_is_bad(exp):
         return InputError.BAD_SPHERE
