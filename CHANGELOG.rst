@@ -30,8 +30,8 @@ Changelog for ``iadpython`` package
 * say which line of a data file has a missing value, an extra value, or something that is not a number
 * add ``make parity`` to compare ``iadp`` and ``iadc`` with ``iad`` on the same measurements
 * add ``iadc.invert_rt()``, which inverts an ``iadpython.Experiment`` with the C library and gives the same results as ``iad``, including lost light
-* ``iadc.Experiment`` corrects for lost light in the same way as ``iad``, and so it needs the newest ``libiad``.  It used to do a fixed number of passes
-* ``iadc.rt_inverse()`` returns error 40 and ``iadc.Experiment.invert()`` raises an error when no sample matches the measurements.  They used to return the closest sample as though it were an answer
+* remove ``iadc.Experiment`` and its helper classes, which had no known values, angles, or baffles.  Use ``iadc.invert_rt()`` with an ``iadpython.Experiment``
+* ``iadc.rt_inverse()`` returns error 40 when no sample matches the measurements.  It used to return the closest sample as though it were an answer
 * fix ``iadc`` for measurements that cannot be matched.  The absolute error was made as small as possible, and not the relative error as in ``iad`` and ``iadp``
 * fix searches for ``a`` and ``g`` that stopped at ``g=-1``.  The adaptive grid is now finer near the measurements, as in ``iad``
 * unscattered light includes every reflection inside the sample and absorption by the slides, and is right for oblique light without slides
@@ -88,7 +88,6 @@ Changelog for ``iadpython`` package
 * replace ``iadplus`` and ``iadsum`` with the versions from ``iad``, which also make PDF and HTML reports
 * ``iadplus`` makes a PDF unless ``--notebook`` or ``--html`` is given, and takes ``iadp`` options directly instead of in ``--options``
 * ``iadc`` needs version 4 of ``libiad``, and raises ``ImportError`` instead of exiting when it is missing
-* ``iadc.Experiment.invert`` raises ``RuntimeError`` when it fails, and uses the slide thicknesses and excluded light
 * look for ``mc_lost`` and ``libiad`` in the ``iad`` repository next to this one, or in ``IAD_REPO``
 * use ``mc_lost`` and ``libiad`` from the ``iadpython-clib`` package if it is installed.  ``make clib`` in ``iad`` creates it
 * ``iadc`` refuses a ``libiad`` with different structures, which could give wrong answers

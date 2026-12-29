@@ -1,3 +1,4 @@
+# pylint: disable=protected-access
 """Check that `iadc.invert_rt()` handles everything that an `iadpython.Experiment` can describe.
 
 Results are compared with `iad` and `iadp` for many more measurements by parity.py.
@@ -40,6 +41,37 @@ def test_measurements_that_cannot_be_matched(known):
         assert not exp.found
         found.append(exp.measured_rt())
     assert found[0] == pytest.approx(found[1], abs=0.001)
+
+
+@pytest.mark.parametrize("spheres", [0, 1, 2])
+@pytest.mark.parametrize("direct_fraction", [0, 1])
+@pytest.mark.parametrize("specular_fraction", [0, 1])
+def test_round_trip(spheres, specular_fraction, direct_fraction):
+    """Inverting calculated measurements returns the albedo and optical thickness."""
+    exp = experiment(spheres)
+    exp.sample.n_below = 1.4
+    exp.fraction_of_rc_in_mr = specular_fraction
+    exp.fraction_of_tc_in_mt = direct_fraction
+    exp.max_mc_iterations = 0
+    exp.sample.a, exp.sample.b, exp.sample.g = 0.9, 2.0, 0.0
+    exp.m_r, exp.m_t = iadc._c_calculate_measured_rt(exp)
+    exp.sample.a = exp.sample.b = exp.sample.g = None
+    a, b, g = iadc.invert_rt(exp)
+    assert exp.found
+    assert a == pytest.approx(0.9, abs=0.002)
+    assert b == pytest.approx(2.0, abs=0.02)
+    assert g == 0
+
+
+@pytest.mark.parametrize("m_r, m_t, error", [(0.9, 0.9, 38), (0.01, 0.6, 32), (0.03, 0.6, 40)])
+def test_error_number(m_r, m_t, error):
+    """The first two are refused, and the search fails for the last one."""
+    exp = experiment()
+    exp.sample.n_above = exp.sample.n_below = 1
+    exp.m_r, exp.m_t = m_r, m_t
+    a, _, _ = iadc.invert_rt(exp)
+    assert (exp.error, exp.found) == (error, False)
+    assert np.isnan(a) == (error != 40)
 
 
 def test_arrays():
@@ -95,8 +127,12 @@ def test_lost_light(wall):
     exp = experiment(1, g=0.5)
     exp.m_r, exp.m_t = 0.3, 0.2
     exp.wall_length_r = exp.wall_length_t = wall
-    iadc.invert_rt(exp)
+    exp.max_mc_iterations = 0
+    ignored, _, _ = iadc.invert_rt(exp)
+    exp.max_mc_iterations = 19
+    a, _, _ = iadc.invert_rt(exp)
     assert exp.found
+    assert ignored < a < 1  # the sample absorbs less if some of the light was lost
     assert exp.lost_light_settled
     assert exp.lost_light_error is None
     assert exp.ur1_lost > 0.001

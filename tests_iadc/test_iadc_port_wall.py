@@ -78,66 +78,50 @@ def test_each_side_has_its_own_diffuse_loss(spheres):
     assert abs(after - before) > 1e-4
 
 
-def _c_experiment():
-    """Return an `iadc` experiment with one sphere at a time."""
-    exp = iadc.Experiment()
-    exp.illumination.num_spheres = 1
-    exp.sample.sample_thickness = 2
-    exp.measurement.reflectance = 0.3
-    exp.measurement.transmittance = 0.3
-    exp.analysis.monte_carlo_runs = 4
-    for sphere in (exp.r_sphere, exp.t_sphere):
-        sphere.d_sample = 12.7
+def _unknown_sample(length):
+    """Return an experiment with one sphere at a time, ports with walls, and measurements."""
+    sample = iadpython.Sample(a=None, b=None, g=None, d=2, n=1.4, n_above=1.5, n_below=1.5, quad_pts=8)
+    exp = iadpython.Experiment(r=0.3, t=0.3, sample=sample, num_spheres=1)
+    exp.method = "substitution"
+    exp.d_beam = 5
+    exp.n_photons = 400_000
+    ports = {"d_third": 25.4, "d_detector": 12.7, "r_detector": 0.05, "r_wall": 0.98}
+    exp.r_sphere = iadpython.Sphere(203.2, 12.7, r_std=0.98, **ports)
+    exp.t_sphere = iadpython.Sphere(203.2, 12.7, r_std=1, refl=False, **ports)
+    exp.r_sphere.baffle = exp.t_sphere.baffle = True
+    exp.wall_length_r = exp.wall_length_t = length
+    exp.mc_lost_path = iadpython.mc_lost.find_mc_lost()
     return exp
 
 
 def test_invert():
-    """`iadc.Experiment` finds the same properties as `iadpython.Experiment`."""
-    found = []
-    for length in (0, 3):
-        exp = _c_experiment()
-        exp.analysis.num_photons = 400_000
-        exp.r_sphere.port_wall_length = exp.t_sphere.port_wall_length = length
-        found.append(exp.invert())
-    assert "port wall length       = 3.0 mm" in str(exp)
-    assert "port wall reflectivity = 0.980" in str(exp)
-    assert found[1][0] > found[0][0] + 0.001  # more light is lost
-
-    sample = iadpython.Sample(a=None, b=None, g=None, d=2, n=1.4, n_above=1.5, n_below=1.5, quad_pts=8)
-    sample.d_above = sample.d_below = 1
-    same = iadpython.Experiment(r=0.3, t=0.3, sample=sample, num_spheres=1)
-    same.method = "substitution"
-    same.d_beam = 5
-    detector = {"d_detector": 12.7, "r_detector": 0.05}
-    same.r_sphere = iadpython.Sphere(203.2, 12.7, d_third=25.4, r_wall=0.98, r_std=0.98, **detector)
-    same.t_sphere = iadpython.Sphere(203.2, 12.7, d_third=25.4, r_wall=0.98, r_std=1, refl=False, **detector)
-    same.r_sphere.baffle = same.t_sphere.baffle = True
-    same.wall_length_r = same.wall_length_t = 3
-    same.mc_lost_path = iadpython.mc_lost.find_mc_lost()
-    a, b, _ = same.invert_rt()
-    assert found[1][:2] == [pytest.approx(a, abs=0.002), pytest.approx(b, rel=0.01)]
+    """The library finds the same properties as Python when the ports have walls."""
+    without, _, _ = iadc.invert_rt(_unknown_sample(0))
+    a, b, _ = iadc.invert_rt(_unknown_sample(3))
+    assert a > without + 0.001  # more light is lost
+    expected_a, expected_b, _ = _unknown_sample(3).invert_rt()
+    assert a == pytest.approx(expected_a, abs=0.002)
+    assert b == pytest.approx(expected_b, rel=0.01)
 
 
 def test_walls_without_lost_light():
-    """Say so when the walls are ignored."""
-    exp = _c_experiment()
-    exp.analysis.monte_carlo_runs = 0
-    expected = exp.invert()
-    exp.r_sphere.port_wall_length = 3
-    with pytest.warns(UserWarning, match="port walls are ignored"):
-        # the last digits depend on the earlier inversions
-        assert exp.invert() == pytest.approx(expected, abs=1e-6)
+    """The walls do nothing when lost light is ignored."""
+    found = []
+    for length in (0, 3):
+        exp = _unknown_sample(length)
+        exp.max_mc_iterations = 0
+        found.append(iadc.invert_rt(exp))
+    # the last digits depend on the earlier inversions
+    assert found[1] == pytest.approx(found[0], abs=1e-6)
 
 
-def test_tilted_beam():
+@pytest.mark.parametrize("cos_angle, error", [(1.0, 0), (0.5, 51)])
+def test_tilted_beam(cos_angle, error):
     """The library refuses a beam that hits the wall of a port."""
-    exp = _c_experiment()
-    exp.r_sphere.port_wall_length = 10
-    measure = exp._as_measure()
-    result = iadc.InvertType()
-    for cos_angle, error in ((1.0, 0), (0.5, 51)):
-        measure.slab_cos_angle = cos_angle
-        iadc.libiad.Initialize_Result(measure, result, 1)
-        result.method.quad_pts = 12
-        iadc.libiad.Inverse_RT(measure, result)
-        assert result.error == error
+    exp = _unknown_sample(10)
+    exp.wall_length_t = 0
+    exp.max_mc_iterations = 0
+    exp.sample.nu_0 = cos_angle
+    exp.sample.quad_pts = 12
+    iadc.invert_rt(exp)
+    assert exp.error == error

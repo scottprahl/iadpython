@@ -1,5 +1,5 @@
 # pylint: disable=protected-access
-"""Tests that the structures and classes in iadc match the installed libiad."""
+"""Tests that the structures in iadc match the installed libiad."""
 
 import ctypes
 from types import SimpleNamespace
@@ -78,64 +78,6 @@ def test_structures_fit():
     iadc.libiad.Get_Calc_State(both.measure, both.result)
     assert set(both.guard1) == {0xA5}
     assert set(both.guard2) == {0xA5}
-
-
-@pytest.mark.parametrize("num_spheres", [0, 1, 2])
-@pytest.mark.parametrize("direct_excluded", [0, 1])
-@pytest.mark.parametrize("excluded", [0, 1])
-def test_experiment_round_trip(num_spheres, excluded, direct_excluded):
-    """Inverting calculated measurements returns the albedo and optical thickness."""
-    exp = iadc.Experiment()
-    exp.illumination.num_spheres = num_spheres
-    exp.illumination.specular_reflection_excluded = excluded
-    exp.illumination.direct_transmission_excluded = direct_excluded
-    exp.sample.bot_slide_index = 1.4
-
-    measure = exp._as_measure()
-    result = iadc.InvertType()
-    iadc.libiad.Initialize_Result(measure, result, 1)
-    result.slab.a, result.slab.b, result.slab.g = 0.9, 2.0, 0.0
-    m_r, m_t = ctypes.c_double(), ctypes.c_double()
-    iadc.libiad.Calculate_MR_MT(measure, result, 0, 1, m_r, m_t)
-
-    exp.measurement.reflectance = m_r.value
-    exp.measurement.transmittance = m_t.value
-    a, b, g = exp.invert()
-    assert a == pytest.approx(0.9, abs=0.002)
-    assert b == pytest.approx(2.0, abs=0.02)
-    assert g == 0
-
-
-def test_experiment_with_lost_light():
-    """Light lost through the ports means that the sample absorbs less."""
-    exp = iadc.Experiment()
-    exp.illumination.num_spheres = 1
-    exp.sample.sample_thickness = 5
-    exp.measurement.reflectance = 0.3
-    exp.measurement.transmittance = 0.2
-    a0, _, _ = exp.invert()
-    exp.analysis.monte_carlo_runs = 3
-    a1, _, _ = exp.invert()
-    assert a0 < a1 < 1
-
-
-def test_experiment_errors():
-    """Impossible or unsupported experiments raise an exception."""
-    exp = iadc.Experiment()
-    exp.measurement.reflectance = 0.9
-    exp.measurement.transmittance = 0.9
-    with pytest.raises(RuntimeError, match="could not match"):
-        exp.invert()
-    # nothing that transmits 60% can reflect only 3%
-    exp.sample.sample_index = 1.4
-    exp.sample.top_slide_index = exp.sample.bot_slide_index = 1
-    exp.measurement.reflectance = 0.03
-    exp.measurement.transmittance = 0.6
-    with pytest.raises(RuntimeError, match="error 40"):
-        exp.invert()
-    exp.illumination.diffuse_illumination = 1
-    with pytest.raises(NotImplementedError):
-        exp.invert()
 
 
 def test_arrays():
