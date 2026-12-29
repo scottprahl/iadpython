@@ -50,6 +50,15 @@ _SKIP_FIT_CHECK = {
     # 890nm intralipid (first row): MC loop does not converge with 10k photons; fit check is meaningless.
     "02pct_1mm_test_rw.rxt",
     "02pct_1mm.rxt",
+    # No sample reproduces these measurements, even without lost light.
+    "both.rxt",
+}
+
+# Files where only the first row is not checked.  With lost light included, no
+# albedo below 1 reproduces that row, so the search correctly reports failure.
+_SKIP_FIRST_ROW = {
+    "il.rxt",
+    "il_constrained_T.rxt",
 }
 
 
@@ -75,9 +84,16 @@ def _row_count(exp):
     return 1
 
 
+def _rows_to_check(rxt_path, n):
+    """Return the first and last row, without a first row that has no solution."""
+    rows = [0] if n == 1 else [0, n - 1]
+    return rows[1:] if rxt_path.name in _SKIP_FIRST_ROW else rows
+
+
 def _enable_mc(exp, n_photons=10_000, max_iters=8):
     exp.mc_lost_path = _MC_LOST_PATH
-    if exp.max_mc_iterations == 0:
+    # an M column gives one value for each row
+    if np.all(np.asarray(exp.max_mc_iterations) == 0):
         exp.max_mc_iterations = max_iters
     if exp.n_photons == 0:
         exp.n_photons = n_photons
@@ -138,7 +154,7 @@ def test_bli_mc_fast(rxt_path):
     if rxt_path.name in _SKIP_FIT_CHECK:
         return
     n = _row_count(exp)
-    for i in [0] if n == 1 else [0, n - 1]:
+    for i in _rows_to_check(rxt_path, n):
         _check_row_fit(exp, a_arr, b_arr, g_arr, i)
 
 
@@ -175,7 +191,7 @@ def test_bli_mc_slow(rxt_path):
     if rxt_path.name in _SKIP_FIT_CHECK:
         return
     n = _row_count(exp)
-    for i in [0] if n == 1 else [0, n - 1]:
+    for i in _rows_to_check(rxt_path, n):
         _check_row_fit(exp, a_arr, b_arr, g_arr, i)
 
 
