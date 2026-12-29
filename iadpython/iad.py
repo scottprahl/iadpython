@@ -45,6 +45,12 @@ _MINIMIZER_BOUNDARY_NUDGE = 1e-4
 _NUMBER_OF_RESTARTS = 3
 _CLOSE_MATCH = 1e-8
 _BA_BS_TRIES = (0.001, 0.01, 0.1, 0.3, 1, 3, 10, 30, 100)  # starting values for mu_a*d or mu_s*d
+_LOG_DEPTH_TRIES = np.arange(-20, 21) * np.log(2)  # every factor of two
+_LOGIT_ALBEDO_TRIES = (-30, -10, -5, -3, -1.5, 0, 1.5, 3, 5, 7, 9, 12, 15, 20, 30)
+_ALL_G_TRIES = (
+    *(-0.99, -0.97, -0.93, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0.0),
+    *(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.93, 0.97, 0.99),
+)
 _G_TRIES = (-0.6, 0.0, 0.4, 0.7, 0.9, 0.97)
 _FORWARD_G_TRIES = (0.0, 0.3, 0.6, 0.9)
 _BACKWARD_G_TRIES = (-0.3, -0.6, -0.9, -0.97)
@@ -114,6 +120,88 @@ def _minimize_with_restarts(fn, start, exp, bounds, initial_simplex=None):
     return best
 
 
+def _search_everywhere(fn, tries, tolerance, from_end=False):
+    """Find the value with the smallest error, wherever it is.
+
+    The error is calculated for every value in `tries`, and then each one that is lower than its
+    neighbors is refined until there is a match.  If none matches, repeat once with half the spacing.
+    A search from one starting point can jump over the answer for thick samples because the error
+    hardly changes there.  There can also be several low points, and the lowest is not always next
+    to the answer.
+
+    This matches ``search_everywhere`` in ``iad_find.w``.
+
+    Args:
+        fn: function of one number that returns the error
+        tries: increasing values that cover the whole range
+        tolerance: stop when the error is smaller than this
+        from_end: start with the largest value instead of the lowest error
+
+    Returns:
+        scipy result with the best value `x`, its error `fun`, and the number of evaluations `nfev`
+    """
+    tries = [float(x) for x in tries]
+    errors = [fn(x) for x in tries]
+    evaluations = len(tries)
+    best = scipy.optimize.OptimizeResult(x=tries[0], fun=np.inf)
+
+    def refine():
+        """Look near each low value until one matches."""
+        nonlocal evaluations
+        last = len(tries) - 1
+        low = [
+            i
+            for i in range(last + 1)
+            if (i == 0 or errors[i] < errors[i - 1]) and (i == last or errors[i] <= errors[i + 1])
+        ]
+        for i in sorted(low, key=lambda i: -i if from_end else errors[i]):
+            bounds = (tries[max(i - 1, 0)], tries[min(i + 1, last)])
+            result = scipy.optimize.minimize_scalar(fn, bounds=bounds, method="bounded", options={"xatol": 1e-7})
+            evaluations += result.nfev
+            # the ends of the range are never tried by the bounded search
+            for x, error in ((tries[i], errors[i]), (result.x, result.fun)):
+                if error < best.fun:
+                    best.x, best.fun = float(x), error
+            if best.fun < tolerance:
+                return
+
+    refine()
+    if best.fun >= tolerance:
+        # a low point may be narrower than the spacing, so add a value halfway between each pair
+        middle = [(x + y) / 2 for x, y in zip(tries, tries[1:])]
+        evaluations += len(middle)
+        pairs = sorted([*zip(tries, errors), *((x, fn(x)) for x in middle)])
+        tries, errors = [x for x, _ in pairs], [error for _, error in pairs]
+        refine()
+
+    best.nfev = evaluations
+    return best
+
+
+def _minimize_depth(fn, exp):
+    """Find one optical depth, using its logarithm so that it is never negative."""
+    best = _search_everywhere(lambda x: fn(_exp(x), exp), _LOG_DEPTH_TRIES, exp.tolerance)
+    # leave the sample holding the best answer and not the last one tried
+    fn(_exp(best.x), exp)
+    return best
+
+
+def _minimize_a(exp):
+    """Find the albedo.
+
+    Light that crosses a thick sample depends on how close the albedo is to one, and therefore
+    the search uses ln(a/(1-a)).  The ends of the range are rounded to zero and one.
+    """
+
+    def albedo(x):
+        """Return the albedo for ln(a/(1-a))."""
+        return 0.0 if x < -25 else 1.0 if x > 25 else float(1 / (1 + np.exp(-x)))
+
+    best = _search_everywhere(lambda x: afun(albedo(x), exp), _LOGIT_ALBEDO_TRIES, exp.tolerance)
+    afun(albedo(best.x), exp)
+    return best
+
+
 def _minimize_g(exp):
     """Find the best anisotropy when everything else is known.
 
@@ -129,24 +217,10 @@ def _minimize_g(exp):
     if exp.default_b is not None and exp.default_bsp is not None and exp.default_bs is None:
         g_max = 1 - exp.default_bsp / exp.default_b if exp.default_b > 0 else 0.0
         g_max = float(np.clip(g_max, -0.99, limit))
-    g_try = (-limit, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.8, 0.9, 0.97)
-    g_try = (*(g for g in g_try if g < g_max), g_max)
-    tried = [gfun(g, exp) for g in g_try]
-    last = len(g_try) - 1
-    best = None
-    for i in range(last, -1, -1):
-        lo, hi = max(i - 1, 0), min(i + 1, last)
-        if tried[i] > tried[lo] or tried[i] > tried[hi]:
-            continue
-        result = scipy.optimize.minimize_scalar(
-            gfun, args=(exp), bounds=(g_try[lo], g_try[hi]), method="bounded", options={"xatol": 1e-7}
-        )
-        if best is None or result.fun < best.fun:
-            best = result
-        if best.fun < exp.tolerance:
-            break
+    g_try = (-limit, *(g for g in _ALL_G_TRIES if g < g_max), g_max)
+    best = _search_everywhere(lambda x: gfun(np.tanh(x), exp), np.arctanh(g_try), exp.tolerance, from_end=True)
     # leave the sample holding the best answer and not the last one tried
-    gfun(best.x, exp)
+    gfun(float(np.tanh(best.x)), exp)
     return best
 
 
@@ -1618,15 +1692,6 @@ class Experiment:
 
         return self.sample.a, self.sample.b, self.sample.g
 
-    def _minimize_b(self):
-        """Find the optical thickness using its logarithm so that it is never negative."""
-        result = scipy.optimize.minimize_scalar(
-            lambda x: bfun(_exp(x), self), bracket=(np.log(0.1), np.log(10)), method="brent"
-        )
-        # leave the sample holding the best answer and not the last one tried
-        bfun(_exp(result.x), self)
-        return result
-
     def _search_for_properties(self, hot_start, initial_simplex):
         """Do the search with all known and assumed values in the constraints."""
         self.sample.rt_evals = 0
@@ -1648,10 +1713,10 @@ class Experiment:
 
         result = None
         if self.search == "find_a":
-            result = scipy.optimize.minimize_scalar(afun, args=(self), bounds=(0, 1), method="bounded")
+            result = _minimize_a(self)
 
         if self.search == "find_b":
-            result = self._minimize_b()
+            result = _minimize_depth(bfun, self)
 
         if self.search == "find_g":
             result = _minimize_g(self)
@@ -1783,11 +1848,7 @@ class Experiment:
             result = _minimize_with_restarts(bgfun, [b, g], self, x, initial_simplex)
 
         if self.search in ("find_ba", "find_bs"):
-            fn = bafun if self.search == "find_ba" else bsfun
-            result = scipy.optimize.minimize_scalar(
-                lambda x: fn(_exp(x), self), bracket=(np.log(0.1), np.log(1.0)), method="brent"
-            )
-            fn(_exp(result.x), self)
+            result = _minimize_depth(bafun if self.search == "find_ba" else bsfun, self)
 
         if self.search in ("find_bag", "find_bsg"):
             fn = bagfun if self.search == "find_bag" else bsgfun
@@ -1815,11 +1876,11 @@ class Experiment:
 
         if self.search == "find_b_no_absorption":
             self.sample.a = 1.0
-            result = self._minimize_b()
+            result = _minimize_depth(bfun, self)
 
         if self.search == "find_b_no_scattering":
             self.sample.a = 0.0
-            result = self._minimize_b()
+            result = _minimize_depth(bfun, self)
 
         self._optimizer_evals = self.sample.rt_evals - self._grid_evals
 

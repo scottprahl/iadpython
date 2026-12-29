@@ -1272,7 +1272,8 @@ def _debug_input_error(exp):
         min_mr, _min_mt = _minimum_mr_mt(exp)
     except (ValueError, FloatingPointError, OverflowError):
         min_mr = None
-    if exp.m_r is not None and min_mr is not None and m_r < float(min_mr) - 1e-8:
+    # a sample that does not scatter has the smallest M_R, so allow for rounding
+    if exp.m_r is not None and min_mr is not None and m_r < float(min_mr) * (1 - exp.tolerance**0.5):
         return InputError.MR_TOO_SMALL
 
     if m_u < 0:

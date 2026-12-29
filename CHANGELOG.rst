@@ -56,6 +56,7 @@ Changelog for ``iadpython`` package
 * fix two-sphere photon simulations, which let too little light through the sample and lost some detected light
 * follow many photons at once in ``DoubleSphere.do_N_photons()``, and add ``DoubleSphere.photon_measured_rt()``
 * fix searches that stopped at zero absorption for measurements that can be matched exactly
+* fix searches for one unknown value (``a``, ``b``, ``g``, ``mu_a``, or ``mu_s``).  Many failed for thick samples because they jumped over the answer.  They now look over the whole range first, as in ``iad``
 * fix ``w`` columns in ``.rxt`` files, which set only the reflection sphere wall when there was no ``W`` column
 * ``iadp`` marks a row that is out of range (``r``, ``R``, ``t``, ``T``) or has impossible ports (``P``) and continues
 * fix ``n`` and ``N`` columns in ``.rxt`` files, which were ignored instead of setting the sample and slide indices
