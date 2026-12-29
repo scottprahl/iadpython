@@ -14,8 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 
-# these run the slow lost-light code
-LOST_LIGHT = {"lost_light_variance_reduction.ipynb", "mc_convergence.ipynb"}
+# this runs the slow lost-light code
+LOST_LIGHT = {"mc_convergence.ipynb"}
 
 SKIPPED = [Path(line.strip()).name for line in (ROOT / ".testignore").read_text(encoding="utf-8").splitlines()]
 NOTEBOOKS = sorted(name for name in SKIPPED if name.endswith(".ipynb") and name not in LOST_LIGHT)

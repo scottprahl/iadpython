@@ -1,73 +1,50 @@
 .. include:: ../README.rst
 
 .. toctree::
-   :caption: Adding-Doubling
+   :caption: Getting Started
    :hidden:
 
    ad_basics
-
-   ad_quadrature
-
-   ad_redistribution
-
-   ad_thin
-
    ad_sample
 
-   no_sphere_calc
-
 .. toctree::
-   :caption: Single Integrating Spheres
+   :caption: Integrating Spheres
    :hidden:
 
-   1sphere_basics.ipynb
-
-   1sphere_gain_graphs.ipynb
-
-   1sphere_measurements.ipynb
-
-   1sphere_examples.ipynb
-
-   1sphere_gain_derivation.ipynb
-
-   1sphere_gain_testing.ipynb
-
-   1sphere_random_points.ipynb
-
-   sphere_unscattered_light.ipynb
-
-.. toctree::
-   :caption: Double Integrating Spheres
-   :hidden:
-
-   2sphere_gain_derivation.ipynb
-
-   2sphere_gain_testing.ipynb
+   1sphere_basics
+   1sphere_measurements
+   1sphere_gain_graphs
+   sphere_unscattered_light
+   port_walls
 
 .. toctree::
    :caption: Measurements
    :hidden:
 
+   1sphere_examples
+   impossible
+   low_absorbing_samples
    nist
 
-   impossible
-
-   low_absorbing_samples
-
-   port_walls
-
 .. toctree::
-   :caption: Inverse Calculations
+   :caption: Theory
    :hidden:
 
+   ad_quadrature
+   ad_redistribution
+   ad_thin
+   1sphere_gain_derivation
+   2sphere_gain_derivation
    show_grid
 
-   adaptive_grid
+.. toctree::
+   :caption: Tests
+   :hidden:
 
-   lost_light_variance_reduction
-
+   1sphere_gain_testing
+   2sphere_gain_testing
+   1sphere_random_points
    mc_convergence
-
    performance
 
 .. toctree::
