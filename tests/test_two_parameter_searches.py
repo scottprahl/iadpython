@@ -46,6 +46,8 @@ HARD = [
     ("one_sphere", "bsg", (0.999, 0.3, 0.95)),
     ("no_baffle", "bsg", (0.99852, 0.5284, 0.968)),
     ("two_spheres", "bsg", (0.60035, 12.27, -0.422)),
+    # the answer is one of the anisotropies that are tried, and the sign of its error is only rounding
+    ("tilted", "bsg", (1.0, 1000.0, 0.8)),
 ]
 
 
@@ -100,6 +102,7 @@ def check(setup, search, truth):
     return None
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("search", SEARCHES)
 @pytest.mark.parametrize("setup", SETUPS)
 def test_exact_measurements_are_matched(setup, search):

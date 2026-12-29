@@ -7,6 +7,16 @@ PYLINT_TARGETS  := $(PACKAGE)/*.py tests/*.py tests_iadc/*.py docs/images/*.py .
 RXT_TESTS       := tests/test_rxt2.py
 TEST_ARGS       := -n 4 tests --ignore=tests/test_all_notebooks.py --ignore=$(RXT_TESTS)
 WHEEL_TEST_DEPS := pytest pytest-xdist
+# GitHub skips the slow tests, except when the workflow is started by hand before a release.
+# `make test` and `make rcheck` always run them.
+ifdef GITHUB_ACTIONS
+ifneq ($(GITHUB_EVENT_NAME),workflow_dispatch)
+TEST_ARGS       += -m "not slow"
+endif
+endif
+# On Linux and Windows numpy starts a thread on every core, even for tiny matrices.  With
+# several tests at once these threads wait for each other, which took 30 times longer.
+export OPENBLAS_NUM_THREADS := 1
 # these notebooks need the C programs or files that are not in this repository
 LITE_SKIP_NOTEBOOKS := $(filter %.ipynb,$(notdir $(shell cat .testignore)))
 EXTRA_RCHECKS   := iadplus-check rxt-check

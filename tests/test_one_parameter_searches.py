@@ -71,6 +71,7 @@ def check(setup, search, measured, truth):
     return None
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("measured", ["r", "t", "rt"])
 @pytest.mark.parametrize("search", SEARCHES)
 @pytest.mark.parametrize("setup", SETUPS)

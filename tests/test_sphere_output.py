@@ -66,6 +66,7 @@ def test_detector_power(capsys):
         assert total == pytest.approx(power, abs=2e-5)
 
 
+@pytest.mark.slow
 def test_photon_gain(monkeypatch):
     """Following photons gives the same gain as the formula."""
     monkeypatch.setattr(sphere.time, "time", lambda: 12345)

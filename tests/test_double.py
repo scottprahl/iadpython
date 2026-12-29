@@ -6,6 +6,7 @@ import random
 import itertools
 import unittest
 import numpy as np
+import pytest
 import iadpython
 
 
@@ -141,6 +142,7 @@ class TestDoubleSphere(unittest.TestCase):
         self.assertAlmostEqual(m_r, r_calc, delta=4 * r_err)
         self.assertAlmostEqual(m_t, t_calc, delta=4 * t_err)
 
+    @pytest.mark.slow
     def test_photon_measured_rt_with_unscattered_light(self):
         """Simulated measurements agree when specular and straight-through light is collected or lost."""
         cases = itertools.product((True, False), ((0, 1), (15, 0), (15, 0.6)))

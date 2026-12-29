@@ -27,7 +27,7 @@ def _experiment(num_spheres, a, b, g=0.0):
 
 
 @pytest.mark.parametrize(
-    "num_spheres,absorption,b", itertools.product((0, 1), (1e-2, 1e-3, 1e-4, 1e-5), (0.5, 3.0, 10.0))
+    "num_spheres,absorption,b", list(itertools.product((0, 1), (1e-2, 1e-3, 1e-4, 1e-5), (0.5, 3.0, 10.0)))
 )
 def test_small_absorption_is_recovered(num_spheres, absorption, b):
     """Any small absorption must be found, however close the albedo is to one."""

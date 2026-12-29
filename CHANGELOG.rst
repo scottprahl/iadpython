@@ -111,7 +111,9 @@ Changelog for ``iadpython`` package
 * ``iadplus`` accepts the options for port walls (``-y``, ``-Y``, and ``-K``)
 * ``iadplus`` and ``iadsum`` use the ``d`` column for the thickness of the sample, and not a ``D`` column before it
 * the links in a report are never to the repository that has the measurements
+* fix searches that vary ``g`` when the answer is exactly one of the anisotropies tried first.  Sometimes a sample that scatters backward was returned instead
 * test every line and branch of the Python code
+* GitHub tests take minutes instead of an hour, because ``numpy`` uses one thread for each test and the slow tests are only run locally or when the workflow is started by hand
 
 0.6.0 (never released)
 ----------------------

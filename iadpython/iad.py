@@ -51,6 +51,7 @@ _ALL_G_TRIES = (
     *(-0.99, -0.97, -0.93, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0.0),
     *(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.93, 0.97, 0.99),
 )
+_ALONG_G_EXACT = 1e-6  # part of the tolerance
 _ALONG_G_TRIES = (
     *(0.99, 0.97, 0.93, 0.88, 0.8, 0.7, 0.6, 0.45, 0.3, 0.15, 0.0),
     *(-0.15, -0.3, -0.45, -0.6, -0.75, -0.9, -0.97),
@@ -287,6 +288,10 @@ def _match_along_g(exp, result):
         error = along.error_in_mr(g)
         distances.append(along.distance)
         others.append(along.other)
+        # the sign of the error is only rounding when this anisotropy is the answer
+        if along.distance < _ALONG_G_EXACT * exp.tolerance:
+            save_if_better()
+            break
         if np.isfinite(error) and np.isfinite(last) and (error > 0) != (last > 0):
             along.distance_at(scipy.optimize.brentq(along.error_in_mr, g_tries[i - 1], g, xtol=1e-7))
             save_if_better()
