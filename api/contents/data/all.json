@@ -1,0 +1,29 @@
+{
+  "content": [
+    {
+      "content": null,
+      "created": "2026-12-29T21:31:03.978491Z",
+      "format": null,
+      "hash": null,
+      "hash_algorithm": null,
+      "last_modified": "2026-12-29T21:31:03.978491Z",
+      "mimetype": "text/csv",
+      "name": "M38597.csv",
+      "path": "data/M38597.csv",
+      "size": 2119696,
+      "type": "file",
+      "writable": true
+    }
+  ],
+  "created": "2026-12-29T21:31:05.823051Z",
+  "format": "json",
+  "hash": null,
+  "hash_algorithm": null,
+  "last_modified": "2026-12-29T21:31:05.823135Z",
+  "mimetype": null,
+  "name": "data",
+  "path": "data",
+  "size": null,
+  "type": "directory",
+  "writable": true
+}

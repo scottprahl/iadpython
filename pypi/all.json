@@ -1,0 +1,28 @@
+{
+  "iadpython": {
+    "releases": {
+      "0.7.0": [
+        {
+          "comment_text": "",
+          "digests": {
+            "md5": "6fd3ddf84c7bd38da1346b5b95b001f9",
+            "sha256": "b6fdd6022635c3f0d0f39c3708954d34a6f4d48789e4e339bb971474a1e641e5"
+          },
+          "downloads": -1,
+          "filename": "iadpython-0.7.0-py3-none-any.whl",
+          "has_sig": false,
+          "md5_digest": "6fd3ddf84c7bd38da1346b5b95b001f9",
+          "packagetype": "bdist_wheel",
+          "python_version": "py3",
+          "requires_python": ">=3.11",
+          "size": 675015,
+          "upload_time": "2026-12-29T21:31:02.805132Z",
+          "upload_time_iso_8601": "2026-12-29T21:31:02.805132Z",
+          "url": "./iadpython-0.7.0-py3-none-any.whl",
+          "yanked": false,
+          "yanked_reason": null
+        }
+      ]
+    }
+  }
+}
