@@ -5,6 +5,7 @@ Changelog for ``iadpython`` package
 ------------------
 * the wall of a sample port can have a thickness, as in ``iad``.  Use ``-y``, ``-Y``, and ``-K``, columns with the same letters, or ``wall_length_r``, ``wall_length_t``, and ``wall_reflectance`` of an ``Experiment``.  Nothing changes without them
 * ``found`` is an array when ``invert_rt()`` is given arrays, so that rows without a match can be recognized
+* ``invert_rt()`` always uses ``default_mua``, ``default_mus``, and ``default_musp``.  They were ignored unless ``scale_constraints()`` was called first
 * add a notebook that shows how to find optical properties from measurements
 * add a notebook that shows how to analyze a data file
 * add a notebook that shows how to use known values, and what happens when they are wrong

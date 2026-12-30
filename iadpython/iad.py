@@ -1378,8 +1378,21 @@ class Experiment:
         elif self.default_ba is not None and self.default_a is None and self.default_b is None:
             self._set_sample_from_ba_bs(self.default_ba, b_s)
 
+    @contextlib.contextmanager
+    def scaled_constraints(self):
+        """Use `scale_constraints()` temporarily, so that nothing is left behind if a coefficient changes."""
+        original = self.default_ba, self.default_bs, self.default_bsp
+        try:
+            self.scale_constraints()
+            yield
+        finally:
+            self.default_ba, self.default_bs, self.default_bsp = original
+
     def scale_constraints(self):
-        """Find the products of the known coefficients and the thickness of the sample."""
+        """Find the products of the known coefficients and the thickness of the sample.
+
+        This is not needed before `invert_rt()`, which does it for each measurement.
+        """
         d = self.sample.d
         if d is None:
             return
@@ -1808,6 +1821,11 @@ class Experiment:
             - `b` is the optical thickness of the slab
             - `g` is the anisotropy of single scattering
         """
+        with self.scaled_constraints():
+            return self._invert_with_constraints(hot_start, initial_simplex)
+
+    def _invert_with_constraints(self, hot_start, initial_simplex):
+        """Choose a search and do it, after the known coefficients have been scaled."""
         self.check_measurements()
         self.useful_measurements()
         self.determine_search()

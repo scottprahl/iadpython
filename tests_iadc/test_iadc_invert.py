@@ -152,3 +152,15 @@ def test_lost_light_limit():
     iadc.invert_rt(exp)
     assert exp.found
     assert not exp.lost_light_settled
+
+
+@pytest.mark.parametrize("name, value", [("mua", 0.1), ("mus", 1.5), ("musp", 0.6)])
+def test_known_coefficients_are_used(name, value):
+    """A known coefficient is used without calling `scale_constraints()`, and the same way in both programs."""
+    exp = experiment(g=0.5)
+    exp.m_r = 0.3
+    setattr(exp, "default_" + name, value)
+    a, b, _ = iadc.invert_rt(exp)
+    assert exp.found
+    assert exp.default_ba is exp.default_bs is exp.default_bsp is None
+    assert exp.invert_rt()[:2] == pytest.approx((a, b), rel=1e-3)

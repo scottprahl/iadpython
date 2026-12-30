@@ -734,11 +734,9 @@ def _result_from_experiment(experiment, measure):
         "default_bsp",
         "default_musp",
     ):
-        value = getattr(experiment, attr)
-        if value is not None:
-            setattr(result, attr, float(value))
-        else:
-            setattr(result, attr, float(_UNINITIALIZED))
+        with experiment.scaled_constraints():
+            value = getattr(experiment, attr)
+        setattr(result, attr, float(_UNINITIALIZED if value is None else value))
 
     if experiment.search_override not in (None, "auto"):
         result.search = next(code for code, name in SEARCH_CODE_TO_NAME.items() if name == experiment.search_override)

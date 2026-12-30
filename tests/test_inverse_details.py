@@ -541,3 +541,23 @@ def test_found_for_each_row():
     exp.m_r, exp.m_t = 0.3, 0.2
     exp.invert_rt()
     assert exp.found is True
+
+
+@pytest.mark.parametrize("name, value", [("mua", 0.1), ("mus", 1.5), ("musp", 0.6)])
+def test_known_coefficients_are_used(name, value):
+    """A known coefficient is used without calling `scale_constraints()`, and can be changed or removed."""
+    sample = iadpython.Sample(d=2, n=1.4, quad_pts=4)
+    exp = iadpython.Experiment(r=0.3, sample=sample, default_g=G)
+    unknown = exp.invert_rt()
+
+    for coefficient in (value, 1.2 * value):
+        setattr(exp, "default_" + name, coefficient)
+        exp.invert_rt()
+        assert exp.found
+        assert getattr(exp.sample, {"mua": "mu_a", "mus": "mu_s", "musp": "mu_sp"}[name])() == pytest.approx(
+            coefficient
+        )
+        assert (exp.default_ba, exp.default_bs, exp.default_bsp) == (None, None, None)
+
+    setattr(exp, "default_" + name, None)
+    assert exp.invert_rt() == unknown
