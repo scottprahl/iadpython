@@ -7,6 +7,7 @@
    ad_basics
    ad_sample
    finding_properties
+   known_values
    data_files
 
 .. toctree::

@@ -7,6 +7,7 @@ Changelog for ``iadpython`` package
 * ``found`` is an array when ``invert_rt()`` is given arrays, so that rows without a match can be recognized
 * add a notebook that shows how to find optical properties from measurements
 * add a notebook that shows how to analyze a data file
+* add a notebook that shows how to use known values, and what happens when they are wrong
 * add a notebook that explains lost light and how it is corrected
 * shorten the titles of the notebooks and put them in a better order in the documentation
 * remove three notebooks: a copy of another one, a prototype of the adaptive grid, and an experiment with ``mc_lost`` that was abandoned
