@@ -102,9 +102,10 @@ def test_latex_report(rxt, capsys):
 
     run_script = runpy.run_path
     with patch.object(iadplus_entry.runpy, "run_path", run_path):
-        run_iadplus("-M", "0", rxt)
+        with pytest.raises(SystemExit):
+            run_iadplus("-M", "0", rxt)
 
-    assert "pdflatex failed" in capsys.readouterr().out
+    assert "pdflatex was not found" in capsys.readouterr().out
     (tex,) = (rxt.parent / "basic_A_pdf").glob("*.tex")
     source = tex.read_text(encoding="utf-8")
     assert r"\end{document}" in source

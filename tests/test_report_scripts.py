@@ -3,6 +3,7 @@
 These scripts belong to the iad repository.  Change them there, and then use `make sync-iadplus`.
 """
 
+import os
 import pathlib
 import runpy
 import shutil
@@ -124,7 +125,8 @@ def test_every_option_is_passed():
     for spec in arg_specs:
         takes_value = spec.get("action") not in ("store_true", "version")
         names.update({flag[1:]: takes_value for flag in spec["flags"] if len(flag) == 2})
-    del names["z"], names["o"]
+    for name in IADPLUS.UNSUPPORTED_OPTIONS:
+        del names[name]
     for name, takes_value in names.items():
         assert name in (IADPLUS.IAD_OPTIONS_WITH_VALUES if takes_value else IADPLUS.IAD_OPTIONS_WITHOUT_VALUES), name
 
@@ -134,6 +136,8 @@ def test_every_option_is_passed():
     [
         ([], "at least one input file is required"),
         (["-z", "x"], "does not support passing -z"),
+        (["-o", "y", "x"], "does not support -o"),
+        (["-v", "x"], "does not support -v"),
         (["-Z", "x"], "unknown iad option -Z"),
         (["x", "-M"], "-M requires an argument"),
         (["x", "--dir"], "--dir requires an argument"),
@@ -161,12 +165,17 @@ def test_programs(name, monkeypatch):
 
 @pytest.mark.parametrize(
     "options, folder",
-    [(["--dir", "out"], "out"), (["--dir=out"], "out"), (["--sdir", "all"], "all/x"), ([], "x_html")],
+    [
+        (["--dir", "out"], "out"),
+        (["--dir=out"], "out"),
+        (["--dir", "."], "."),
+        (["--sdir", "all"], "all/x"),
+        ([], "x_html"),
+    ],
 )
 def test_output_directory(options, folder, programs, monkeypatch, tmp_path):
-    """Files with earlier results are copied into the directory."""
+    """Reports go to the right place, and never use the results of another command."""
     (tmp_path / "x.txt").write_text("# old\n", encoding="utf-8")
-    (tmp_path / "x.grid").write_text(_grid(5), encoding="utf-8")
     _run(monkeypatch, IADPLUS, "--html", *options, "--", "x.rxt")
     page = (tmp_path / folder / "x.html").read_text(encoding="utf-8")
     assert "Derived Values Correlation" in page
@@ -174,11 +183,15 @@ def test_output_directory(options, folder, programs, monkeypatch, tmp_path):
 
 
 def test_wrong_files(programs, monkeypatch, tmp_path, capsys):
-    """Files that are missing or something else are skipped."""
+    """Files that are missing or something else are skipped, and the exit code shows it."""
     (tmp_path / "notes.md").write_text("x", encoding="utf-8")
-    _run(monkeypatch, IADPLUS, "--html", "a", "b.rxt", "notes.md")
-    assert capsys.readouterr().out == 'input file "a.rxt" not found\ninput file "b.rxt" not found\n'
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as stopped:
+        _run(monkeypatch, IADPLUS, "--html", "a", "b.rxt", "notes.md")
+    assert stopped.value.code == 1
+    assert capsys.readouterr().out == (
+        'input file "a.rxt" not found\ninput file "b.rxt" not found\ninput file "notes.md" is not an .rxt file\n'
+    )
+    with pytest.raises(SystemExit, match="1"):
         _run(monkeypatch, IADPLUS, "--html", "--dir", "notes.md", "x.rxt")
     assert "is an existing file" in capsys.readouterr().out
     assert programs.commands == []
@@ -202,7 +215,8 @@ def test_engine_failures(engine, error, message, again, programs, monkeypatch, t
         path.write_text(path.read_text(encoding="utf-8") + "damaged\n", encoding="utf-8")
         capsys.readouterr()
     programs.fail[engine] = [error]
-    _run(monkeypatch, IADPLUS, *options)
+    with pytest.raises(SystemExit, match="1"):
+        _run(monkeypatch, IADPLUS, *options)
     output = capsys.readouterr().out
     assert message in output and "created" not in output
     assert ("could not be parsed" in output) == again
@@ -252,12 +266,15 @@ def test_pdf_reports(programs, monkeypatch, tmp_path):
 
 def test_latex_failures(programs, monkeypatch, tmp_path, capsys):
     """The reason that LaTeX failed is printed."""
-    programs.fail["pdflatex"] = [_failed(output="bad report")]
-    _run(monkeypatch, IADPLUS, "x")
-    output = capsys.readouterr().out
-    assert "bad report" in output and "pdflatex failed for" in output
-    programs.fail["pdflatex"] = [_failed()]
-    _run(monkeypatch, IADPLUS, "x")
+    for error, message in (
+        (_failed(output="bad report"), "bad report"),
+        (_failed(), "pdflatex failed for"),
+        (FileNotFoundError(), "pdflatex was not found"),
+    ):
+        programs.fail["pdflatex"] = [error]
+        with pytest.raises(SystemExit, match="1"):
+            _run(monkeypatch, IADPLUS, "x")
+        assert message in capsys.readouterr().out
 
     def summarize():
         with pytest.raises(subprocess.CalledProcessError):
@@ -325,6 +342,175 @@ def test_thickness(script, tmp_path):
     path.write_text(FIRST_LINE, encoding="utf-8")
     with pytest.raises(ValueError, match="sample thickness"):
         script.get_thickness(path)
+
+
+@BOTH
+@pytest.mark.parametrize("labels", ["L r t d", "Lrtd", "L-r t-d # d"])
+def test_thickness_of_each_row(script, labels, tmp_path):
+    """The labels are read as in iad, and rows that iad left out are skipped."""
+    path = tmp_path / "x.txt"
+    path.write_text(_output("**", varies=True), encoding="utf-8")  # at 500 and 600 nm
+    rxt = path.with_suffix(".rxt")
+    header = b"IAD1 1.4\n# the d is in mm at 20 \xb0C\n"  # not UTF-8
+    rows = "\n400 .3 .2 1\n500 .3 .2 2\n600 .3 .2 3\n700 .3 .2 4\n"
+    rxt.write_bytes(header + (labels + rows).encode())
+    assert list(script.get_thickness(path)) == [2, 3]
+    rxt.write_bytes(header + (labels + "\n500 .3 .2 2\n").encode())
+    with pytest.raises(ValueError, match="match the rows"):
+        script.get_thickness(path)
+
+
+@BOTH
+def test_wavelengths(script):
+    """Numbered rows are not wavelengths, which may be less than 300 nm."""
+    assert not script.has_wavelengths([1]) and not script.has_wavelengths([2, 3, 4])
+    assert script.has_wavelengths([250, 400]) and script.has_wavelengths([500, 501]) and script.has_wavelengths([0.5])
+
+
+def test_changed_measurements(programs, monkeypatch, tmp_path, capsys):
+    """Results are not used again after the measurements have changed, even if the new analysis failed."""
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    assert "Using existing" in capsys.readouterr().out
+    with (tmp_path / "x.rxt").open("a", encoding="utf-8") as file:
+        file.write("0.5\n")
+    os.utime(tmp_path / "x_html" / "x.txt", (0, 0))  # certainly older than the new copy
+    programs.fail["iad"] = [_failed()]
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, IADPLUS, "--html", "x")
+    programs.commands.clear()
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    assert [command[0] for command in programs.commands].count("iad") == 1
+
+
+def test_incomplete_results(monkeypatch, tmp_path):
+    """Results are removed when the analysis is interrupted, but earlier files are kept."""
+    path = tmp_path / "x.txt"
+
+    def interrupt(command, **_kwargs):
+        if command == ["late"]:
+            path.write_text(_output("*"), encoding="utf-8")
+            os.utime(path, (1, 1))
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(subprocess, "run", interrupt)
+    path.write_text("earlier", encoding="utf-8")
+    for command, kept in (("early", True), ("late", False)):
+        with pytest.raises(KeyboardInterrupt):
+            IADPLUS.run_iad("iad", [command], path)
+        assert path.exists() == kept
+
+
+def test_same_report(programs, monkeypatch, tmp_path, capsys):
+    """Two files cannot have the same report, but a file may be given twice."""
+    for folder in ("a", "b"):
+        (tmp_path / folder).mkdir()
+        shutil.copy(tmp_path / "x.rxt", tmp_path / folder)
+    with pytest.raises(SystemExit, match="1"):
+        _run(monkeypatch, IADPLUS, "--html", "--sdir", "all", "a/x.rxt", "b/x.rxt")
+    assert "would both be" in capsys.readouterr().out and programs.commands == []
+    _run(monkeypatch, IADPLUS, "--html", "--sdir", "all", "a/x.rxt", "a/x")
+    assert capsys.readouterr().out.count("created:") == 1
+
+
+def test_no_results(programs, monkeypatch, capsys):
+    """An empty result, or none at all, is explained."""
+    programs.output = _output("")
+    with pytest.raises(SystemExit, match="1"):
+        _run(monkeypatch, IADPLUS, "--html", "x")
+    assert "there are no results" in capsys.readouterr().out
+    assert not IADPLUS.has_results("missing.txt")
+
+
+@pytest.mark.parametrize(
+    "text, mr, mt, expected",
+    [
+        ("# M_R and M_T were measured using", 0, 0, (True, True)),
+        ("# Just M_R was measured using", 0.3, 0, (True, False)),
+        ("# Just M_R was measured using", 0, 0.3, (False, True)),
+        ("# Just M_R was measured using", 0, 0, (True, False)),
+        ("# 2 input columns with LABELS: L  r  using the", 0.3, 0, (True, False)),
+        ("# 2 input columns with LABELS: L  t  using the", 0, 0, (False, True)),
+        ("# 2 input columns with LABELS: L  r  using the", 0.3, 0.2, (True, True)),  # with -t
+        ("# 3 input columns with LABELS: L  r  t  (sample flipped)  using", 0, 0, (True, True)),
+    ],
+)
+def test_measured_quantities(text, mr, mt, expected, tmp_path):
+    """The header and the values show what was measured."""
+    path = tmp_path / "x.txt"
+    path.write_text("# first\n" + text + " method.\n", encoding="utf-8")
+    assert IADPLUS.measured_quantities(path, np.array([mr]), np.array([mt])) == expected
+
+
+@pytest.mark.parametrize("measured, labels", [((True, False), ["$M_R$"]), ((False, True), ["$M_T$"])])
+def test_one_measurement(measured, labels, monkeypatch, tmp_path):
+    """Something that was not measured is not drawn."""
+    monkeypatch.setattr(plt, "close", lambda: None)
+    x, base = np.array([500.0, 600]), str(tmp_path / "x")
+    IADPLUS.plot_rt(x, x, x, base, ".svg", measured)
+    assert [line.get_label() for line in plt.gca().lines] == labels
+    IADPLUS.plot_grid(x, x, x, x, np.array(["*", "*"]), base, ".svg", measured)
+    assert [text.get_text() for text in plt.gca().get_legend().get_texts()] == ["measured " + labels[0]]
+
+
+def test_report_with_one_measurement(programs, monkeypatch, tmp_path):
+    """The graphs of the total are left out."""
+    programs.output = _output().replace("0.2000", "0.0000")
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    names = {path.stem for path in (tmp_path / "x_html").glob("*.svg")}
+    assert len(names) == 9 and not names & {"x_T", "x_RTsum", "x_RTmissing"}
+
+
+@pytest.mark.parametrize(
+    "line, title", [("# iad -g -0.3 g=1.rxt  (g=-0.3000)", "x.rxt (assuming g=-0.300)"), ("# iad", "x.rxt")]
+)
+def test_grid_title(line, title, tmp_path):
+    """The anisotropy may be negative or missing."""
+    (tmp_path / "x.grid").write_text(line + "\n" + _grid().split("\n", 1)[1], encoding="utf-8")
+    IADPLUS.plot_gridlines(str(tmp_path / "x"))
+    assert plt.gca().get_title() == title
+
+
+def test_failed_fit(monkeypatch, capsys):
+    """A report is still made if no power law is found."""
+
+    def curve_fit(*_args):
+        raise RuntimeError
+
+    monkeypatch.setitem(IADPLUS.add_scattering_fit.__globals__, "curve_fit", curve_fit)
+    lam = np.array([500.0, 600])
+    assert not IADPLUS.add_scattering_fit(lam, lam, lam > 0, "musp")
+    assert "no power law was found for musp" in capsys.readouterr().out
+
+
+def test_other_characters(programs, monkeypatch, tmp_path):
+    """Files that are not UTF-8 or not English can be shown in every kind of report."""
+    rxt = tmp_path / "x.rxt"
+    text = rxt.read_text(encoding="utf-8") + "# 5 \N{DEGREE SIGN}C\n"
+    rxt.write_text(text, encoding="latin-1")
+    for mode in ("html", "notebook"):
+        _run(monkeypatch, IADPLUS, "--" + mode, "x")
+    assert "5 \N{DEGREE SIGN}C" in (tmp_path / "x_html" / "x.html").read_text(encoding="utf-8")
+    assert "latin-1" in (tmp_path / "x_notebook" / "x.ipynb").read_text(encoding="utf-8")
+
+    assert IADPLUS.latex_character_declarations("abc \xe9") == ""
+    rxt.write_text(text + "# \u03bb \u201cq\u201d \u0105 \u6f22 \u0301\n", encoding="utf-8")
+    _run(monkeypatch, IADPLUS, "x")
+    tex = (tmp_path / "x_pdf" / "x.tex").read_text(encoding="utf-8")
+    for code, shown in (
+        ("03BB", r"\ensuremath{\lambda}"),
+        ("201C", r"{\char34}"),
+        ("0105", "a"),
+        ("6F22", "?"),
+        ("0301", ""),
+    ):
+        assert r"\DeclareUnicodeCharacter{%s}{%s}" % (code, shown) in tex
+    assert programs.commands[-1][0] == "pdflatex"
+
+
+def test_formulas_in_html():
+    """Browsers do not need other software to show the formulas."""
+    assert IADPLUS.html_math("at $\\mu_s&#x27;$ or $\\pm1$") == "at μ<sub>s</sub>′ or ±1"
 
 
 @BOTH

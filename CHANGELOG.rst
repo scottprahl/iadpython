@@ -131,6 +131,14 @@ Changelog for ``iadpython`` package
 * ``iadplus`` accepts the options for port walls (``-y``, ``-Y``, and ``-K``)
 * ``iadplus`` and ``iadsum`` use the ``d`` column for the thickness of the sample, and not a ``D`` column before it
 * the links in a report are never to the repository that has the measurements
+* ``iadplus`` repeats the analysis when the measurements have changed.  It used to show the old results beside the new measurements
+* ``iadplus`` refuses files that would overwrite each other's reports
+* ``iadplus`` and ``iadsum`` find the thickness when a comment has the letter ``d``, when column labels are run together, and when ``-l`` leaves out rows
+* ``iadplus`` graphs only what was measured when there is just one measurement
+* ``iadplus`` and ``iadsum`` label wavelengths below 300nm correctly
+* ``iadplus`` works with a negative ``-g``, with ``--dir .``, and with files that have Greek letters or are not UTF-8
+* ``iadplus`` returns an error code when it cannot make a report, and refuses ``-o`` and ``-v``
+* HTML reports show formulas instead of LaTeX
 * fix searches that vary ``g`` when the answer is exactly one of the anisotropies tried first.  Sometimes a sample that scatters backward was returned instead
 * test every line and branch of the Python code
 * GitHub tests take minutes instead of an hour, because ``numpy`` uses one thread for each test and the slow tests are only run locally or when the workflow is started by hand
