@@ -17,6 +17,7 @@
    1sphere_measurements
    1sphere_gain_graphs
    sphere_unscattered_light
+   lost_light
    port_walls
 
 .. toctree::
