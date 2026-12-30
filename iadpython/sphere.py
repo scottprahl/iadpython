@@ -175,9 +175,9 @@ class Sphere:
             third_uru = self.third.uru
 
         if self.baffle:
-            tmp = self.detector.a * self.detector.uru + self.sample.a * sample_uru
-            r = self.r_wall + (self.third.a / self._a_wall) * third_uru
-            denom = 1 - r * (self._a_wall + (1 - self.third.a) * tmp)
+            denom = 1 - self._a_wall * self.r_wall - self.third.a * third_uru
+            flat_ports = self.detector.a * self.detector.uru + self.sample.a * sample_uru
+            denom = denom - self.first_bounce(sample_uru, third_uru) * flat_ports
         else:
             detector = self._leaves_flat_port(self.detector.a, self.detector.uru)
             sample = self._leaves_flat_port(self.sample.a, sample_uru)

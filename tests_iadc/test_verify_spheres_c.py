@@ -50,7 +50,7 @@ def test_one_sphere(baffle, d_third, f_u, f_wall):
         m_r, m_t = _c_measured(1, r_sphere, t_sphere, optics, f_u, f_wall)
         assert m_r == pytest.approx(reference.one_sphere_mr(r_geometry, R_STD, ur1, uru, R_U, f_u, f_wall), abs=1e-10)
         expected = reference.one_sphere_mt(t_geometry, R_STD, ut1, uru, T_U, f_u)
-        assert m_t == pytest.approx(expected, abs=1e-5)
+        assert m_t == pytest.approx(expected, abs=1e-10)
 
 
 @pytest.mark.parametrize("r_baffle,t_baffle", list(itertools.product((True, False), repeat=2)))
@@ -64,5 +64,4 @@ def test_two_spheres(r_baffle, t_baffle, f_wall):
         expected = reference.two_sphere_rt(
             r_geometry, t_geometry, R_STD, ur1, ut1, uru, utu, f_wall=f_wall, r_u=R_U, t_u=T_U
         )
-        # the gain with a baffle is approximate when the exit port holds the standard
-        assert _c_measured(2, r_sphere, t_sphere, optics, 1, f_wall) == pytest.approx(expected, abs=1e-5)
+        assert _c_measured(2, r_sphere, t_sphere, optics, 1, f_wall) == pytest.approx(expected, abs=1e-10)

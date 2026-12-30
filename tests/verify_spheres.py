@@ -28,10 +28,7 @@ import sphere_reference as reference
 R_STD = 0.98
 # (ur1, uru, ut1, utu) from nearly transparent to strongly scattering
 SAMPLES = ((0.05, 0.10, 0.30, 0.25), (0.10, 0.15, 0.80, 0.70), (0.30, 0.40, 0.40, 0.35), (0.70, 0.72, 0.10, 0.12))
-# round-off, plus about 5e-6 because the gain formula rounds off light that the
-# baffle sends to a third port that holds the standard, if only while calibrating
-FLOOR = 1e-12
-FILLED_PORT_FLOOR = 1e-5
+FLOOR = 1e-12  # round-off
 
 
 def make_sphere(refl, baffle, d_third, r_wall=0.95):
@@ -77,7 +74,7 @@ def one_sphere_transmittance(baffle, d_third, f_u):
     for t_u, (_, uru, ut1, _) in itertools.product((0, 0.1), SAMPLES):
         expected = reference.one_sphere_mt(geometry(sphere), R_STD, ut1, uru, t_u, f_u)
         errors.append(abs(sphere.MT(ut1, uru, T_u=t_u, f_u=f_u) - expected))
-    return _exact(errors, FILLED_PORT_FLOOR if d_third > 0 else FLOOR)
+    return _exact(errors, FLOOR)
 
 
 def two_spheres(r_baffle, t_baffle, d_third, f_tu):
@@ -94,7 +91,7 @@ def two_spheres(r_baffle, t_baffle, d_third, f_tu):
         )
         actual = double.measured_rt(ur1, uru, ut1, utu, bottom * uru, R_u=r_u, T_u=t_u, f_ru=f_ru, f_tu=f_tu)
         errors.extend(np.abs(np.subtract(actual, expected)))
-    return _exact(errors, FILLED_PORT_FLOOR if t_baffle and d_third > 0 else FLOOR)
+    return _exact(errors, FLOOR)
 
 
 def calibration_points(baffle):

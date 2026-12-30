@@ -80,7 +80,7 @@ class UnscatteredLightTest(unittest.TestCase):
                 else:
                     light = {"r_u": r_u, "t_u": t_u, "f_ru": f_ru, "f_tu": f_tu, "t_sphere_std": T_STD}
                     expected = reference.two_sphere_rt(r_geometry, t_geometry, R_STD, ur1, ut1, uru, utu, **light)
-                np.testing.assert_allclose(exp.measured_rt(), expected, atol=1e-5)
+                np.testing.assert_allclose(exp.measured_rt(), expected, atol=1e-12)
 
     def test_default_collects_everything(self):
         """Without `-c` and `-C`, all light is collected and an exit port holds the standard."""

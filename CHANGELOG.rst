@@ -81,6 +81,7 @@ Changelog for ``iadpython`` package
 * a clear or white sample is no longer refused because its measurements were rounded
 * ``iadp`` shows zeros for impossible measurements on the command line, as it does for files
 * add a notebook with drawings of every way to collect or lose unscattered light (``-c`` and ``-C``)
+* fix ``M_T``, and ``M_R`` for two spheres, when a sphere with a baffle has the standard in its third port. The gain counted too much of the light reflected by the standard. The change is 0.01% or less
 * fix ``M_R`` and ``M_T`` for spheres without a baffle, which let light leaving the flat sample fall back on it
 * use the curved area of each sphere port instead of the flat area of its opening (matters for large ports)
 * fix port areas after changing the diameter of a sphere

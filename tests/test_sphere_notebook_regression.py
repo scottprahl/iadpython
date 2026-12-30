@@ -20,15 +20,15 @@ class SingleSphereNotebookRegressionTest(unittest.TestCase):
         "r_std": 0.8,
     }
 
-    # the values without a baffle come from the power balance in sphere_reference.py
+    # the values without a baffle, or with light from the third port, come from the power balance in sphere_reference.py
     GAIN_CASES = (
         (False, 0.00, 0.00, 3.495350049975541),
         (False, 0.50, 0.00, 3.682723482644483),
         (False, 0.50, 0.95, 3.9001281531213556),
         (True, 0.00, 0.00, 3.496276541306394),
         (True, 0.50, 0.00, 3.630218464404423),
-        (True, 0.50, 0.95, 3.844618656749124),
-        (True, 0.95, 0.25, 3.818656198719251),
+        (True, 0.50, 0.95, 3.8444698137173265),
+        (True, 0.95, 0.25, 3.8185896114989233),
     )
 
     MR_CASES = (
@@ -41,8 +41,8 @@ class SingleSphereNotebookRegressionTest(unittest.TestCase):
     MT_CASES = (
         (False, 0.61, 0.27, 0.14, 0.00, 0.5896002500234935),
         (False, 0.61, 0.27, 0.14, 1.00, 0.7620870068344313),
-        (True, 0.55, 0.40, 0.10, 1.00, 0.5392795314021976),
-        (True, 0.48, 0.35, 0.18, 0.00, 0.27145949219855114),
+        (True, 0.55, 0.40, 0.10, 1.00, 0.5392683184818181),
+        (True, 0.48, 0.35, 0.18, 0.00, 0.2714611475437408),
     )
 
     def _default_sphere(self, refl=True):
