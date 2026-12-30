@@ -15,8 +15,8 @@
    :hidden:
 
    1sphere_basics
-   1sphere_measurements
    1sphere_gain_graphs
+   1sphere_measurements
    sphere_unscattered_light
    lost_light
    port_walls
@@ -25,11 +25,11 @@
    :caption: Measurements
    :hidden:
 
-   measurement_errors
    slides_and_tilt
-   1sphere_examples
    impossible
+   measurement_errors
    low_absorbing_samples
+   1sphere_examples
    nist
 
 .. toctree::
@@ -39,17 +39,17 @@
    ad_quadrature
    ad_redistribution
    ad_thin
+   show_grid
    1sphere_gain_derivation
    2sphere_gain_derivation
-   show_grid
 
 .. toctree::
    :caption: Tests
    :hidden:
 
+   1sphere_random_points
    1sphere_gain_testing
    2sphere_gain_testing
-   1sphere_random_points
    mc_convergence
    performance
 
