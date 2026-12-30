@@ -17,6 +17,7 @@
    1sphere_basics
    1sphere_gain_graphs
    1sphere_measurements
+   2sphere_measurements
    sphere_unscattered_light
    lost_light
    port_walls
