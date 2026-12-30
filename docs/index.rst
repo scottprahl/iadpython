@@ -26,6 +26,7 @@
    :hidden:
 
    measurement_errors
+   slides_and_tilt
    1sphere_examples
    impossible
    low_absorbing_samples
