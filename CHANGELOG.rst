@@ -138,7 +138,9 @@ Changelog for ``iadpython`` package
 * ``iadplus`` and ``iadsum`` label wavelengths below 300nm correctly
 * ``iadplus`` works with a negative ``-g``, with ``--dir .``, and with files that have Greek letters or are not UTF-8
 * ``iadplus`` returns an error code when it cannot make a report, and refuses ``-o`` and ``-v``
+* ``iadsum`` leaves out quantities that were not measured, and accepts report names with Greek letters
 * HTML reports show formulas instead of LaTeX
+* ``read_rxt`` and ``iadp`` read files that are not UTF-8, as ``iad`` does
 * fix searches that vary ``g`` when the answer is exactly one of the anisotropies tried first.  Sometimes a sample that scatters backward was returned instead
 * test every line and branch of the Python code
 * GitHub tests take minutes instead of an hour, because ``numpy`` uses one thread for each test and the slow tests are only run locally or when the workflow is started by hand

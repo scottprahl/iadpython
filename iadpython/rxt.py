@@ -28,6 +28,14 @@ import iadpython
 __all__ = ("read_rxt", "read_and_remove_notation")
 
 
+def _read_text(filename):
+    """Return the text in a file, which may be in an older encoding than UTF-8."""
+    try:
+        return Path(filename).read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return Path(filename).read_text(encoding="latin-1")
+
+
 def read_and_remove_notation(filename):
     """Read file and remove all whitespace and comments."""
     s = ""
@@ -35,11 +43,10 @@ def read_and_remove_notation(filename):
     if not Path(filename).exists():
         raise ValueError('input file "%s" must end in ".rxt"' % filename)
 
-    with Path(filename).open(encoding="utf-8") as f:
-        for line in f:
-            line = re.sub(r"\s*#.*", "", line)
-            line = re.sub(r", ", " ", line)
-            s += line
+    for line in _read_text(filename).split("\n"):
+        line = re.sub(r"\s*#.*", "", line)
+        line = re.sub(r", ", " ", line)
+        s += line + "\n"
 
     if len(re.findall("IAD1", s)) == 0:
         raise ValueError("Not an .rxt file. (Does not start with IAD1)")
@@ -61,8 +68,7 @@ def _to_float(word, line):
 
 def _read_lines(filename):
     """Return a list with the line number and the words of every line that is not blank."""
-    with Path(filename).open(encoding="utf-8") as f:
-        text = f.read()
+    text = _read_text(filename)
     if "IAD1" not in text:
         raise ValueError("Not an .rxt file. (Does not start with IAD1)")
 
@@ -279,24 +285,23 @@ def _parse_iad_options_from_comments(filename):
         -H VALUE   sphere baffle configuration  (0=none, 1=R, 2=T, 3=both)
     """
     opts = {}
-    with Path(filename).open(encoding="utf-8") as f:
-        for line in f:
-            m = re.search(r"#.*[Uu]se iad options(.*)", line)
-            if not m:
-                continue
-            flag_str = m.group(1)
-            mc = re.search(r"-c\s+(\S+)", flag_str)
-            if mc:
-                try:
-                    opts["fraction_of_rc_in_mr"] = float(mc.group(1))
-                except ValueError:
-                    pass
-            mh = re.search(r"-H\s+(\S+)", flag_str)
-            if mh:
-                try:
-                    opts["H"] = int(mh.group(1))
-                except ValueError:
-                    pass
+    for line in _read_text(filename).split("\n"):
+        m = re.search(r"#.*[Uu]se iad options(.*)", line)
+        if not m:
+            continue
+        flag_str = m.group(1)
+        mc = re.search(r"-c\s+(\S+)", flag_str)
+        if mc:
+            try:
+                opts["fraction_of_rc_in_mr"] = float(mc.group(1))
+            except ValueError:
+                pass
+        mh = re.search(r"-H\s+(\S+)", flag_str)
+        if mh:
+            try:
+                opts["H"] = int(mh.group(1))
+            except ValueError:
+                pass
     return opts
 
 

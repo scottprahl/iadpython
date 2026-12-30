@@ -5,6 +5,7 @@ These scripts belong to the iad repository.  Change them there, and then use `ma
 
 import os
 import pathlib
+import re
 import runpy
 import shutil
 import subprocess
@@ -314,6 +315,46 @@ def test_summaries(monkeypatch, tmp_path, capsys):
     assert len(list((tmp_path / "summary").glob("*.svg"))) == 8
 
 
+def test_summary_of_one_measurement(programs, monkeypatch, tmp_path):
+    """Something that was not measured is not drawn, and other samples are not affected."""
+    shutil.copy(tmp_path / "x.rxt", tmp_path / "y.rxt")
+    both, only_r = programs.output, programs.output.replace("0.2000", "0.0000")
+    programs.output = only_r
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    _run(monkeypatch, IADSUM, tmp_path)
+    page = (tmp_path / "summary" / "summary.html").read_text(encoding="utf-8")
+    assert "summary_mr.svg" in page and "summary_mt.svg" not in page
+    assert np.isnan(IADSUM.read_txt(tmp_path / "x_html" / "x.txt")[3]).all()
+
+    programs.output = both
+    _run(monkeypatch, IADPLUS, "--html", "y")
+    _run(monkeypatch, IADSUM, tmp_path)
+    assert "summary_mt.svg" in (tmp_path / "summary" / "summary.html").read_text(encoding="utf-8")
+    programs.output = both.replace("0.3000", "0.0000")  # only the transmission
+    _run(monkeypatch, IADPLUS, "--html", "--force", "x")
+    assert np.isnan(IADSUM.read_txt(tmp_path / "x_html" / "x.txt")[1]).all()
+
+
+@pytest.mark.usefixtures("programs")
+def test_summary_of_greek_names(monkeypatch, tmp_path):
+    """LaTeX is told how to show the names of the reports."""
+    shutil.move(tmp_path / "x.rxt", tmp_path / "\u03bb.rxt")
+    _run(monkeypatch, IADPLUS, "\u03bb")
+    (tmp_path / "\u03bb_pdf" / "iadplus_report.pdf").write_text("", encoding="utf-8")
+    _run(monkeypatch, IADSUM, tmp_path)
+    tex = (tmp_path / "summary" / "summary.tex").read_text(encoding="utf-8")
+    assert r"\DeclareUnicodeCharacter{03BB}{\ensuremath{\lambda}}" in tex
+
+
+def test_shared_functions():
+    """Both scripts have the same copy of the functions that they share."""
+    sources = [(PACKAGE / name).read_text(encoding="utf-8") for name in ("iadplus", "iadsum")]
+    names = ("latex_character_declarations", "measured_quantities", "has_wavelengths", "_read_rxt_columns")
+    for name in names:
+        first, second = (re.search(rf"^def {name}\(.*?(?=^\S)", text, re.M | re.S).group() for text in sources)
+        assert first.strip() == second.strip()
+
+
 def test_results_for_a_report(tmp_path):
     """The results may have another name if there is only one file."""
     report = tmp_path / "x.html"
@@ -351,7 +392,7 @@ def test_thickness_of_each_row(script, labels, tmp_path):
     path = tmp_path / "x.txt"
     path.write_text(_output("**", varies=True), encoding="utf-8")  # at 500 and 600 nm
     rxt = path.with_suffix(".rxt")
-    header = b"IAD1 1.4\n# the d is in mm at 20 \xb0C\n"  # not UTF-8
+    header = b"IAD1 1.4\n# the d is in mm at 20 \xb0C \x85 r t d\n"  # not UTF-8
     rows = "\n400 .3 .2 1\n500 .3 .2 2\n600 .3 .2 3\n700 .3 .2 4\n"
     rxt.write_bytes(header + (labels + rows).encode())
     assert list(script.get_thickness(path)) == [2, 3]

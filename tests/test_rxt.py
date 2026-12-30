@@ -845,6 +845,25 @@ def _match_mc_files(filters):
     return selected
 
 
+class TestOtherEncodings(unittest.TestCase):
+    """Files made with older programs may not be UTF-8."""
+
+    def test_latin_1(self):
+        """Comments with other characters do not matter, but options in them do."""
+        text = (data_dir / "basic_A.rxt").read_bytes()
+        first, rest = text.split(b"\n", 1)
+        comment = b"\n# 20 \xb0C \x85 9 9 9 Use iad options -c 0.5\n"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "x.rxt"
+            path.write_bytes(first + comment + rest)
+            exp = iadpython.read_rxt(str(path))
+            words = iadpython.read_and_remove_notation(str(path))
+        expected = iadpython.read_rxt(str(data_dir / "basic_A.rxt"))
+        np.testing.assert_array_equal(exp.m_r, expected.m_r)
+        self.assertEqual(exp.fraction_of_rc_in_mr, 0.5)
+        self.assertEqual(words, iadpython.read_and_remove_notation(str(data_dir / "basic_A.rxt")))
+
+
 if __name__ == "__main__":
     if "--compare" in sys.argv:
         print("Grid vs AGrid comparison on no-MC policy fixtures\n")
