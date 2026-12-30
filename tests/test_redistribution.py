@@ -1,6 +1,6 @@
 # pylint: disable=invalid-name
 
-"""Tests for Redistribution Function."""
+"""Tests for the redistribution function."""
 
 import unittest
 import numpy as np

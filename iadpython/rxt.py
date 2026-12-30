@@ -132,7 +132,7 @@ def _read_rows(lines, columns, terse=False):
 
 
 def fill_in_data_fixed(exp, data_in_columns):
-    """Read data the old way by fixed column position."""
+    """Read data the old way, by fixed column position."""
     col = 0
     if data_in_columns[0, 0] > 1:
         exp.lambda0 = data_in_columns[:, 0]
@@ -187,7 +187,7 @@ def _check_column(letter, values):
 
 
 def fill_in_data_variable(exp, data_in_columns, column_letters_str):
-    """Read data and interpret according to column_letters_str."""
+    """Read data and interpret it according to column_letters_str."""
     for col, letter in enumerate(column_letters_str):
         _check_column(letter, data_in_columns[:, col])
         if letter == "A":
@@ -270,12 +270,12 @@ def _parse_iad_options_from_comments(filename):
     """Scan rxt comment lines for embedded iad command-line options.
 
     Lines matching ``# ... Use iad options ... -FLAG VALUE ...`` are parsed for
-    recognised flags and returned as a dict.  This allows rxt files that were
+    recognized flags and returned as a dict.  This allows rxt files that were
     designed for the C iad binary with specific flags to encode those flags as
-    documentation comments that the Python parser can also honour.
+    documentation comments that the Python parser can also honor.
 
-    Currently recognised flags:
-        -c VALUE   fraction of coherent reflectance collected (fraction_of_rc_in_mr)
+    Currently recognized flags:
+        -c VALUE   fraction of unscattered reflectance collected (fraction_of_rc_in_mr)
         -H VALUE   sphere baffle configuration  (0=none, 1=R, 2=T, 3=both)
     """
     opts = {}
@@ -322,7 +322,7 @@ def read_rxt(filename):
     sample.d = x[2]
     sample.d_above = x[3]
 
-    # try and save people from themselves
+    # try to save people from themselves
     if sample.d_above == 0:
         sample.n_above = 1
     if sample.n_above == 1:

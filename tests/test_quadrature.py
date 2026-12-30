@@ -46,7 +46,7 @@ class GaussTest(unittest.TestCase):
         b = 2
         x, w = quad.gauss(n, a, b)
 
-        # integral of x^6 from 0 to 2 should be (x^7)/7
+        # the integral of x^6 is (x^7)/7
         quad_int = np.sum(x**6 * w)
         anal_int = (b) ** 7 / 7 - (a) ** 7 / 7
         np.testing.assert_approx_equal(quad_int, anal_int)
@@ -106,7 +106,7 @@ class RadauTest(unittest.TestCase):
         b = 2
         x, w = quad.radau(n, a, b)
 
-        # integral of x^6 from 0 to 2 should be (x^7)/7
+        # the integral of x^6 is (x^7)/7
         quad_int = np.sum(x**6 * w)
         anal_int = (b) ** 7 / 7 - (a) ** 7 / 7
         np.testing.assert_approx_equal(quad_int, anal_int)
@@ -166,7 +166,7 @@ class LobattoTest(unittest.TestCase):
         b = 2
         x, w = quad.lobatto(n, a, b)
 
-        # integral of x^6 from 0 to 2 should be (x^7)/7
+        # the integral of x^6 is (x^7)/7
         quad_int = np.sum(x**6 * w)
         anal_int = (b) ** 7 / 7 - (a) ** 7 / 7
         np.testing.assert_approx_equal(quad_int, anal_int)

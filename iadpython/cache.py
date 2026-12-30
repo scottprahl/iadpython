@@ -1,5 +1,5 @@
 """
-Light-weight (a, b, g) → (ur1, ut1, uru, utu) cache.
+Lightweight (a, b, g) → (ur1, ut1, uru, utu) cache.
 """
 
 from __future__ import annotations

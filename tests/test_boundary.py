@@ -1,7 +1,7 @@
 # pylint: disable=invalid-name
 # pylint: disable=too-many-statements
 # pylint: disable=protected-access
-"""Tests for Boundary reflection."""
+"""Tests for boundary reflection."""
 
 import unittest
 import numpy as np
@@ -34,7 +34,7 @@ class boundary(unittest.TestCase):
         np.testing.assert_allclose(r01, rr, atol=1e-5)
 
     def test_04_boundary(self):
-        """Initialization of boundary matrix without glass slides."""
+        """Initialization of boundary matrix for slides with the same index as the slab."""
         s = iadpython.Sample(n=1.5, n_above=1.5, n_below=1.5)
         rr = np.array([0.11740, 0.43815, 0.02393, 0.00509])
         tt = np.array([0.00000, 0.00000, 0.92455, 0.96000])

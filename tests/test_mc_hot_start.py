@@ -1,6 +1,6 @@
 """Tests for the hot-start / warm-start behavior of the MC lost-light loop.
 
-Corresponds to tests A–D in MC_PLAN.md:
+There are four groups of tests:
 
 A. hot_start bypasses grid rebuild on second inversion
 B. 1 MC iteration (mocked) produces a finite result; first_pass_abg is set correctly

@@ -1,6 +1,6 @@
 # pylint: disable=invalid-name
 
-"""Tests for Inverse Adding Doubling."""
+"""Tests for inverse adding-doubling."""
 
 import unittest
 import numpy as np
@@ -76,7 +76,7 @@ class IADTestAlbedo(unittest.TestCase):
         self.assertAlmostEqual(g, 0)
 
     def test_albedo_08(self):
-        """Mismatched slab glass slide and albedo=0.95."""
+        """Mismatched slab with glass slides and albedo=0.95."""
         s = iad.Sample(n=1.4, n_above=1.5, n_below=1.5)
         exp = iad.Experiment(r=0.39152, sample=s)
         a, b, g = exp.invert_rt()
@@ -179,7 +179,7 @@ class IADTestOpticalThickness(unittest.TestCase):
         self.assertAlmostEqual(g, 0)
 
     def test_b_03(self):
-        """Matched slab with albedo=0.5."""
+        """Matched slab with albedo=0.5 that reflects nothing."""
         exp = iad.Experiment(r=0, default_a=0.5)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.5)
@@ -187,7 +187,7 @@ class IADTestOpticalThickness(unittest.TestCase):
         self.assertAlmostEqual(g, 0)
 
     def test_b_04(self):
-        """Matched slab with albedo=0.5."""
+        """Matched slab with albedo=0.5 that transmits everything."""
         exp = iad.Experiment(t=1, default_a=0.5)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.5)
@@ -196,7 +196,7 @@ class IADTestOpticalThickness(unittest.TestCase):
 
     def test_b_05(self):
         """Solve for optical thickness with only reflection."""
-        # Convergence with is challenging
+        # Convergence with only reflection is challenging
         s = iad.Sample(n=1.4, n_above=1.5, n_below=1.5, quad_pts=16)
         rr = [0.20285, 0.34590]
         exp = iad.Experiment(r=rr, sample=s, default_a=0.95, default_g=0.0)
@@ -226,7 +226,7 @@ class IADAnisotropy(unittest.TestCase):
     """Test inversion when solving only for scattering anisotropy."""
 
     def test_g_01(self):
-        """Matched slab with albedo=0.5."""
+        """Matched slab with albedo=0.95 and only reflection."""
         exp = iad.Experiment(r=0.42872, default_b=2, default_a=0.95)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.95)
@@ -234,7 +234,7 @@ class IADAnisotropy(unittest.TestCase):
         self.assertAlmostEqual(g, 0, delta=1e-3)
 
     def test_g_02(self):
-        """Matched slab with albedo=0.5."""
+        """Matched slab with albedo=0.95 and only transmission."""
         exp = iad.Experiment(t=0.40931, default_b=2, default_a=0.95)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.95)
@@ -246,7 +246,7 @@ class IADAB(unittest.TestCase):
     """Test inversion when solving only for a and b."""
 
     def test_ab_01(self):
-        """Matched slab with albedo=0.5, b=2."""
+        """Matched slab with albedo=0.95, b=2."""
         exp = iad.Experiment(r=0.42872, t=0.40931, default_g=0)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.95, delta=1e-4)
@@ -254,7 +254,7 @@ class IADAB(unittest.TestCase):
         self.assertAlmostEqual(g, 0)
 
     def test_ab_02(self):
-        """Matched slab with albedo=0.5, b=2 with defaults."""
+        """Matched slab with albedo=0.95, b=2, with defaults."""
         exp = iad.Experiment(r=0.42872, t=0.40931)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.95, delta=1e-4)
@@ -262,7 +262,7 @@ class IADAB(unittest.TestCase):
         self.assertAlmostEqual(g, 0)
 
     def test_ab_03(self):
-        """Matched slab with albedo=0.5, b=2."""
+        """Matched slab with albedo=0.9, b=1, g=0.3."""
         exp = iad.Experiment(r=0.18825, t=0.67381, default_g=0.3)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.9, delta=1e-4)
@@ -274,7 +274,7 @@ class IADAG(unittest.TestCase):
     """Test inversion when solving only for a and g."""
 
     def test_ag_01(self):
-        """Matched slab with albedo=0.5, b=2."""
+        """Matched slab with albedo=0.95, b=2."""
         exp = iad.Experiment(r=0.42872, t=0.40931, default_b=2)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.95, delta=1e-4)
@@ -298,7 +298,7 @@ class IADAG(unittest.TestCase):
         self.assertAlmostEqual(g, 0.3, delta=1e-3)
 
     def test_ag_04a(self):
-        """Matched slab with albedo=0.9, g=0.3."""
+        """Matched slabs with albedo=0.95 and different b and g."""
         aa = [0.95, 0.95]
         bb = [0.5, 2]
         gg = [0.7, 0.3]
@@ -314,7 +314,7 @@ class IADAG(unittest.TestCase):
         np.testing.assert_allclose(g, gg, atol=2e-2)
 
     def test_ag_04b(self):
-        """Matched slab with albedo=0.9, g=0.3."""
+        """Matched slabs with albedo=0.95 and larger b."""
         aa = [0.95, 0.95]
         bb = [2, 5]
         gg = [0.3, 0.7]
@@ -330,7 +330,7 @@ class IADAG(unittest.TestCase):
         np.testing.assert_allclose(g, gg, atol=2e-2)
 
     def test_ag_05(self):
-        """Mismatched slab with albedo=0.9, g=0.3."""
+        """Slabs between slides with albedo=0.95 and different b and g."""
         aa = [0.95, 0.95]
         bb = [0.5, 2]
         gg = [0.7, 0.3]
@@ -349,7 +349,7 @@ class IADBG(unittest.TestCase):
     """Test inversion when solving only for b and g."""
 
     def test_bg_01(self):
-        """Matched slab with albedo=0.5, b=2."""
+        """Matched slab with albedo=0.95, b=2."""
         exp = iad.Experiment(r=0.42872, t=0.40931, default_a=0.95)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.95)
@@ -357,7 +357,7 @@ class IADBG(unittest.TestCase):
         self.assertAlmostEqual(g, 0.0, delta=1e-3)
 
     def test_bg_02(self):
-        """Matched slab with albedo=0.5, b=1."""
+        """Matched slab with albedo=0.9, b=1, g=0.3."""
         exp = iad.Experiment(r=0.18825, t=0.67381, default_a=0.9)
         a, b, g = exp.invert_rt()
         self.assertAlmostEqual(a, 0.9)
@@ -387,7 +387,7 @@ class WhatIsB(unittest.TestCase):
         self.assertAlmostEqual(b, bb, delta=2e-5)
 
     def test_inverting_tu_03(self):
-        """Matched slab with albedo=0.0, b=2."""
+        """Mismatched slab with albedo=0.0, b=2."""
         b = 2
         s = iad.Sample(a=0, b=b, n=1.5, quad_pts=16)
         x = iad.Experiment(sample=s)
@@ -396,7 +396,7 @@ class WhatIsB(unittest.TestCase):
         self.assertAlmostEqual(b, bb, delta=2e-5)
 
     def test_inverting_tu_04(self):
-        """Matched slab with albedo=0.0, b=2."""
+        """Slab between slides with albedo=0.0, b=2."""
         b = 2
         s = iad.Sample(a=0, b=b, n=1.4, n_above=1.5, n_below=1.5, quad_pts=16)
         x = iad.Experiment(sample=s)
@@ -409,15 +409,15 @@ class InversionRTNoSphere(unittest.TestCase):
     """
     Inversion of measured values using just R and T.
 
-    These tests check the round trip process
+    These tests check the round-trip process:
 
-    a,b,g --> M_R, M_T --> a, b, g
+    a, b, g --> M_R, M_T --> a, b, g
 
     with knowledge of the correct g value.
     """
 
     def test_inversion_01(self):
-        """Matched slab with albedo=0.5."""
+        """Matched slab with albedo=0.95, g=0."""
         s = iad.Sample(a=0.95, b=2, g=0.0)
         _ur1, _ut1, _, _ = s.rt()
         exp = iad.Experiment(sample=s)
@@ -462,9 +462,9 @@ class InversionRTUNoSphere(unittest.TestCase):
     """
     Inversion of measured values using R, T, and U.
 
-    These tests check the round trip process
+    These tests check the round-trip process:
 
-    a,b,g --> M_R, M_T, M_U --> a, b, g
+    a, b, g --> M_R, M_T, M_U --> a, b, g
     """
 
     def test_01(self):

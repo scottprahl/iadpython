@@ -3,7 +3,6 @@
 Example::
 
     >>> import iadpython as iad
-    >>> n=4
     >>> sample = iad.Sample(a=0.9, b=10, g=0.9, n=1.5, quad_pts=4)
     >>> ur1, ut1, uru, utu = sample.rt()
     >>> print(ur1)
@@ -29,7 +28,7 @@ def stringify(form, x):
         x: scalar or array
 
     Returns:
-        reasonable string
+        string with the value, or with the range of values for an array
     """
     if x is None:
         s = "None"
@@ -64,38 +63,35 @@ class Sample:
     Most things can be changed after creation by assigning to an element.
 
     The angle of incidence is assumed to be perpendicular to the
-    surface.  This is stored as the cosine of the angle and therefore to
-    change it to 60° from the normal, one does
+    surface.  This is stored as the cosine of the angle, and therefore, to
+    change it to 60° from the normal, use
 
     Example::
 
-        sample.nu_0 = 0.5
+        >>> import iadpython as iad
+        >>> sample = iad.Sample()
+        >>> sample.nu_0 = 0.5
 
     To avoid needing to calculate the quadrature angles each time a
     calculation is done, the `Sample` object stores the quadrature angles as
     well as the redistribution function.  A bit of trouble is taken
-    to ensure that these values get updated when something changes
+    to ensure that these values get updated when something changes,
     e.g., the anisotropy, the angle of incidence, or the number of
     quadrature points.
 
     Attributes:
-        - a: albedo
-        - b: optical thickness
+        - a: albedo [-]
+        - b: optical thickness [-]
         - d: physical thickness [mm]
         - g: scattering anisotropy [-]
         - n: index of refraction of sample
         - n_above: index of refraction of slide above
         - n_below: index of refraction of slide below
         - quad_pts: number of quadrature points
-
     """
 
     def __init__(self, a=0, b=1, g=0, d=1, n=1, n_above=1, n_below=1, quad_pts=4):
-        """Object initialization.
-
-        Returns:
-            object with all details needed to do a radiative calculation
-        """
+        """Object initialization."""
         self.a = a
         self.b = b
         self._g = sanitize_anisotropy(g)
@@ -104,7 +100,7 @@ class Sample:
         self.n_above = n_above
         self.n_below = n_below
         self.d_above = 1  # thickness of top slide in mm
-        self.d_below = 1  # thickness of bot slide in mm
+        self.d_below = 1  # thickness of bottom slide in mm
         self._nu_0 = 1.0
         self.b_above = 0
         self.b_below = 0
@@ -124,7 +120,7 @@ class Sample:
 
     @n.setter
     def n(self, value):
-        """When index is changed quadrature becomes invalid."""
+        """When the index is changed, the quadrature becomes invalid."""
         if not np.array_equal(value, self._n):
             self.nu = None
             self.twonuw = None
@@ -139,7 +135,7 @@ class Sample:
 
     @nu_0.setter
     def nu_0(self, value):
-        """When the angle of incidence is changed quadrature becomes invalid."""
+        """When the angle of incidence is changed, the quadrature becomes invalid."""
         if value != self._nu_0:
             self.nu = None
             self.twonuw = None
@@ -155,7 +151,7 @@ class Sample:
 
     @g.setter
     def g(self, value):
-        """When anisotropy is changed phi is invalid."""
+        """When the anisotropy is changed, the redistribution function is invalid."""
         value = sanitize_anisotropy(value)
         if np.isscalar(value) and np.isscalar(self._g) and value == self._g:
             return
@@ -177,7 +173,7 @@ class Sample:
 
     @quad_pts.setter
     def quad_pts(self, value):
-        """When quadrature points are changed everything is invalid."""
+        """When the number of quadrature points is changed, everything is invalid."""
         value = self._allowed_quad_pts(value)
         if value != self._quad_pts:
             self.nu = None
@@ -211,11 +207,11 @@ class Sample:
         return (1 - self.g) * self.a * self.b / self.d
 
     def nu_c(self):
-        """Cosine of critical angle in the sample."""
+        """Cosine of the critical angle in the sample."""
         return iadpython.fresnel.cos_critical(self.n, 1)
 
     def a_delta_M(self):
-        """Reduced albedo in delta-M approximation."""
+        """Reduced albedo in the delta-M approximation."""
         af = self.a * (self.g**self.quad_pts)
         num = np.asarray(self.a - af, dtype=float)
         den = np.asarray(1 - af, dtype=float)
@@ -226,7 +222,7 @@ class Sample:
         return out
 
     def b_delta_M(self):
-        """Reduced thickness in delta-M approximation."""
+        """Reduced thickness in the delta-M approximation."""
         af = self.a * (self.g**self.quad_pts)
         return (1 - af) * self.b
 
@@ -235,7 +231,7 @@ class Sample:
         return [self.a, self.b, self.g, self.d, self.n]
 
     def init_from_array(self, a):
-        """Initialize basic details as an array."""
+        """Initialize basic details from an array."""
         self.a = a[0]
         self.b = a[1]
         self.g = a[2]
@@ -298,7 +294,7 @@ class Sample:
                 flux += a[i, j] * self.twonuw[j]
             print(" |%9.5f" % flux)
 
-        # identify index of first quadrature angle greater than the critical angle
+        # identify index of the first quadrature angle with a cosine greater than that of the critical angle
         nu_c = self.nu_c()
         k = np.min(np.where(self.nu > nu_c))
         UXx = np.dot(self.twonuw[k:], a[k:, k:])
@@ -318,7 +314,7 @@ class Sample:
         print(" |%9.5f\n" % tflux)
 
     def wrarray(self, a, title=None):
-        """Print diagonal array as matric with sums."""
+        """Print diagonal array as a matrix with sums."""
         b = np.diag(a)
         self.wrmatrix(b, title)
 
@@ -351,7 +347,7 @@ class Sample:
 
         This returns the quadrature angles using Radau quadrature over the
         interval 0 to 1 if there is no critical angle for total internal reflection
-        in the sample.  If there is a critical angle whose cosine is 'nu_c' then
+        in the sample.  If there is a critical angle whose cosine is 'nu_c', then
         Gaussian quadrature points are chosen from 0 to 'nu_c' and Radau
         quadrature points over the interval 'nu_c' to 1.
 
@@ -359,15 +355,15 @@ class Sample:
         critical angle and the cone angle.  The cone angle and perpendicular must
         be quadrature points, but the critical angle is only a boundary.  The
         important angles are the ones in the sample.  So we calculate the cosine of
-        the critical angle in the sample and cosine of the cone angle in the sample.
+        the critical angle in the sample and the cosine of the cone angle in the sample.
 
         The critical angle will always be greater than the cone angle in the
-        sample and therefore the cosine of the critical angle will always be
-        less than the cosine of the cone angle.  Thus we will integrate from
+        sample, and therefore the cosine of the critical angle will always be
+        less than the cosine of the cone angle.  Thus, we will integrate from
         zero to the cosine of the critical angle (using Gaussian quadrature
-        to avoid either endpoint) then from the critical angle to the cone
+        to avoid either endpoint), then from the critical angle to the cone
         angle (using Radau quadrature so that the cone angle will be
-        included) and finally from the cone angle to 1 (again using Radau
+        included), and finally from the cone angle to 1 (again using Radau
         quadrature so that 1 will be included).
         """
         nby2 = self.quad_pts // 2
@@ -390,7 +386,7 @@ class Sample:
                 a1, w1 = iadpython.quadrature.radau(nby2, a=0, b=self.nu_0)
                 a2, w2 = iadpython.quadrature.radau(nby2, a=self.nu_0, b=1)
 
-            # case 4.  Conical incidence.  Include nu_c, nu_00, and 1
+            # case 4.  Conical incidence.  Include nu_00 and 1, but not nu_c
             else:
                 nby3 = int(self.quad_pts / 3)
                 nu_c = self.nu_c()
@@ -407,26 +403,31 @@ class Sample:
         self.twonuw = 2 * self.nu * np.append(w1, w2)
 
     def rt_matrices(self):
-        """Total reflection and transmission.
+        """Find the reflection and transmission matrices of the sample with its slides.
 
-        This is the top level routine for accessing the adding-doubling
-        algorithm. By passing the optical paramters characteristic of the sample,
-        this routine will do what it must to return the total reflection and
-        transmission for collimated and diffuse irradiance.
+        This is the top-level routine for accessing the adding-doubling
+        algorithm.  It returns the matrices for the optical parameters of the sample.
+        Use `rt()` to get the total reflection and transmission for collimated and
+        diffuse irradiance.
 
-        This routine has three different components based on if zero, one, or
-        two boundary layers must be included.  If the index of refraction of the
+        This routine has three different components, depending on whether zero, one, or
+        two boundary layers must be calculated.  If the index of refraction of the
         sample and the top and bottom slides are all one, then no boundaries need
         to be included.  If the top and bottom slides are identical, then some
         simplifications can be made and some time saved as a consequence. If the
         top and bottom slides are different, then the full red carpet treatment
         is required.
 
-        Since the calculation time increases for each of these cases we test for
-        matched boundaries first.  If the boundaries are matched then don't
-        bother with boundaries for the top and bottom.  Just calculate the
-        integrated reflection and transmission.   Similarly, if the top and
-        bottom slides are similar, then quickly calculate these.
+        Since the calculation time increases for each of these cases, we test for
+        matched boundaries first.  If the boundaries are matched, then we don't
+        bother with boundaries for the top and bottom.  Similarly, if the top and
+        bottom slides are identical, then a faster method is used.
+
+        Returns:
+            R03: reflection matrix for light from above
+            R30: reflection matrix for light from below
+            T03: transmission matrix for light from above
+            T30: transmission matrix for light from below
         """
         R12, T12 = iadpython.simple_layer_matrices(self)
 
@@ -455,12 +456,12 @@ class Sample:
         """Calculate total reflected and transmitted fluxes from matrices.
 
         The trick here is that the integration must be done over the fluxes
-        that leave the sample.  This is not much of an issue for the transmitted
-        fluxes because they are zero.  However, the internal reflected fluxes will
-        not be zero and should be excluded from the sums.
+        that leave the sample.  Light at angles greater than the critical angle is
+        reflected internally and does not leave, so those angles should be excluded
+        from the sums.
         """
         nu_c = self.nu_c()
-        # identify index of first quadrature angle greater than the critical angle
+        # identify index of the first quadrature angle with a cosine greater than that of the critical angle
         k = np.min(np.where(self.nu > nu_c))
 
         URx = np.dot(self.twonuw[k:], R[k:, k:])
@@ -538,7 +539,7 @@ class Sample:
         return ur1, ut1, uru, utu
 
     def unscattered_scalar_rt(self):
-        """Find unscattered r and t."""
+        """Find the unscattered reflection and transmission for one optical thickness."""
         n_top = self.n_above
         n_slab = self.n
         n_bot = self.n_below
@@ -547,7 +548,7 @@ class Sample:
         return iadpython.fresnel.specular_rt(n_top, n_slab, n_bot, b_slab, nu_in, self.b_above, self.b_below)
 
     def unscattered_rt(self):
-        """Find unscattered r and t."""
+        """Find the unscattered reflection and transmission.  The optical thickness may be an array."""
         if np.isscalar(self.b):
             return self.unscattered_scalar_rt()
 

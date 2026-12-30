@@ -1,6 +1,6 @@
 # pylint: disable=invalid-name
 
-"""Tests for initial layer thickness Function."""
+"""Tests for initial layer thickness function."""
 
 import unittest
 import numpy as np
@@ -29,7 +29,7 @@ class A_thin(unittest.TestCase):
         np.testing.assert_approx_equal(b_min, 0.04429397)
 
     def test_04_thin(self):
-        """Isotropic semi-infinite layer."""
+        """Isotropic zero-thickness layer."""
         s = iadpython.ad.Sample(a=1, b=0, g=0.0, n=1, quad_pts=4)
         b_min = iadpython.starting_thickness(s)
         np.testing.assert_approx_equal(b_min, 0.0)

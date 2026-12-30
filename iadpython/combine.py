@@ -1,7 +1,6 @@
 """Module for adding layers together.
 
-Two types of starting methods are possible.
-
+Layers may have glass slides, which are added as boundary layers.
 Example::
 
     >>> import iadpython as iad
@@ -36,7 +35,7 @@ __all__ = (
 def add_layers_basic(sample, R10, T01, R12, R21, T12, T21):
     """Add two layers together.
 
-    The basic equations for the adding-doubling sample (neglecting sources) are
+    The basic equations for the adding-doubling method (neglecting sources) are
 
     .. math:: T_{02}  = T_{12} (E - R_{10} R_{12})^{-1} T_{01}
 
@@ -63,14 +62,14 @@ def add_layers_basic(sample, R10, T01, R12, R21, T12, T21):
     Args:
         sample: Sample object
         R10: reflection matrix for light moving upwards 1->0
-        T01: transmission array for light moving downwards 1->2
+        T01: transmission array for light moving downwards 0->1
         R12: reflection matrix for light moving downwards 1->2
         R21: reflection matrix for light moving upwards 2->1
         T12: transmission matrix for light moving downwards 1->2
         T21: transmission matrix for light moving upwards 2->1
 
     Returns:
-        R02, T20
+        R20, T02
     """
     C = np.diagflat(sample.twonuw)
     E = np.diagflat(1 / sample.twonuw)
@@ -85,7 +84,7 @@ def add_layers_basic(sample, R10, T01, R12, R21, T12, T21):
 def add_layers(sample, R01, R10, T01, T10, R12, R21, T12, T21):
     """Add two layers together.
 
-    Use this when the combined system is asymmetric R02!=R20 and T02!=T20.
+    Use this when the combined system is asymmetric, i.e., R02!=R20 and T02!=T20.
     """
     R20, T02 = add_layers_basic(sample, R10, T01, R12, R21, T12, T21)
     R02, T20 = add_layers_basic(sample, R12, T21, R10, R01, T10, T01)
@@ -93,7 +92,7 @@ def add_layers(sample, R01, R10, T01, T10, R12, R21, T12, T21):
 
 
 def double_until(sample, r_start, t_start, b_start, b_end):
-    """Double until proper thickness is reached."""
+    """Double until the proper thickness is reached."""
     r = r_start
     t = t_start
     if b_end == 0 or b_end <= b_start:
@@ -115,8 +114,8 @@ def double_until(sample, r_start, t_start, b_start, b_end):
 
 
 def simple_single_layer_matrices(sample):
-    """Create R and T matrices for single layer without boundaries."""
-    # avoid b=0 calculation which leads to singular matrices
+    """Create R and T matrices for a single layer without boundaries."""
+    # avoid b=0 calculation, which leads to singular matrices
     if sample.b <= 0:
         sample.b = 1e-9
     r_start, t_start = iadpython.start.thinnest_layer(sample)
@@ -149,11 +148,11 @@ def simple_layer_matrices(sample):
 
 
 def _add_boundary_config_a(sample, R12, R21, T12, T21, R10, T01):
-    """Find two matrices when slide is added to top of slab.
+    """Find two matrices when a slide is added to top of slab.
 
     Compute the resulting 'R20' and 'T02' matrices for a glass slide
-    on top of an inhomogeneous layer characterized by 'R12', 'R21', 'T12',
-    'T21' using:
+    on top of an inhomogeneous layer, characterized by 'R12', 'R21', 'T12',
+    'T21', using:
 
     .. math:: T_{02}=T_{12} (E-R_{10}R_{12})^{-1} T_{01}
 
@@ -165,8 +164,8 @@ def _add_boundary_config_a(sample, R12, R21, T12, T21, R10, T01):
         R21: reflection matrix for light moving upwards 2->1
         T12: transmission matrix for light moving downwards 1->2
         T21: transmission matrix for light moving upwards 2->1
-        R10: reflection array for light moving upwards 0->1
-        T01: transmission array for light moving downwards 1->2
+        R10: reflection array for light moving upwards 1->0
+        T01: transmission array for light moving downwards 0->1
 
     Returns:
         R20, T02: resulting matrices for combined layers
@@ -181,11 +180,11 @@ def _add_boundary_config_a(sample, R12, R21, T12, T21, R10, T01):
 
 
 def _add_boundary_config_b(sample, R12, T21, R01, R10, T01, T10):
-    """Find two other matrices when slide is added to top of slab.
+    """Find two other matrices when a slide is added to top of slab.
 
     Compute the resulting 'R02' and 'T20' matrices for a glass slide
-    on top of an inhomogeneous layer characterized by 'R12', 'R21', 'T12',
-    'T21' using:
+    on top of an inhomogeneous layer, characterized by 'R12', 'R21', 'T12',
+    'T21', using:
 
     .. math:: T_{20}=T_{10} (E-R_{12}R_{10})^{-1} T_{21}
 
@@ -195,10 +194,10 @@ def _add_boundary_config_b(sample, R12, T21, R01, R10, T01, T10):
         sample: Sample object
         R12: reflection matrix for light moving downwards 1->2
         T21: transmission matrix for light moving upwards 2->1
-        R01: reflection matrix for light moving downwards 0->1
-        R10: reflection matrix for light moving upwards 1->0
-        T01: transmission array for light moving downwards 1->2
-        T10: transmission array for light moving upwards 0->1
+        R01: reflection array for light moving downwards 0->1
+        R10: reflection array for light moving upwards 1->0
+        T01: transmission array for light moving downwards 0->1
+        T10: transmission array for light moving upwards 1->0
 
     Returns:
         R02, T20
@@ -216,21 +215,21 @@ def _add_boundary_config_b(sample, R12, T21, R01, R10, T01, T10):
 def add_slide_above(sample, R01, R10, T01, T10, R12, R21, T12, T21):
     """Calculate matrices for a slab with a boundary placed above.
 
-    This routine should be used before the slide is been added below!
+    This routine should be used before the slide is added below!
 
-    Here 0 is the air/top-of-slide, 1 is the bottom-of-slide/top-of-slab boundary,
-    and 2 is the is the bottom-of-slab boundary.
+    Here 0 is the air/top-of-slide boundary, 1 is the bottom-of-slide/top-of-slab boundary,
+    and 2 is the bottom-of-slab boundary.
 
     Args:
         sample: Sample object
-        R01: reflection arrays for slide 0->1
-        R10: reflection arrays for slide 1->0
-        T01: transmission arrays for slide 0->1
-        T10: transmission arrays for slide 1->0
-        R12: reflection matrices for slab 1->2
-        R21: reflection matrices for slab 2->1
-        T12: transmission matrices for slab 1->2
-        T21: transmission matrices for slab 2->1
+        R01: reflection array for slide 0->1
+        R10: reflection array for slide 1->0
+        T01: transmission array for slide 0->1
+        T10: transmission array for slide 1->0
+        R12: reflection matrix for slab 1->2
+        R21: reflection matrix for slab 2->1
+        T12: transmission matrix for slab 1->2
+        T21: transmission matrix for slab 2->1
 
     Returns:
         R02, R20, T02, T20: matrices for slide+slab combination
@@ -246,18 +245,18 @@ def add_slide_below(sample, R01, R10, T01, T10, R12, R21, T12, T21):
     This routine should be used after the slide has been added to the top.
 
     Here 0 is the top of slab, 1 is the bottom-of-slab/top-of-slide boundary,
-    and 2 is the is the bottom-of-slide/air boundary.
+    and 2 is the bottom-of-slide/air boundary.
 
     Args:
         sample: Sample object
-        R01: reflection arrays for slide 0->1
-        R10: reflection arrays for slide 1->0
-        T01: transmission arrays for slide 0->1
-        T10: transmission arrays for slide 1->0
-        R12: reflection matrices for slab 1->2
-        R21: reflection matrices for slab 2->1
-        T12: transmission matrices for slab 1->2
-        T21: transmission matrices for slab 2->1
+        R01: reflection matrix for slab 0->1
+        R10: reflection matrix for slab 1->0
+        T01: transmission matrix for slab 0->1
+        T10: transmission matrix for slab 1->0
+        R12: reflection array for slide 1->2
+        R21: reflection array for slide 2->1
+        T12: transmission array for slide 1->2
+        T21: transmission array for slide 2->1
 
     Returns:
         R02, R20, T02, T20: matrices for slab+slide combination
@@ -268,29 +267,29 @@ def add_slide_below(sample, R01, R10, T01, T10, R12, R21, T12, T21):
 
 
 def add_same_slides(sample, R01, R10, T01, T10, R, T):
-    """Find matrix when slab is sandwiched between identical slides.
+    """Find matrices when a slab is sandwiched between identical slides.
 
     This routine is optimized for a slab with equal boundaries on each side.
     It is assumed that the slab is homogeneous and therefore the 'R' and 'T'
     matrices are identical for upward or downward light directions.
 
-    If equal boundary conditions exist on both sides of the slab then, by
-    symmetry, the transmission and reflection operator for light travelling
+    If equal boundary conditions exist on both sides of the slab, then, by
+    symmetry, the transmission and reflection operators for light traveling
     from the top to the bottom are equal to those for light propagating from
-    the bottom to the top. Consequently only one set need be calculated.
+    the bottom to the top. Consequently, only one set need be calculated.
     This leads to a faster method for calculating the reflection and
     transmission for a slab with equal boundary conditions on each side.
     Let the top boundary be layer 01, the medium layer 12, and the bottom
     layer 23.  The boundary conditions on each side are equal:  R_{01}=R_{32},
     R_{10}=R_{23}, T_{01}=T_{32}, and T_{10}=T_{23}.
 
-    For example the light reflected from layer 01 (travelling from boundary
+    For example, the light reflected from layer 01 (traveling from boundary
     0 to boundary 1) will equal the amount of light reflected from layer 32,
     since there is no physical difference between the two cases.  The switch
     in the numbering arises from the fact that light passes from the medium
     to the outside at the top surface by going from 1 to 0, and from 2 to 3
     on the bottom surface.  The reflection and transmission for the slab
-    with boundary conditions are R_{30} and  T_{03} respectively.  These are
+    with boundary conditions are R_{30} and T_{03}, respectively.  These are
     given by
 
     .. math:: A_{XX} = T_{12}(E-R_{10}R_{12})^{-1}
@@ -305,15 +304,15 @@ def add_same_slides(sample, R01, R10, T01, T10, R, T):
 
     Args:
         sample: Sample object
-        R01: R for slide assuming 0=air and 1=slab
-        R10: R for slide assuming 0=air and 1=slab
-        T10: T for slide assuming 0=air and 1=slab
-        T01: T for slide assuming 0=air and 1=slab
+        R01: reflection array for slide, light from air to slab
+        R10: reflection array for slide, light from slab to air
+        T01: transmission array for slide, light from air to slab
+        T10: transmission array for slide, light from slab to air
         R: R12=R21 for homogeneous slab
         T: T12=T21 for homogeneous slab
 
     Returns:
-        T30, T03: R, T for all 3 with top = bottom boundary
+        R30, T03: matrices for all three layers with identical slides
     """
     n = sample.quad_pts
     X = np.identity(n) - R10 * R

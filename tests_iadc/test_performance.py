@@ -2,7 +2,7 @@
 # pylint: disable=too-many-locals
 # pylint: disable=consider-using-f-string
 
-"""Compare speed of pure python implementation with c-library."""
+"""Compare speed of pure Python implementation with c-library."""
 
 import time
 import unittest
@@ -19,8 +19,8 @@ class speed(unittest.TestCase):
         """First Speed Test."""
         n_slab = 1.5  # slab with boundary reflection
         n_slide = 1.0  # no glass slides above and below the sample
-        b = 1  # this is pretty much infinite
-        g = 0.9  # isotropic scattering is fine
+        b = 1  # relatively thin sample
+        g = 0.9  # mostly forward scattering
         a = np.linspace(0, 1, 50)  # albedo varies between 0 and 1
 
         start_time = time.perf_counter()
@@ -58,7 +58,7 @@ class speed(unittest.TestCase):
         n_slide = 1.5  # glass slides above and below the sample
         g = 0.0  # isotropic scattering is fine
         a = 0.9  # scattering is 9X absorption
-        b = np.linspace(0, 10, 4000)  # opstart_timeal thickness
+        b = np.linspace(0, 10, 4000)  # optical thickness
 
         start_time = time.perf_counter()
         _, _, _, _ = iadc.rt(n_slab, n_slide, a, b, g)
@@ -76,7 +76,7 @@ class speed(unittest.TestCase):
         n_slab = 1.0  # ignore boundary reflection
         n_slide = 1.0  # no glass slides above and below the sample
         g = 0.0  # isotropic scattering is fine
-        a = np.linspace(0.01, 0.99, N)  # avoid extremes because
+        a = np.linspace(0.01, 0.99, N)  # avoid the extremes
         bmin = np.empty(N)
         b = 100000
 
@@ -113,7 +113,7 @@ class speed(unittest.TestCase):
         """Fifth Speed Test."""
         n_slab = 1.0  # ignore boundaries
         n_slide = 1.0  # no glass slides above and below the sample
-        b = 1000  # relatively thin sample
+        b = 1000  # this is pretty much infinite
         ap = np.linspace(0, 1, 800)  # albedo varies between 0 and 1
         g = [0, 0.5, 0.95]
         ur1 = np.empty_like(g, dtype=list)

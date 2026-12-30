@@ -12,7 +12,7 @@ import iadpython
 
 
 class LayeredSample(unittest.TestCase):
-    """Layered Sample calculations."""
+    """Layered sample calculations."""
 
     def test_00_layers(self):
         """Two identical non-scattering layers without boundaries."""
@@ -105,7 +105,7 @@ class LayeredSample(unittest.TestCase):
         np.testing.assert_allclose(T, tt, atol=1e-4)
 
     def test_04_layers(self):
-        """Three identical layers without boundaries."""
+        """Three layers with the same properties without boundaries."""
         s = iadpython.Sample(quad_pts=16)
         s.a = np.array([0.5, 0.5, 0.5])
         s.b = np.array([0.5, 0.2, 0.3])
@@ -121,7 +121,7 @@ class LayeredSample(unittest.TestCase):
         np.testing.assert_allclose(T, tt, atol=1e-5)
 
     def test_05_layers(self):
-        """Three identical layers with boundaries."""
+        """Three layers with the same properties with boundaries."""
         s = iadpython.Sample(n=1.4, n_above=1.5, n_below=1.5, quad_pts=16)
         s.a = np.array([0.5, 0.5, 0.5])
         s.b = np.array([0.5, 0.2, 0.3])

@@ -1,22 +1,22 @@
 r"""Module for calculating the redistribution function.
 
-The single scattering phase function ..math:`p(\nu)` for a tissue determines the
-amount of light scattered at an angle nu=cos(theta) from the direction of
-incidence.  The subtended angle nu is the dot product incident and exiting
-of the unit vectors.
+The single-scattering phase function :math:`p(\nu)` for a tissue determines the
+amount of light scattered at an angle whose cosine is :math:`\nu=\cos\theta` from
+the direction of incidence.  This cosine is the dot product of the unit vectors for
+the incident and exiting directions.
 
-The redistribution function ..math:`h[i,j]` determines the fraction of light
-scattered from an incidence cone with angle `\nu_i` into a cone with angle
-..math:`\nu_j`.  The redistribution function is calculated by averaging the phase
-function over all possible azimuthal angles for fixed angles ..math:`\nu_i` and
-..math:`nu_j`,
+The redistribution function :math:`h_{ij}` determines the fraction of light
+scattered from an incidence cone with angle :math:`\nu_i` into a cone with angle
+:math:`\nu_j`.  The redistribution function is calculated by averaging the phase
+function over all possible azimuthal angles for fixed angles :math:`\nu_i` and
+:math:`\nu_j`.
 
-Note that the angles ..math:`\nu_i` and ..math:`\nu_j` may also be negative (light
-travelling in the opposite direction).
+Note that the angles :math:`\nu_i` and :math:`\nu_j` may also be negative (light
+traveling in the opposite direction).
 
-When the cosine of the angle of incidence or exitance is unity (..math:`\nu_i=1` or
-..math:`\nu_j=1`), then the redistribution function is equivalent to the phase
-function ..math:`p(\nu_j)`.
+When the cosine of the angle of incidence or exitance is unity (:math:`\nu_i=1` or
+:math:`\nu_j=1`), the redistribution function is equivalent to the phase
+function :math:`p(\nu_j)` or :math:`p(\nu_i)`.
 """
 
 import scipy.special
@@ -33,13 +33,13 @@ def hg_legendre(sample):
     """Calculate the HG redistribution matrix using Legendre polynomials.
 
     This is a straightforward implementation of Wiscombe's delta-M
-    method for calculating the redistribution function for a Henyey-
-    Greenstein phase function.
+    method for calculating the redistribution function for a
+    Henyey-Greenstein phase function.
 
     Reference:
-        Wiscombe, "The Delta-M Method : Rapid Yet Accurate Radiative Flux
+        Wiscombe, "The Delta-M Method: Rapid Yet Accurate Radiative Flux
         Calculations for Strongly Asymmetric Phase Functions,"
-        J. Atmos. Sci., 34, 1978.
+        J. Atmos. Sci., 34, 1408-1422, 1977.
     """
     if sample.nu is None:
         sample.update_quadrature()
@@ -52,8 +52,8 @@ def hg_legendre(sample):
         h = np.ones([n, n])
         return h, h
 
-    # At g=1 the HG + delta-M expression has a removable singularity and
-    # scattering weight goes to zero. Return a finite placeholder matrix.
+    # At g=1 the HG + delta-M expression has a removable singularity, and the
+    # scattering weight goes to zero.  Return a finite placeholder matrix.
     if np.isclose(g, 1):
         h = np.ones([n, n])
         return h, h
@@ -69,14 +69,14 @@ def hg_legendre(sample):
 
 
 def hg_elliptic(sample):
-    """Calculate redistribution function using elliptic integrals.
+    """Calculate the redistribution function using elliptic integrals.
 
-    This is the result of a direct integration of the Henyey-
-    Greenstein phase function.
+    This is the result of a direct integration of the
+    Henyey-Greenstein phase function.
 
     It is not terribly useful because we cannot use the
-    delta-M method to more accurate model highly anisotropic
-    phase functions.
+    delta-M method to model highly anisotropic
+    phase functions more accurately.
     """
     if sample.nu is None:
         sample.update_quadrature()

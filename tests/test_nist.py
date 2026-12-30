@@ -6,7 +6,7 @@ import iadpython
 
 
 class TestNIST(unittest.TestCase):
-    """NIST Reflectance data."""
+    """NIST reflectance data."""
 
     def test_01_subj_refl(self):
         """Verify that subject 1 is read correctly."""
@@ -54,7 +54,7 @@ class TestNIST(unittest.TestCase):
         np.testing.assert_allclose([rave[-1]], [0.0431], atol=1e-5)
 
     def test_01_subj_ave_refl(self):
-        """Verify that average reflectance of subject 1 read correctly."""
+        """Verify that average reflectance of subject 1 is read correctly."""
         subject_number = 1
         λ, rave = iadpython.nist.subject_average_reflectance(subject_number)
         np.testing.assert_allclose([λ[0]], [250.0], atol=1e-5)
@@ -63,7 +63,7 @@ class TestNIST(unittest.TestCase):
         np.testing.assert_allclose([rave[-1]], [0.0325], atol=1e-5)
 
     def test_02_subj_ave_refl(self):
-        """Verify that average reflectance of subject 100 read correctly."""
+        """Verify that average reflectance of subject 100 is read correctly."""
         subject_number = 100
         λ, rave = iadpython.nist.subject_average_reflectance(subject_number)
         np.testing.assert_allclose([λ[0]], [250.0], atol=1e-5)
@@ -72,7 +72,7 @@ class TestNIST(unittest.TestCase):
         np.testing.assert_allclose([rave[-1]], [0.0414], atol=1e-5)
 
     def test_03_subj_ave_refl(self):
-        """Verify that average reflectance of subject 100 read correctly."""
+        """Verify that average reflectance of subject 5 is read correctly."""
         subject_number = 5
         λ, rave = iadpython.nist.subject_average_reflectance(subject_number)
         np.testing.assert_allclose([λ[0]], [250.0], atol=1e-5)
@@ -81,13 +81,13 @@ class TestNIST(unittest.TestCase):
         np.testing.assert_allclose([rave[-1]], [0.0431], atol=1e-5)
 
     def test_01_all_ave_refl(self):
-        """Verify that all average spectra read correctly."""
+        """Verify that all average spectra are read correctly."""
         λ, _R = iadpython.nist.all_average_reflectances()
         np.testing.assert_allclose([λ[0]], [250.0], atol=1e-5)
         np.testing.assert_allclose([λ[-1]], [2500.0], atol=1e-5)
 
     def test_02_all_ave_refl(self):
-        """Verify entries for all average spectra read correctly."""
+        """Verify entries for all average spectra are read correctly."""
         _lambda, R = iadpython.nist.all_average_reflectances()
         # subj 1 reflectances
         np.testing.assert_allclose([R[0, 0]], [0.0573], atol=1e-5)

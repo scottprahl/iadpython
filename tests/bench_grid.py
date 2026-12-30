@@ -29,9 +29,8 @@ find_bg
   AGrid(fine, tol=0.01, max_depth=8) achieves 59 opt evals with only ~833 pts.
   AGrid(fine) reduces optimizer iterations by ~33% vs Grid(N=21) for find_bg.
 
-IMPLEMENTED RULE (Option B from GRID_PLAN.md)
-  find_bg  -> AGrid(tol=0.01, max_depth=8, min_depth=3)
-  find_ab/find_ag -> Grid(N=21)
+CURRENT RULE
+  Every search uses AGrid(tol=0.05, max_depth=4, min_depth=2).
   Override with exp.use_adaptive_grid = True/False.
 """
 

@@ -255,7 +255,7 @@ class PublishedSphereEquationsTest(unittest.TestCase):
             r_d, t_d, leaving = curved_sample(double.r_sphere.sample.a, r, t)
             r_cd, t_cd = leaving(r_beam, t_beam)
 
-            # his open transmission port does not matter to the unscattered light that hits the wall
+            # the open transmission port in these equations does not matter to the unscattered light that hits the wall
             args = (r_beam, r, t_beam, t, None, r_u, 0, 0)
             expected = pickering_two_spheres(double.r_sphere, double.t_sphere, (r_u, r_cd, 0, t_cd), r_d, t_d)
             actual = double.two_sphere_r(*args), double.two_sphere_t(*args)
@@ -271,7 +271,7 @@ class PublishedSphereEquationsTest(unittest.TestCase):
     def test_pickering_with_baffles(self):
         """Pickering Table 4, two spheres with baffles, tiny detectors, and no unscattered light.
 
-        His equation loses the light that a baffle keeps from the detector, so the detector
+        That equation loses the light that a baffle keeps from the detector, so the detector
         must be small.  The terms with unscattered light also count light that comes back
         through the sample as if the detector could see it, and are not used here.
         """

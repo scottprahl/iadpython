@@ -1,6 +1,6 @@
 """Module for obtaining quadrature points and weights.
 
-Three types of gaussian quadrature are supported: normal Gaussian,
+Three types of Gaussian quadrature are supported: normal Gaussian,
 Radau quadrature, and Lobatto quadrature.  The first method does not
 include either endpoint of integration, Radau quadrature includes one
 endpoint of the integration range, and Lobatto quadrature includes both
@@ -8,24 +8,23 @@ endpoints.
 
 Example::
 
-    >>> import iad.quadrature
+    >>> import iadpython as iad
 
-    >>> n=8
+    >>> n = 8
     >>> x, w = iad.quadrature.gauss(n)
     >>> print(" i        x         weight")
-    >>> for i,x in enumerate(xi):
+    >>> for i in range(n):
     >>>     print("%2d   %+.12f %+.12f" % (i, x[i], w[i]))
 
     >>> x, w = iad.quadrature.radau(n)
     >>> print(" i        x         weight")
-    >>> for i,x in enumerate(xi):
+    >>> for i in range(n):
     >>>     print("%2d   %+.12f %+.12f" % (i, x[i], w[i]))
 
     >>> x, w = iad.quadrature.lobatto(n)
     >>> print(" i        x         weight")
-    >>> for i,x in enumerate(xi):
+    >>> for i in range(n):
     >>>     print("%2d   %+.12f %+.12f" % (i, x[i], w[i]))
-
 """
 
 import functools
@@ -56,7 +55,7 @@ def _dlegendre(m, x):
 
 
 def _gauss_func(n, x):
-    """Zeroes of this function are the Gaussian quadrature points."""
+    """Zeros of this function are the Gaussian quadrature points."""
     return scipy.special.eval_legendre(n, x)
 
 
@@ -81,12 +80,13 @@ def gauss(n, a=-1, b=1):
     The result should be exact when integrating any polynomial
     of degree 2n-1 or less.
 
-    If -a=b, then abscissas will be symmetric about the origin
+    If -a=b, then abscissas will be symmetric about the origin.
 
     Args:
         n: number of quadrature points
         a: lower limit of integral
         b: upper limit of integral
+
     Returns:
         x: array of abscissas of length n
         w: array of weights of length n
@@ -106,7 +106,7 @@ def radau(n, a=-1, b=1):
 
     The definite integral ranges from a to b.  The default
     interval is -1 to 1.  The quadrature approximation is
-    just the sum of :math:`w_i f(x_i)`.  The upper endpoint b is include
+    just the sum of :math:`w_i f(x_i)`.  The upper endpoint b is included
     in the list of quadrature abscissas.
 
     The result should be exact when integrating any polynomial
@@ -116,6 +116,7 @@ def radau(n, a=-1, b=1):
         n: number of quadrature points
         a: lower limit of integral
         b: upper limit of integral
+
     Returns:
         x: array of abscissas of length n
         w: array of weights of length n
@@ -148,18 +149,19 @@ def lobatto(n, a=-1, b=1):
 
     The definite integral ranges from a to b.  The default
     interval is -1 to 1.  The quadrature approximation is
-    just the sum of w_i f(x_i).  Both endpoints a and b are include
+    just the sum of w_i f(x_i).  Both endpoints a and b are included
     in the list of quadrature abscissas.
 
     The result should be exact when integrating any polynomial
     of degree 2n-3 or less.
 
-    If -a=b, then abscissas will be symmetric about the origin
+    If -a=b, then abscissas will be symmetric about the origin.
 
     Args:
         n: number of quadrature points
         a: lower limit of integral
         b: upper limit of integral
+
     Returns:
         x: array of abscissas of length n
         w: array of weights of length n

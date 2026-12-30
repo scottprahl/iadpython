@@ -1,4 +1,4 @@
-"""Tests for the command line wrapper."""
+"""Tests for the command-line wrapper."""
 
 import io
 import shutil
@@ -67,20 +67,20 @@ class TestCommandLineArgs(unittest.TestCase):
     """Tests for validator functions."""
 
     def test_validator_01_valid(self):
-        """Valid test that 01."""
+        """A number between 0 and 1 is accepted."""
         self.assertEqual(iadcommand.validator_01("0.5"), 0.5)
 
     def test_validator_01_invalid(self):
-        """Invalid test for 11."""
+        """A number that is not between 0 and 1 is rejected."""
         with self.assertRaises(argparse.ArgumentTypeError):
             iadcommand.validator_01("-1")
 
     def test_validator_11_valid(self):
-        """Valid test that 11."""
+        """A number between -1 and 1 is accepted."""
         self.assertEqual(iadcommand.validator_11("-0.5"), -0.5)
 
     def test_validator_11_invalid(self):
-        """Invalid test for 11."""
+        """A number that is not between -1 and 1 is rejected."""
         with self.assertRaises(argparse.ArgumentTypeError):
             iadcommand.validator_11("2")
 
@@ -91,11 +91,11 @@ class TestCommandLineArgs(unittest.TestCase):
         self.assertIn("between -1 and 1", str(cm.exception))
 
     def test_validator_positive_valid(self):
-        """Valid test for positive."""
+        """A positive number is accepted."""
         self.assertEqual(iadcommand.validator_positive("10"), 10.0)
 
     def test_validator_positive_invalid(self):
-        """Invalid test for positive."""
+        """A negative number is rejected."""
         with self.assertRaises(argparse.ArgumentTypeError):
             iadcommand.validator_positive("-5")
 
@@ -1096,35 +1096,35 @@ class TestIadCommandForward(unittest.TestCase):
                 iadcommand.main()
 
     def test_invalid_optical_thickness(self):
-        """Test example with invalid argument values."""
+        """Test with invalid optical thickness value."""
         test_args = ["iadcommand.py", "-z", "-a", "0.5", "-b", "-1"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit):  # Expecting the program to exit
                 iadcommand.main()
 
     def test_forward_calculation_missing_albedo(self):
-        """Test example when albedo is not provided."""
+        """Test when albedo is not provided."""
         test_args = ["iadcommand.py", "-z", "-b", "1", "-g", "0.9"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit):  # Expecting the program to exit
                 iadcommand.main()
 
     def test_invalid_scattering(self):
-        """Test example with invalid argument values."""
+        """Test with invalid scattering coefficient value."""
         test_args = ["iadcommand.py", "-z", "--mus", "-0.5"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit):  # Expecting the program to exit
                 iadcommand.main()
 
     def test_invalid_absorption(self):
-        """Test example with invalid argument values."""
+        """Test with invalid absorption coefficient value."""
         test_args = ["iadcommand.py", "-z", "--mua", "-0.5"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit):  # Expecting the program to exit
                 iadcommand.main()
 
     def test_invalid_anisotropy(self):
-        """Test example with invalid argument values."""
+        """Test with invalid anisotropy value."""
         test_args = ["iadcommand.py", "-z", "-g", "1.1"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit):  # Expecting the program to exit
@@ -1159,21 +1159,21 @@ class TestIadSingle(unittest.TestCase):
                 iadcommand.main()
 
     def test_inverse_reflection(self):
-        """Test with invalid albedo value."""
+        """Test with only a reflection measurement."""
         test_args = ["iadcommand.py", "-r", "0.5"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit):
                 iadcommand.main()
 
     def test_inverse_transmission(self):
-        """Test with invalid albedo value."""
+        """Test with only a transmission measurement."""
         test_args = ["iadcommand.py", "-t", "0.5"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit):
                 iadcommand.main()
 
     def test_inverse_unscattered(self):
-        """Test with invalid albedo value."""
+        """Test with only an unscattered transmission measurement."""
         test_args = ["iadcommand.py", "-u", "0.5"]
         with patch("sys.argv", test_args):
             with self.assertRaises(SystemExit):

@@ -54,7 +54,7 @@ def test_total_reflection_by_a_slide():
 
 
 def test_light_along_the_surface():
-    """Light travelling along a layer never gets through it."""
+    """Light traveling along a layer never gets through it."""
     r, t = fresnel.specular_rt(1, 1.4, 1, 0.5, 0.0)
     assert (r, t) == (1, 0)
     # beyond the critical angle light would bounce forever in a clear layer
@@ -120,6 +120,6 @@ def test_no_thickness():
 
 
 def test_gaussian_quadrature_points():
-    """They are the zeroes of the Legendre polynomial."""
+    """They are the zeros of the Legendre polynomial."""
     x, _ = quadrature.gauss(6)
     assert quadrature._gauss_func(6, x) == pytest.approx(np.zeros(6), abs=1e-12)  # pylint: disable=protected-access

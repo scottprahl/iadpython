@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command line for support for iadpython."""
+"""Command-line support for iadpython."""
 
 import re
 import copy
@@ -81,7 +81,7 @@ def print_error_legend():
 
 
 def what_char(err):
-    """Return appropriate character for analysis of current datapoint."""
+    """Return the appropriate character for the analysis of the current data point."""
     if err == InputError.NO_ERROR:
         return "*"
     if err == InputError.TOO_MANY_ITERATIONS:
@@ -114,7 +114,7 @@ def what_char(err):
 
 
 def print_dot(start_time, err, verbosity):
-    """Print a character for each datapoint during analysis."""
+    """Print a character for each data point during analysis."""
     global COUNTER  # pylint: disable=global-statement
     global ANY_ERROR  # pylint: disable=global-statement
     COUNTER += 1
@@ -136,7 +136,7 @@ def print_dot(start_time, err, verbosity):
 
 
 def validator_01(value):
-    """Is value between 0 and 1."""
+    """Convert text to a number and check that it is between 0 and 1."""
     try:
         fvalue = float(value)
     except ValueError as exc:
@@ -147,7 +147,7 @@ def validator_01(value):
 
 
 def validator_11(value):
-    """Is value between -1 and 1."""
+    """Convert text to a number and check that it is between -1 and 1."""
     try:
         fvalue = float(value)
     except ValueError as exc:
@@ -162,7 +162,7 @@ def validator_11(value):
 
 
 def validator_positive(value):
-    """Is value non-negative."""
+    """Convert text to a number and check that it is not negative."""
     try:
         fvalue = float(value)
     except ValueError as exc:
@@ -173,7 +173,7 @@ def validator_positive(value):
 
 
 def validator_mc_iterations(value):
-    """Is number of Monte Carlo iterations between 0 and 50."""
+    """Convert text to a number of Monte Carlo iterations and check that it is between 0 and 50."""
     try:
         ivalue = int(value)
     except ValueError as exc:
@@ -184,7 +184,7 @@ def validator_mc_iterations(value):
 
 
 def validator_search_code(value):
-    """Is search override a valid CWEB search code."""
+    """Convert text to a number and check that it is a valid CWEB search code."""
     try:
         ivalue = int(value)
     except ValueError as exc:
@@ -671,7 +671,7 @@ def _point_value(value, index=None):
 
 
 def add_sample_constraints(exp, args):
-    """Command-line constraints on sample."""
+    """Apply command-line constraints to the sample."""
     if args.thickness is not None:
         exp.sample.d = args.thickness
 
@@ -721,7 +721,7 @@ def add_sample_constraints(exp, args):
 
 
 def add_experiment_constraints(exp, args):
-    """Command-line constraints on experiment."""
+    """Apply command-line constraints to the experiment."""
 
     def cli_sphere_to_object(values, refl):
         """Convert `-1`/`-2` CLI sphere values to a Sphere object."""
@@ -818,7 +818,7 @@ def add_experiment_constraints(exp, args):
 
 
 def add_analysis_constraints(exp, args):
-    """Add command line constraints on analysis."""
+    """Apply command-line constraints to the analysis."""
     # constraints on analysis
     if args.albedo is not None:
         exp.default_a = args.albedo
@@ -1136,9 +1136,9 @@ def _print_search_description(exp):
 def _version_string():
     """Return version string for the file header.
 
-    During development (version contains 'dev'), append the current date/time
-    so successive runs can be distinguished.  For release versions use the
-    plain version number, matching the iad/iad convention from version.pl.
+    During development (version contains 'dev'), append the current date and time
+    so that successive runs can be distinguished.  For release versions, use the
+    plain version number, as `iad` does.
     """
     ver = iadpython.__version__
     if "dev" in ver:
@@ -1270,7 +1270,7 @@ def _ports_are_bad(exp):
         return True
     if beam > entrance * (1 + 1e-9):
         return True
-    # if the exit port holds the standard then there is only a warning
+    # if the exit port holds the standard, then there is only a warning
     if exp.fraction_of_tc_in_mt == 0 and 0 < leave * (1 + 1e-9) < beam:
         return True
     if exp.beam_hits_port_wall():
@@ -1605,7 +1605,7 @@ def print_result_row(exp, line=0, debug_lost_light=False, err=None):
 def _warn_exit_port(exp, forward=False):
     """Warn if the exit port does not suit the unscattered light.
 
-    If the light is lost (`-C 0`) then all of it must fit through an open port.  If it is
+    If the light is lost (`-C 0`), then all of it must fit through an open port.  If it is
     collected, then the standard in the port is assumed to reflect the entire beam.
 
     Args:
@@ -1703,7 +1703,7 @@ def _warn_extra(exp):
 
 def invert_file(exp, args):
     """Process an entire .rxt file."""
-    # determine output file name
+    # determine the output file name
     if args.out_fname is None:
         filename = _input_filenames(args)[0]
         if Path(filename).suffix == ".rxt":
@@ -1779,7 +1779,7 @@ def main():
             print_version(args.V)
             sys.exit(0)
 
-        # If there is a file then read it, otherwise create a blank experiment
+        # If there is a file, then read it, otherwise create a blank experiment
         if filenames:
             resolved_filenames = []
             for filename in filenames:
@@ -1814,7 +1814,7 @@ def main():
                     file_args.command_line = command_line
                 exp = iadpython.read_rxt(filename)
 
-                # update the search to include the command line constraints
+                # update the search to include the command-line constraints
                 add_sample_constraints(exp, file_args)
                 add_experiment_constraints(exp, file_args)
                 add_analysis_constraints(exp, file_args)
@@ -1846,7 +1846,7 @@ def main():
 
         exp = iadpython.Experiment()
 
-        # update the search to include the command line constraints
+        # update the search to include the command-line constraints
         add_sample_constraints(exp, args)
         add_experiment_constraints(exp, args)
         add_analysis_constraints(exp, args)

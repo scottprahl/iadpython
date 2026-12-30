@@ -9,7 +9,7 @@ import iadpython as iad
 
 
 class Fresnel(unittest.TestCase):
-    """Starting layer calculations."""
+    """Angle and reflection calculations."""
 
     def test_01_snell(self):
         """Snell's law."""
@@ -122,7 +122,7 @@ class Fresnel(unittest.TestCase):
         np.testing.assert_allclose(r, rr, atol=1e-5)
 
     def test_05_fresnel_high_to_low(self):
-        """Fresnel reflection with mismatched boundaries total."""
+        """Fresnel reflection with mismatched boundaries and total internal reflection."""
         n_i = 1.5
         n_t = 1
         nu_i = 0.5
@@ -338,7 +338,7 @@ class AbsorbingGlass(unittest.TestCase):
     """Absorbing glass calculations."""
 
     def test_absorbing_glass_01(self):
-        """No boundries."""
+        """No boundaries."""
         n_i = 1.0
         n_g = 1.0
         n_t = 1.0
@@ -350,7 +350,7 @@ class AbsorbingGlass(unittest.TestCase):
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
     def test_absorbing_glass_02(self):
-        """No glass, but sample."""
+        """Glass with the same index as the air."""
         n_i = 1.0
         n_g = 1.0
         n_t = 1.5
@@ -364,7 +364,7 @@ class AbsorbingGlass(unittest.TestCase):
         np.testing.assert_allclose(t[-1], 0.96, atol=1e-5)
 
     def test_absorbing_glass_03(self):
-        """No glass, but sample."""
+        """Glass with the same index as the sample."""
         n_i = 1.0
         n_g = 1.5
         n_t = 1.5
@@ -438,7 +438,7 @@ class Specular(unittest.TestCase):
     """Tests for unscattered light."""
 
     def test_01_specular(self):
-        """Matched boundaries no absorption."""
+        """Matched boundaries, no absorption."""
         n_top = 1.0
         n_slab = 1.0
         n_bot = 1.0
@@ -451,7 +451,7 @@ class Specular(unittest.TestCase):
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
     def test_02_specular(self):
-        """Mismatched boundaries some absorption in slab."""
+        """Mismatched boundaries, some absorption in slab."""
         n_top = 1.0
         n_slab = 1.5
         n_bot = 1.0
@@ -464,7 +464,7 @@ class Specular(unittest.TestCase):
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
     def test_03_specular(self):
-        """Mismatched boundaries some absorption in slab."""
+        """Slides with the same index as the slab, some absorption in slab."""
         n_top = 1.5
         n_slab = 1.5
         n_bot = 1.5
@@ -477,7 +477,7 @@ class Specular(unittest.TestCase):
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
     def test_04_specular(self):
-        """Mismatched boundaries no transmission."""
+        """Mismatched boundaries, no transmission."""
         n_top = 1.5
         n_slab = 1.5
         n_bot = 1.5
@@ -490,7 +490,7 @@ class Specular(unittest.TestCase):
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
     def test_05_specular(self):
-        """Mismatched boundaries no transmission but flipped."""
+        """Mismatched boundaries, no transmission, but flipped."""
         n_top = 1.5
         n_slab = 1.5
         n_bot = 1.5
@@ -517,7 +517,7 @@ class Specular(unittest.TestCase):
         np.testing.assert_allclose(t, tt, atol=1e-5)
 
     def test_07_specular(self):
-        """No slide on bottom and no transmission and flipped."""
+        """No slide on bottom and no transmission, but flipped."""
         n_top = 1.5
         n_slab = 1.4
         n_bot = 1.4

@@ -6,10 +6,10 @@
 For each .rxt test file, runs both the C `iad` binary (with ``-M 5``) and the
 Python ``Experiment.invert_rt()`` (with ``mc_lost_path`` and
 ``max_mc_iterations=5``) on the same inputs, then asserts that the recovered
-optical properties agree within the tolerances from PLAN.md §5.2:
+optical properties agree within these tolerances:
 
-  - albedo ``a``:              1 % relative
-  - optical thickness ``b``:   1 % relative
+  - albedo ``a``:              2 % relative
+  - optical thickness ``b``:   2 % relative
   - anisotropy ``g``:          0.05 absolute
 
 The C binary outputs ``(mu_a, mu_s', g)``; these are converted to ``(a, b, g)``
@@ -47,7 +47,7 @@ MC_LOST_BINARY = iad_repository() / "mc_lost"
 DATA_DIR = REPO_ROOT / "tests" / "data"
 
 # ---------------------------------------------------------------------------
-# Tolerances (PLAN.md §5.2, relaxed slightly from the 1 % target to account
+# Tolerances (relaxed slightly from a target of 1 % to account
 # for MC stochastic noise — both programs use independent random seeds)
 # ---------------------------------------------------------------------------
 

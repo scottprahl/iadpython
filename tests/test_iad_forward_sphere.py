@@ -1,9 +1,9 @@
 """Forward calculation (-z) parity and sphere-sensitivity tests.
 
-These tests exercise the iadp and iad/iad forward-calculation path with
+These tests exercise the iadp and iad forward-calculation path with
 single-sphere parameters supplied on the command line.  They verify:
 
-* iadp `-z` and iad/iad `-z` produce the same human-readable layout for
+* iadp `-z` and iad `-z` produce the same human-readable layout for
   forward calculations (line-by-line "Intrinsic Properties", "Derived
   quantities", "Sphere properties", and "Calculated quantities" blocks).
 * `M_R (sphere)` shifts when sphere parameters change (diameter, sample
@@ -133,7 +133,7 @@ class IadpForwardSphereTest(unittest.TestCase):
 
 
 class IadCwebForwardSphereTest(unittest.TestCase):
-    """Exercise iad/iad -z with single-sphere parameters."""
+    """Exercise iad -z with single-sphere parameters."""
 
     @classmethod
     def setUpClass(cls):
@@ -158,7 +158,7 @@ class IadCwebForwardSphereTest(unittest.TestCase):
 
 
 class ForwardSphereParityTest(unittest.TestCase):
-    """Compare iadp -z and iad/iad -z layouts for single-sphere forward calc."""
+    """Compare iadp -z and iad -z layouts for single-sphere forward calc."""
 
     @classmethod
     def setUpClass(cls):

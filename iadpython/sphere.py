@@ -11,7 +11,7 @@ The Sphere class models the geometrical and optical properties of an
 integrating sphere, enabling the calculation of various parameters such as
 the areas of spherical caps given port diameters, relative port areas,
 and the gain caused by reflections within the sphere. It supports different
-measurements scenarios by adjusting port diameters, detector reflectivity,
+measurement scenarios by adjusting port diameters, detector reflectivity,
 wall reflectivity, and using a reflectance standard.
 
 Attributes:
@@ -24,11 +24,11 @@ Attributes:
     r_std (float): Reflectivity of the standard used for calibration.
 
 Methods:
-    gain: sphere gain relative to isotropic diffuse source in center of black sphere
+    gain: sphere gain relative to an isotropic diffuse source in the center of a black sphere
 
 Example usage:
     >>> import iadpython
-    >>> s = iadpython.Sphere(250,20)
+    >>> s = iadpython.Sphere(250, 20)
     >>> print(s)
 
     >>> s = iadpython.Sphere(200, 20, d_third=10, d_detector=10, r_detector=0.8, r_wall=0.99, r_std=0.99)
@@ -56,22 +56,22 @@ class PortType(Enum):
 class Sphere:
     """Container class for a three-port integrating sphere.
 
-    For a reflection measurement, the third port is the diameter of through
-    which the light enters to hit the sample.  For a transmission measurement
-    this is the port that might allow unscattered transmission to leave. In
-    either case, the reflectance from this port is assumed to be zero.
+    For a reflection measurement, the third port is the one through
+    which light enters to hit the sample.  For a transmission measurement,
+    this is the port that might allow unscattered transmission to leave.  It
+    reflects nothing unless `r_third` is given.
 
-    By default, the sample port is on top (z=-R), the third port is on the bottom (z=R)
-    and the detector is on the side (x=R)
+    By default, the sample port is at z=-R, the third port is across from it at z=R,
+    and the detector is on the side at x=R.
 
     Attributes:
         - d: diameter of integrating sphere [mm]
         - r_wall: reflectivity of the wall
-        - a_wall: fraction of the sphere that is walls (relative
+        - a_wall: fraction of the sphere that is wall
         - r_std: reflectivity of the standard used with the sphere
         - sample: port object representing sample port
-        - third: port object for empty port in reflection sphere
-                or the standard port in transmission sphere
+        - third: port object for the entrance port in the reflection sphere
+          or the port for unscattered light in the transmission sphere
         - detector: port object representing detector port
         - x: x-coordinate of photon on wall
         - y: y-coordinate of photon on wall
@@ -153,19 +153,19 @@ class Sphere:
 
     def gain(self, sample_uru=None, third_uru=None):
         """
-        Determine gain on detector due to multiple bounces in the sphere.
+        Determine the gain on detector due to multiple bounces in the sphere.
 
         If UX1 is the power passing through the sample UT1 or the power reflected by the
-        sample UR1, then power falling on the detector port will be
+        sample UR1, then the power falling on the detector port will be
 
         P_detector = a_detector * gain * first_bounce * UX1 * P_0
 
         where P_0 is the incident light and first_bounce depends on the baffle.  The
-        power detected will be reduced by the reflectivity of the detector
+        power detected will be reduced by the reflectivity of the detector,
 
         P_detected = (1-r_detector) * P_detector
 
-        Without a baffle, light from the flat sample can reach the detector directly but
+        Without a baffle, light from the flat sample can reach the detector directly, but
         it cannot return directly to the sample.  The same is true for the detector.
         """
         if sample_uru is None:
@@ -242,7 +242,7 @@ class Sphere:
 
         Unscattered light crosses the sphere and is reflected by whatever is in the third
         port.  A port with no area is part of the wall.  Otherwise it holds the standard
-        for the 100% measurement.  If f_u=0 then it is open when the sample is measured.
+        for the 100% measurement.  If f_u=0, then it is open when the sample is measured.
 
         Args:
             f_u: the fraction of unscattered transmission collected
@@ -435,7 +435,7 @@ class Sphere:
 
     @d.setter
     def d(self, value):
-        """When size is changed ratios become invalid."""
+        """When the size is changed, ratios become invalid."""
         assert self.sample.d <= value, "sphere must be bigger than sample port"
         assert self.third.d <= value, "sphere must be bigger than third port"
         assert self.detector.d <= value, "sphere must be bigger than detector port"
@@ -448,13 +448,13 @@ class Sphere:
 
     @property
     def a_wall(self):
-        """Getter property for detector port diameter."""
+        """Getter property for relative wall area."""
         return self._a_wall
 
     @a_wall.setter
     def a_wall(self, value):
         """Change the relative wall area: a bit crazy."""
-        assert 0 <= value <= 1, "relative wall are must be between 0 and 1"
+        assert 0 <= value <= 1, "relative wall area must be between 0 and 1"
         # Find the diameter of a spherical cap assuming all non-wall
         # port area is assigned to a single sample port
         self.sample.d = 2 * self._d * np.sqrt(value - value**2)
@@ -516,7 +516,7 @@ class Sphere:
         Generate a point uniformly distributed on the surface of a sphere.
 
         Using Gaussian distribution for all three coordinates ensures a
-        uniform distribution on the surface of the sphere. See
+        uniform distribution on the surface of the sphere.  See
 
         https://math.stackexchange.com/questions/1585975
 
@@ -607,7 +607,7 @@ class Sphere:
         return detected, transmitted, bounces
 
     def do_N_photons_raw_array(self, N, num_trials=10, double=False):
-        """Do a Monte Carlo simulation with N photons."""
+        """Return the light detected and the number of bounces per photon for each trial."""
         random.seed(time.time())  # Use current time as seed
 
         total_detected = np.zeros(num_trials)
@@ -626,7 +626,7 @@ class Sphere:
         return detected, bounces
 
     def do_N_photons_gain_array(self, N, num_trials=10, double=False):
-        """Do a Monte Carlo simulation with N photons."""
+        """Return the gain and the number of bounces per photon for each trial."""
         detected, bounces = self.do_N_photons_raw_array(N, num_trials, double)
 
         # convert from detected to gain
@@ -637,7 +637,7 @@ class Sphere:
         return gains, bounces
 
     def do_N_photons_gain(self, N, double=False):
-        """Do a Monte Carlo simulation with N photons."""
+        """Return the average gain and its standard error for N photons."""
         num_trials = 20
         gains, _ = self.do_N_photons_gain_array(N, num_trials, double)
 

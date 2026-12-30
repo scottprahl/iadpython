@@ -1,6 +1,6 @@
 # pylint: disable=protected-access
 
-"""Tests for sphere object."""
+"""Tests for the double-sphere object."""
 
 import random
 import itertools
@@ -14,7 +14,7 @@ class TestDoubleSphere(unittest.TestCase):
     """Simple Double Sphere Tests."""
 
     def setUp(self):
-        """Setup for all these tests."""
+        """Set up all these tests."""
         random.seed(0)
         r_sphere = iadpython.Sphere(100, 30, d_detector=10, r_wall=1)
         t_sphere = iadpython.Sphere(100, 30, d_detector=10, r_wall=1)
@@ -73,7 +73,7 @@ class TestDoubleSphere(unittest.TestCase):
         self.assertAlmostEqual(r + t, 1, places=5)  # nothing else absorbs light
 
     def test_mirror_sample(self):
-        """Light passes unhindered between spheres."""
+        """A mirror keeps all the light in the reflection sphere."""
         self.double.ur1 = 1
         self.double.ut1 = 0
         self.double.uru = self.double.ur1
@@ -90,7 +90,7 @@ class TestDoubleSphere(unittest.TestCase):
         self.assertAlmostEqual(t_total / N, 0.0, places=5)
 
     def test_mirror_sample_N(self):
-        """Light passes unhindered between spheres."""
+        """A mirror keeps all the light in the reflection sphere."""
         self.double.ur1 = 1
         self.double.ut1 = 0
         self.double.uru = self.double.ur1
@@ -164,7 +164,7 @@ class TestDoubleSphere(unittest.TestCase):
                 self.assertAlmostEqual(m_t, t_calc, delta=4 * t_err)
 
     def test_black_reflection_sphere_matches_one_sphere(self):
-        """If nothing returns from the reflection sphere then `M_T` is the same as for one sphere."""
+        """If nothing returns from the reflection sphere, then `M_T` is the same as for one sphere."""
         for baffle, d_third, f_tu in itertools.product((True, False), (0, 12), (0, 0.5, 1)):
             with self.subTest(baffle=baffle, d_third=d_third, f_tu=f_tu):
                 r_sphere = iadpython.Sphere(100, 25, d_third=10, d_detector=8, r_wall=0)

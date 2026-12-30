@@ -1,4 +1,4 @@
-"""Module for importing reflection spectra from NIST database.
+"""Module for importing reflection spectra from the NIST database.
 
 Example::
 
@@ -28,7 +28,9 @@ Example::
 
 Reference:
     <https://nvlpubs.nist.gov/nistpubs/jres/122/jres.122.026.pdf>
-    nist_db = 'https://doi.org/10.18434/M38597'
+
+Database:
+    <https://doi.org/10.18434/M38597>
 """
 
 from pathlib import Path
@@ -46,7 +48,7 @@ def get_subject_data(cols):
     Load and return data from a CSV file based on specified columns.
 
     This function reads data from a CSV file located in the 'data' directory relative
-    to the script's location and allows you to specify the columns to extract.
+    to the script's location, and allows you to specify the columns to extract.
 
     Args:
         cols: A tuple of column indices to extract from the CSV file.
@@ -55,9 +57,11 @@ def get_subject_data(cols):
         An array containing the requested data.
 
     Example:
-        To extract columns 1 and 2 from the CSV file, you can call the function like this:
+        To extract columns 1 and 2 from the CSV file, call the function like this:
+
+        >>> import iadpython as iad
         >>> cols_to_extract = (1, 2)
-        >>> data = get_subject_data(cols_to_extract)
+        >>> data = iad.nist.get_subject_data(cols_to_extract)
     """
     data_file_path = Path(__file__).parent / "data" / "M38597.csv"
     data = np.loadtxt(data_file_path, skiprows=8, usecols=cols, delimiter=",", encoding="latin1")

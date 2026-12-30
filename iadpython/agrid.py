@@ -3,8 +3,8 @@
 `AGrid` builds an adaptive 2D grid for the two-parameter search modes:
 `find_ab`, `find_ag`, and `find_bg`. Corner values are recursively sampled until
 the local variation in corrected measured-space values falls below a tolerance.
-Cells whose values span the measurements are always refined, as in `iad`,
-which typically requires fewer RT evaluations than a dense uniform grid.
+This typically requires fewer RT evaluations than a dense uniform grid.  Cells whose
+values span the measurements are always refined, as in `iad`.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from .grid import _grid_context_is_stale, _grid_stale_context, _nonlinear_a_coor
 # Mirrors CWEB iad_type.w: @d MAX_ABS_G 0.999999
 _MAX_ABS_G = 0.999999
 
-# Log-b limits mirror CWEB iad_calc.w Fill_AB_Grid / Fill_BG_Grid
+# Limits for the logarithm of b, as in CWEB iad_agrid.w
 _MIN_LOG_B = -8.0
 _MAX_LOG_B_AB = 8.0  # exp(+8)  ≈ 2981  (find_ab, find_ag)
 _MAX_LOG_B_BG = 10.0  # exp(+10) ≈ 22026 (find_bg)
@@ -42,7 +42,7 @@ class AGrid:
     # functions used by the dense Grid warm-start.
     _ranges = {
         "a": (0.0, 1.0),
-        "b": (_MIN_LOG_B, _MAX_LOG_B_AB),  # log-b; find_bg overrides upper limit in build()
+        "b": (_MIN_LOG_B, _MAX_LOG_B_AB),  # log-b; find_bg overrides the upper limit in build()
         "g": (0.0, 1.0),
     }
 
@@ -55,7 +55,7 @@ class AGrid:
         min_depth: int = 2,
         default: float | None = None,
     ):
-        """Initialize adaptive grid.
+        """Initialize the adaptive grid.
 
         Args:
             exp: Optional experiment. If provided with `search`, the grid is built.
@@ -85,7 +85,7 @@ class AGrid:
             self.calc(exp, default=default, search=search)
 
     def _set_mode(self, search: str) -> None:
-        """Set fixed and varying axes based on search mode."""
+        """Set the fixed and varying axes based on search mode."""
         try:
             self.fixed_axis, self.vary_axes = self._modes[search]
         except KeyError as exc:
@@ -93,7 +93,7 @@ class AGrid:
         self.search = search
 
     def _default_for_search(self) -> float:
-        """Return fixed-axis value for current search mode."""
+        """Return the fixed-axis value for the current search mode."""
         if self.exp is None:
             raise ValueError("AGrid.calc requires an experiment")
         if self.search == "find_ab":
@@ -105,7 +105,7 @@ class AGrid:
         raise ValueError(f"Unsupported search mode: {self.search!r}")
 
     def calc(self, exp, default: float | None = None, search: str | None = None):
-        """Build (or rebuild) adaptive grid for an experiment.
+        """Build (or rebuild) the adaptive grid for an experiment.
 
         Args:
             exp: Experiment instance used to evaluate RT.
@@ -151,7 +151,7 @@ class AGrid:
         return s
 
     def eval_f(self, a: float, b: float, g: float) -> None:
-        """Memoised evaluation that fills the cache if missing."""
+        """Memoized evaluation that fills the cache if missing."""
         if self.cache.get(a, b, g) is None:
             self.exp.sample.a = a
             self.exp.sample.b = b
@@ -160,7 +160,7 @@ class AGrid:
             self.cache.put(a, b, g, ur1, ut1, uru, utu)
 
     def _measured_val(self, a: float, b: float, g: float) -> tuple[float, float]:
-        """Ensure cached, then return corrected measured `(M_R, M_T)`."""
+        """Make sure the point is cached, then return the corrected measured `(M_R, M_T)`."""
         self.eval_f(a, b, g)
         ur1, ut1, uru, utu = self.cache.get(a, b, g)
         if self.exp is None:
@@ -177,7 +177,7 @@ class AGrid:
         return float(m_r), float(m_t)
 
     def _subdivide(self, x0, x1, y0, y1, depth, collect):
-        """Recursively subdivide the rectangle [x0,x1]×[y0,y1]."""
+        """Recursively subdivide the rectangle [x0, x1]×[y0, y1]."""
         xm = 0.5 * (x0 + x1)
         ym = 0.5 * (y0 + y1)
 
@@ -204,7 +204,7 @@ class AGrid:
             ]:
                 self._subdivide(nx0, nx1, ny0, ny1, depth + 1, collect)
         else:
-            # accept corners and centre for the leaf cell
+            # accept corners and center for the leaf cell
             collect.update(
                 {
                     (x0, y0),
@@ -216,9 +216,9 @@ class AGrid:
             )
 
     def _make_args(self, u, v):
-        """Build (a,b,g) from the 2D coords (u,v) and the fixed axis.
+        """Build (a, b, g) from the 2D coordinates (u, v) and the fixed axis.
 
-        When b is a free axis its coordinate is stored in log space; exponentiate
+        When b is a free axis, its coordinate is stored in log space; exponentiate
         before passing to the RT solver. The free a and g coordinates use the
         same nonlinear transforms as Grid, so adaptive subdivision happens in
         the transformed coordinate space rather than in raw physical space.
@@ -239,7 +239,7 @@ class AGrid:
         Build an adaptive quadtree.
 
         The quadtree is created over the two free axes determined by `search`,
-        subdividing until center interpolation error in corrected measured space
+        subdividing until the center interpolation error in corrected measured space
         is below `tol` (after `min_depth`) or `max_depth` is reached.
         """
         if self.search is None or self.fixed_axis is None:
@@ -257,7 +257,7 @@ class AGrid:
             ranges["b"] = (_MIN_LOG_B, _MAX_LOG_B_BG)
         (u0, u1), (v0, v1) = ranges[axis0], ranges[axis1]
 
-        # collect the (u,v) corner points that meet the tolerance
+        # collect the (u, v) corner points that meet the tolerance
         uv_points: set[tuple[float, float]] = set()
         self._subdivide(u0, u1, v0, v1, depth=0, collect=uv_points)
 
@@ -266,7 +266,7 @@ class AGrid:
             self.eval_f(a, b, g)
 
     def min_abg(self, mr, mt, exp=None):
-        """Find closest a, b, g closest to mr and mt.
+        """Find the a, b, g closest to mr and mt.
 
         A grid made for other measurements is kept and only refined further.
         """
@@ -375,7 +375,7 @@ class AGrid:
         return best
 
     def is_stale(self, exp, default_value, search: str | None = None):
-        """Decide if current grid is still useful."""
+        """Decide if the current grid is still useful."""
         if self.default is None:
             return True
         if search is None:

@@ -1,19 +1,20 @@
 """
-Module for direct and inverse adding-doubling calculations.
+Module for direct and inverse adding-doubling calculations with the C library.
 
-Example:
-        >>> import iadpython as iad
+Example::
 
-        >>> a = 0.9
-        >>> b = 10
-        >>> g = 0.9
-        >>> n_top = 1.5
-        >>> n_bot = 1.5
-        >>> ur1, ut1, uru, utu = iad.rt(n_top, n_bot, a, b, g)
-        >>> print("total reflected   light for normal incidence %.5f" % UR1)
-        >>> print("total transmitted light for normal incidence %.5f" % UT1)
-        >>> print("total reflected   light for diffuse incidence %.5f" % URU)
-        >>> print("total transmitted light for diffuse incidence %.5f" % UTU)
+    >>> from iadpython import iadc
+
+    >>> a = 0.9
+    >>> b = 10
+    >>> g = 0.9
+    >>> n_slab = 1.4
+    >>> n_slide = 1.5
+    >>> ur1, ut1, uru, utu = iadc.rt(n_slab, n_slide, a, b, g)
+    >>> print("total reflected   light for normal incidence %.5f" % ur1)
+    >>> print("total transmitted light for normal incidence %.5f" % ut1)
+    >>> print("total reflected   light for diffuse incidence %.5f" % uru)
+    >>> print("total transmitted light for diffuse incidence %.5f" % utu)
 """
 
 import os
@@ -294,13 +295,13 @@ def basic_rt(n, nslab, ntop, nbot, a, b, g):
     """
     Calculate the total reflection and transmission for a turbid slab.
 
-    `n` is the number of quadrature angles (more angles give better accuracy but slow
-    the calculation by `n**3`, `n` must be a multiple of 4, typically 16 is good for forward
-    calculations and 4 is appropriate for inverse calculations).
+    `n` is the number of quadrature angles.  More angles give better accuracy but slow
+    the calculation by `n**3`.  It must be a multiple of 4.  Typically, 16 is good for forward
+    calculations and 4 is appropriate for inverse calculations.
 
-    The semi-infinite slab may be bounded by glass slides.
-    The top glass slides have an index of refraction `ntop` and the bottom slide has
-    an index `nbot`.  If there are no glass slides, set `ntop` and `nbottom` to 1.
+    The slab may be bounded by glass slides.
+    The top glass slide has an index of refraction `ntop` and the bottom slide has
+    an index `nbot`.  If there are no glass slides, set `ntop` and `nbot` to 1.
 
     All input parameters must be scalars.
 
@@ -345,13 +346,13 @@ def basic_rt_unscattered(n, nslab, ntop, nbot, a, b, g):
     """
     Calculate the unscattered reflection and transmission for a turbid slab.
 
-    `n` is the number of quadrature angles (more angles give better accuracy but slow
-    the calculation by `n**3`, `n` must be a multiple of 4, typically 16 is good for forward
-    calculations and 4 is appropriate for inverse calculations).
+    `n` is the number of quadrature angles.  More angles give better accuracy but slow
+    the calculation by `n**3`.  It must be a multiple of 4.  Typically, 16 is good for forward
+    calculations and 4 is appropriate for inverse calculations.
 
-    The semi-infinite slab may be bounded by glass slides.
-    The top glass slides have an index of refraction `ntop` and the bottom slide has
-    an index `nbot`.  If there are no glass slides, set `ntop` and `nbottom` to 1.
+    The slab may be bounded by glass slides.
+    The top glass slide has an index of refraction `ntop` and the bottom slide has
+    an index `nbot`.  If there are no glass slides, set `ntop` and `nbot` to 1.
 
     All input parameters must be scalars.
 
@@ -364,10 +365,10 @@ def basic_rt_unscattered(n, nslab, ntop, nbot, a, b, g):
         b: optical thickness of the slab
         g: anisotropy of single scattering
     Returns:
-        - `UR1` is the total reflection for normally incident collimated light.
-        - `UT1` is the total transmission for normally incident collimated light.
-        - `URU` is the total reflection for diffuse incident light.
-        - `UTU` is the total transmission for diffuse incident light.
+        - `UR1` is the unscattered reflection for normally incident collimated light.
+        - `UT1` is the unscattered transmission for normally incident collimated light.
+        - `URU` is the unscattered reflection for diffuse incident light.
+        - `UTU` is the unscattered transmission for diffuse incident light.
     """
     ur1 = ctypes.c_double()
     ut1 = ctypes.c_double()
@@ -395,19 +396,19 @@ libiad.ez_RT_Cone.argtypes = (
 
 def basic_rt_cone(n, nslab, ntop, nbot, a, b, g, cos_cone_angle):
     """
-    Calculate reflection and transmission for a turbid slab exiting within a cone.
+    Calculate the light reflected and transmitted by a turbid slab that exits within a cone.
 
     This routine assumes normally incident or uniformly diffuse incident light
     and returns the total reflected or transmitted light that exits within a cone.
     The cosine of the cone angle is given by `cos_cone_angle`.
 
-    `n` is the number of quadrature angles (more angles give better accuracy but slow
-    the calculation by `n**3`, `n` must be a multiple of 4, typically 16 is good for forward
-    calculations and 4 is appropriate for inverse calculations).
+    `n` is the number of quadrature angles.  More angles give better accuracy but slow
+    the calculation by `n**3`.  It must be a multiple of 4.  Typically, 16 is good for forward
+    calculations and 4 is appropriate for inverse calculations.
 
-    The semi-infinite slab may be bounded by glass slides.
-    The top glass slides have an index of refraction `ntop` and the bottom slide has
-    an index `nbot`.  If there are no glass slides, set `ntop` and `nbottom` to 1.
+    The slab may be bounded by glass slides.
+    The top glass slide has an index of refraction `ntop` and the bottom slide has
+    an index `nbot`.  If there are no glass slides, set `ntop` and `nbot` to 1.
 
     All input parameters must be scalars.
 
@@ -421,10 +422,10 @@ def basic_rt_cone(n, nslab, ntop, nbot, a, b, g, cos_cone_angle):
         g: anisotropy of single scattering
         cos_cone_angle: cosine of cone of exiting light
     Returns:
-        - `UR1` is the reflection within cone for normally incident collimated light.
-        - `UT1` is the transmission within cone for normally incident collimated light.
-        - `URU` is the reflection within cone for diffuse incident light.
-        - `UTU` is the transmission within cone for diffuse incident light.
+        - `UR1` is the reflection within the cone for normally incident collimated light.
+        - `UT1` is the transmission within the cone for normally incident collimated light.
+        - `URU` is the reflection within the cone for diffuse incident light.
+        - `UTU` is the transmission within the cone for diffuse incident light.
     """
     ur1 = ctypes.c_double()
     ut1 = ctypes.c_double()
@@ -452,19 +453,19 @@ libiad.ez_RT_Oblique.argtypes = (
 
 def basic_rt_oblique(n, nslab, ntop, nbot, a, b, g, cos_oblique):
     """
-    Calculate reflection and transmission for light incident at a oblique angle.
+    Calculate reflection and transmission for light incident at an oblique angle.
 
     This returns the total R and T for light incident at an oblique angle or
     incident within a cone.  The cosine of the oblique angle (or the cone) is
     `cos_oblique`.
 
-    n is the number of quadrature angles (more angles give better accuracy but slow
-    the calculation by n**3, n must be a multiple of 4, typically 16 is good for forward
-    calculations and 4 is appropriate for inverse calculations).
+    `n` is the number of quadrature angles.  More angles give better accuracy but slow
+    the calculation by `n**3`.  It must be a multiple of 4.  Typically, 16 is good for forward
+    calculations and 4 is appropriate for inverse calculations.
 
-    The semi-infinite slab may be bounded by glass slides.
-    The top glass slides have an index of refraction `ntop` and the bottom slide has
-    an index `nbot`.  If there are no glass slides, set `ntop` and `nbottom` to 1.
+    The slab may be bounded by glass slides.
+    The top glass slide has an index of refraction `ntop` and the bottom slide has
+    an index `nbot`.  If there are no glass slides, set `ntop` and `nbot` to 1.
 
     All input parameters must be scalars.
 
@@ -508,23 +509,19 @@ def basic_rt_inverse(nslab, nslide, ur1, ut1, tc):
     """
     Calculate optical properties given reflection and transmission values.
 
-    Finds the optical properties `[a,b,g]` for a slab
-    with total reflectance `ur1`, total transmission `ut1`, unscattered transmission `Tc`.
-    The index of refraction of the slab is `nslab`, the index of refraction of the
-    top and bottom slides is `nslide`.
-
-    The semi-infinite slab may be bounded by glass slides.
-    The top glass slides have an index of refraction `ntop` and the bottom slide has
-    an index `nbot`.  If there are no glass slides, set `ntop` and `nbottom` to 1.
+    Finds the optical properties `[a, b, g]` for a slab
+    with total reflectance `ur1`, total transmission `ut1`, and unscattered transmission `tc`.
+    The index of refraction of the slab is `nslab`, and the index of refraction of the
+    top and bottom slides is `nslide`.  If there are no glass slides, set `nslide` to 1.
 
     All input parameters must be scalars.
 
     Args:
         nslab: index of refraction of the slab
         nslide: index of refraction of the slides
-        ur1: is total reflection for normally incident collimated light.
-        ut1: is total transmission for normally incident collimated light.
-        tc: unscattered transmission through sample
+        ur1: total reflection for normally incident collimated light.
+        ut1: total transmission for normally incident collimated light.
+        tc: unscattered transmission through the sample
     Returns:
         - `a` is the single scattering albedo of the slab
         - `b` is the optical thickness of the slab
@@ -956,7 +953,7 @@ def rt_unscattered(nslab, nslide, a, b, g):
 
 def rt_cone(nslab, nslide, a, b, g, cos_cone):
     """
-    Calculate reflection and transmission for a turbid slab exiting within a cone.
+    Calculate the light reflected and transmitted by a turbid slab that exits within a cone.
 
     This routine should be the primary entry point because the optical properties
     can be either scalars or arrays.
@@ -970,22 +967,22 @@ def rt_cone(nslab, nslide, a, b, g, cos_cone):
         g: anisotropy of single scattering
         cos_cone: cosine of cone of exiting light
     Returns:
-        - `UR1` is the reflection within cone for normally incident collimated light.
-        - `UT1` is the transmission within cone for normally incident collimated light.
-        - `URU` is the reflection within cone for diffuse incident light.
-        - `UTU` is the transmission within cone for diffuse incident light.
+        - `UR1` is the reflection within the cone for normally incident collimated light.
+        - `UT1` is the transmission within the cone for normally incident collimated light.
+        - `URU` is the reflection within the cone for diffuse incident light.
+        - `UTU` is the transmission within the cone for diffuse incident light.
     """
     return _for_each(basic_rt_cone, _QUADRATURE_POINTS, nslab, nslide, nslide, a, b, g, cos_cone)
 
 
 def rt_oblique(nslab, nslide, a, b, g, cos_oblique):
     """
-    Calculate reflection and transmission for light incident at a oblique angle.
+    Calculate reflection and transmission for light incident at an oblique angle.
 
     This routine should be the primary entry point because the optical properties
     can be either scalars or arrays.
 
-    All input parameters must be scalars.
+    All arrays must have the same length.
 
     Args:
         nslab: index of refraction of the slab
@@ -1005,19 +1002,19 @@ def rt_oblique(nslab, nslide, a, b, g, cos_oblique):
 
 def rt_inverse(nslab, nslide, ur1, ut1, t_unscattered):
     """
-    Calculate [a,b,g] for a slab.
+    Calculate `[a, b, g]` for a slab.
 
     This routine should be the primary entry point because the reflection
     and transmission can be either scalars or arrays.
 
-    All input parameters must be scalars.
+    All arrays must have the same length.
 
     Args:
         nslab: index of refraction of the slab
         nslide: index of refraction of the slides
-        ur1: is total reflection for normally incident collimated light.
-        ut1: is total transmission for normally incident collimated light.
-        t_unscattered: unscattered transmission through sample
+        ur1: total reflection for normally incident collimated light.
+        ut1: total transmission for normally incident collimated light.
+        t_unscattered: unscattered transmission through the sample
     Returns:
         - `a` is the single scattering albedo of the slab
         - `b` is the optical thickness of the slab

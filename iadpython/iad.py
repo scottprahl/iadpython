@@ -4,15 +4,15 @@ Example::
 
     >>> import iadpython as iad
 
-    >>> exp = iad.Experiment(0.5,0.1,0.01)
-    >>> a, b, g = exp.invert()
+    >>> exp = iad.Experiment(0.5, 0.1, 0.01)
+    >>> a, b, g = exp.invert_rt()
     >>> print("a = %7.3f" % a)
     >>> print("b = %7.3f" % b)
     >>> print("g = %7.3f" % g)
 
-    >>> s = iad.Sample(0.5,0.1,0.01,n=1.4, n_top=1.5, n_bottom=1.5)
-    >>> exp = iad.Experiment(s)
-    >>> a, b, g = exp.invert()
+    >>> s = iad.Sample(n=1.4, n_above=1.5, n_below=1.5)
+    >>> exp = iad.Experiment(0.5, 0.1, 0.01, sample=s)
+    >>> a, b, g = exp.invert_rt()
     >>> print("a = %7.3f" % a)
     >>> print("b = %7.3f" % b)
     >>> print("g = %7.3f" % g)
@@ -338,7 +338,7 @@ def _minimize_g(exp):
     """Find the best anisotropy when everything else is known.
 
     Strong backscattering can transmit as much light as forward scattering, so there can be
-    two minima.  Samples that mostly scatter backwards are rare, therefore start with the
+    two minima.  Samples that mostly scatter backward are rare, so start with the
     largest anisotropy and stop at the first one that matches.
 
     When only `mu_s'` and `b` are known, the scattering cannot be more than `b`.  This limits
@@ -429,7 +429,7 @@ def _adaptive_simplex_steps(search, hot_start, previous_delta):
 def _build_adaptive_simplex(search, hot_start, previous_delta):
     """Build an N+1 × N initial simplex for a 2-D Nelder-Mead hot-start.
 
-    The simplex is centred on *hot_start* with step sizes derived from the
+    The simplex is centered on *hot_start* with step sizes derived from the
     previous MC iteration's parameter change (or fixed defaults on the first
     iteration when *previous_delta* is None).
     """
@@ -569,7 +569,7 @@ def _print_grid_fill_debug(search, default):
 
 
 def _distance_for_abg(exp, a, b, g):
-    """Return a CWEB-style corrected distance for one `(a,b,g)` guess."""
+    """Return a CWEB-style corrected distance for one `(a, b, g)` guess."""
     original = (exp.sample.a, exp.sample.b, exp.sample.g)
     try:
         exp.sample.a = a
@@ -874,7 +874,7 @@ class Experiment:
 
     @flip_sample.setter
     def flip_sample(self, value):
-        """The sample needs to know because it calculates the transmission."""
+        """Tell the sample too, because it calculates the transmission."""
         self.sample.flip_sample = bool(value)
 
     def __str__(self):
@@ -1220,7 +1220,7 @@ class Experiment:
 
         The constraints are combined first.  The unscattered transmission then gives the
         optical thickness, and so does a sample that transmits nothing.  What is left
-        determines the search.  If nothing can be found then `search` is "unknown" and
+        determines the search.  If nothing can be found, then `search` is "unknown" and
         `request_error` tells why.
         """
         self.request_error = None
@@ -1708,7 +1708,7 @@ class Experiment:
     def measurement_distance(self, m_r, m_t):
         """Return scaled L2 distance between calculated and measured `M_R/M_T`.
 
-        Every measurement counts.  When there are more measurements than unknowns the
+        Every measurement counts.  When there are more measurements than unknowns, the
         search finds the best compromise.
         """
         delta = 0.0
@@ -1801,7 +1801,7 @@ class Experiment:
         return m_r, m_t, delta
 
     def invert_scalar_rt(self, hot_start=None, initial_simplex=None):
-        """Find a,b,g for a single experimental measurement.
+        """Find a, b, and g for a single experimental measurement.
 
         This routine assumes that `m_r`, `m_t`, and `m_u` are scalars.
 
@@ -1813,7 +1813,7 @@ class Experiment:
                 rebuilt and the previous solution seeds the optimizer.
             initial_simplex: optional (N+1) × N numpy array passed directly to
                 SciPy's Nelder-Mead ``options['initial_simplex']``.  Only used
-                for find_ab / find_ag / find_bg searches.  When None the
+                for find_ab / find_ag / find_bg searches.  When None, the
                 default SciPy simplex is used.
 
         Returns:
@@ -1926,7 +1926,7 @@ class Experiment:
                     else:
                         self.grid = iad.Grid(N=grid_n)
 
-                # the grids are two-dimensional, one value is held constant
+                # the grids are two-dimensional, so one value is held constant
                 grid_constant = None
                 if self.search == "find_ag":
                     grid_constant = self.sample.b
@@ -2056,7 +2056,7 @@ class Experiment:
                 self.debug_a_little_summary()
 
     def print_dot(self):
-        """Print a character for each datapoint during analysis."""
+        """Print a character for each data point during analysis."""
         if self.verbosity == 0 or self.debug_level:
             return
         self.counter += 1
@@ -2073,7 +2073,7 @@ class Experiment:
         """Return True if a tilted beam hits the wall of a sample port.
 
         The beam is centered on the port where it hits the sample.  At the other end of a port with length
-        L the center has moved by L tan(theta).  Transmitted light has also moved sideways in the
+        L, the center has moved by L tan(theta).  Transmitted light has also moved sideways in the
         sample and the slides before it gets to the second port.
         """
         s = self.sample
@@ -2304,7 +2304,7 @@ class Experiment:
         if self.mc_lost_path is None or self.num_spheres == 0:
             return a, b, g
 
-        # When more is known than needed the values often disagree until the lost light is included.
+        # When more is known than needed, the values often disagree until the lost light is included.
         # The first fit does not have to work then, and neither do the later ones.
         too_much_known = self.extra > 0 and self.request_error is None
         if self._last_invert_status_valid and not self.found and not too_much_known:
@@ -2328,7 +2328,7 @@ class Experiment:
             lost_change = max(abs(x) for x in self._update_lost_light(a, b, g, n_photons_override=n_photons))
             still_changing = lost_change > tolerance
 
-            # Build an adaptive initial simplex centred on the current solution.
+            # Build an adaptive initial simplex centered on the current solution.
             # Step sizes shrink proportionally to the previous iteration's parameter
             # movement, falling back to fixed defaults on the first MC stage.
             # Only applies to 2-D Nelder-Mead searches (find_ab / find_ag / find_bg).
@@ -2391,7 +2391,7 @@ class Experiment:
         return a, b, g
 
     def invert_rt(self):
-        """Find a,b,g for experimental measurements.
+        """Find a, b, and g for experimental measurements.
 
         This method works if `m_r`, `m_t`, and `m_u` are scalars or arrays.
         If they are arrays, then `found` becomes an array that says which rows
@@ -2463,37 +2463,28 @@ class Experiment:
     def measured_rt(self):
         r"""Calculate measured reflection and transmission.
 
-        The direct incident power is :math:`(1-f_u)P`. The reflected power will
-        be :math:`(1-f_u)R_{direct} P`.  Since baffles ensure that the light cannot
-        reach the detector, we must bounce the light off the sphere walls to
-        use to above gain formulas.  The contribution will then be
+        The total reflection and transmission of the sample are found first.  Then any lost
+        light and any unscattered light that is not collected are removed.  What happens
+        next depends on the number of integrating spheres:
 
-        .. math:: (1-f_u)R_{direct} (1-a_e) r_w P.
+        - With no spheres, or with one sphere and the comparison (dual-beam) method, no
+          sphere correction is needed.  (A port wall still changes the light from the
+          reflectance standard.)
+        - With one sphere, `Sphere.MR()` and `Sphere.MT()` include the light that bounces
+          in the sphere.
+        - With two spheres, `DoubleSphere.measured_rt()` also includes the light
+          that passes back and forth through the sample.
 
-        The measured power will be
+        The measured reflection is relative to the reflectance standard
 
-        .. math:: P_d = a_d (1-a_e) r_w [(1-f_u) r_{direct} + f_u r_w] P ⋅ G(r_s)
+        .. math:: M_R = r_{std} \frac{R_{sample}-R_{open}}{R_{std}-R_{open}}
 
-        Similarly the power falling on the detector measuring transmitted light is
+        where each :math:`R` is the power on the detector with the sample, nothing, or the
+        standard in the sample port.  The measured transmission is relative to an empty port
 
-        .. math:: P_d'= a_d' t_{direct} r_w' (1-a_e') P ⋅ G'(r_s)
+        .. math:: M_T = \frac{T_{sample}}{T_{open}}
 
-        when the empty port in the transmission sphere is closed,
-        :math:`a_e'=0`.
-
-        The normalized sphere measurements are
-
-        .. math:: M_R = r_{std}⋅\frac{R(r_{direct},r_s)-R(0,0)}{R(r_{std},r_{std})-R(0,0)}
-
-        and
-
-        .. math:: M_T = t_{std}⋅\frac{T(t_{direct},r_s)-T(0,0)}{T(t_{std},r_{std})-T(0,0)}
-
-        Args:
-            ur1: reflection for collimated incidence
-            ut1: transmission for collimated incidence
-            uru: reflection for diffuse incidence
-            utu: transmission for diffuse incidence
+        so that a sample port with nothing in it has :math:`M_T=1`.
 
         Returns:
             [float, float]: measured reflection and transmission
@@ -2543,7 +2534,7 @@ def gfun(x, *args):
 
 
 def abfun(x, *args):
-    """Vary the ab."""
+    """Vary the albedo and the optical thickness."""
     exp = args[0]
     exp.sample.a = x[0]
     exp.sample.b = x[1]
@@ -2559,7 +2550,7 @@ def abfun(x, *args):
 
 
 def bgfun(x, *args):
-    """Vary the bg."""
+    """Vary the optical thickness and the anisotropy."""
     exp = args[0]
     exp.sample.b = x[0]
     exp.sample.g = x[1]
@@ -2575,7 +2566,7 @@ def bgfun(x, *args):
 
 
 def agfun(x, *args):
-    """Vary the ag."""
+    """Vary the albedo and the anisotropy."""
     exp = args[0]
     exp.sample.a = x[0]
     exp.sample.g = x[1]
@@ -2591,7 +2582,7 @@ def agfun(x, *args):
 
 
 def bafun(x, *args):
-    """Vary the absorption optical depth with scattering optical depth fixed."""
+    """Vary the absorption optical depth with the scattering optical depth fixed."""
     exp = args[0]
     ba = float(np.atleast_1d(x)[0])
     exp._set_sample_from_ba_bs(ba, exp.default_bs)  # pylint: disable=protected-access
@@ -2608,7 +2599,7 @@ def bafun(x, *args):
 
 
 def bsfun(x, *args):
-    """Vary the scattering optical depth with absorption optical depth fixed."""
+    """Vary the scattering optical depth with the absorption optical depth fixed."""
     exp = args[0]
     bs = float(np.atleast_1d(x)[0])
     exp._set_sample_from_ba_bs(exp.default_ba, bs)  # pylint: disable=protected-access
@@ -2625,7 +2616,7 @@ def bsfun(x, *args):
 
 
 def bagfun(x, *args):
-    """Vary absorption optical depth and anisotropy with scattering fixed."""
+    """Vary the absorption optical depth and the anisotropy with the scattering fixed."""
     exp = args[0]
     ba = float(np.atleast_1d(x)[0])
     g = float(np.atleast_1d(x)[1])
@@ -2644,7 +2635,7 @@ def bagfun(x, *args):
 
 
 def bsgfun(x, *args):
-    """Vary scattering optical depth and anisotropy with absorption fixed."""
+    """Vary the scattering optical depth and the anisotropy with the absorption fixed."""
     exp = args[0]
     bs = float(np.atleast_1d(x)[0])
     g = float(np.atleast_1d(x)[1])

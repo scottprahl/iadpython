@@ -57,9 +57,9 @@ def _mua_musp(a_arr, b_arr, g_arr, d_mm):
 # Phase 2.1 — 1060-d=1 vs C reference
 # ---------------------------------------------------------------------------
 
-# Reference produced by: iad/iad -c 0 -H 1 1060_d=1.rxt  (IAD 4-0-0)
+# Reference produced by: iad/iad -c 0 -H 1 1060_d_1.rxt  (IAD 4-0-0)
 # Columns: (mu_a, mu_s')  [1/mm].  Only the first 13 rows (0-indexed 0-12) are
-# used; rows 13-15 in 1060_d=1.rxt have c>0 (column c = 0.05/0.10/0.15) and the
+# used; rows 13-15 in 1060_d_1.rxt have c>0 (column c = 0.05/0.10/0.15) and the
 # C program gives almost the same answer for them as for row 12, but Python does not.
 _1060D1_REF_MUA = np.array(
     [

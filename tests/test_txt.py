@@ -1,6 +1,6 @@
 # pylint: disable=invalid-name
 
-"""Tests for NIST reflectance data."""
+"""Tests for reading .txt files."""
 
 import tempfile
 import unittest
@@ -15,10 +15,10 @@ data_dir = test_dir / "data"
 
 
 class TestTXT(unittest.TestCase):
-    """TXT files data."""
+    """Data from .txt files."""
 
     def test_txt_01(self):
-        """Verify m_r measurements read correctly."""
+        """Verify m_r measurements are read correctly."""
         filename = data_dir / "basic_A.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.299262, delta=2e-4)
@@ -35,7 +35,7 @@ class TestTXT(unittest.TestCase):
         self.assertAlmostEqual(data.ct[-1], 0.000000, delta=2e-4)
 
     def test_txt_02(self):
-        """Verify m_r and m_t measurements read correctly."""
+        """Verify m_r and m_t measurements are read correctly."""
         filename = data_dir / "basic_B.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.51485, delta=2e-4)
@@ -53,7 +53,7 @@ class TestTXT(unittest.TestCase):
         self.assertAlmostEqual(data.ct[-1], 0.00019, delta=2e-4)
 
     def test_txt_03(self):
-        """Verify m_r, m_t, and m_u measurements read correctly."""
+        """Verify m_r, m_t, and m_u measurements are read correctly."""
         filename = data_dir / "basic_C.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.m_r[0], 0.18744, delta=2e-4)
@@ -71,7 +71,7 @@ class TestTXT(unittest.TestCase):
         self.assertAlmostEqual(data.ct[-1], 0.06857, delta=2e-4)
 
     def test_txt_04(self):
-        """Verify lambda, m_r, m_t read correctly."""
+        """Verify lambda, m_r, and m_t are read correctly."""
         filename = data_dir / "sample_A.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.lambda0[0], 800)
@@ -92,7 +92,7 @@ class TestTXT(unittest.TestCase):
         self.assertAlmostEqual(data.lam[-1], 1000)
 
     def test_txt_05(self):
-        """Verify lambda, m_r read correctly."""
+        """Verify lambda and m_r are read correctly."""
         filename = data_dir / "sample_B.txt"
         exp, data = iadpython.read_txt(filename)
         self.assertAlmostEqual(exp.lambda0[0], 800)

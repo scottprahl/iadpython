@@ -10,7 +10,7 @@ class TestPort(unittest.TestCase):
 
     def setUp(self):
         """Set up test conditions for Port tests."""
-        d_sample = 25  # 20 mm sample port
+        d_sample = 25  # 25 mm sample port
         d_sphere = 200  # 200 mm diameter sphere
         R = d_sphere / 2
         d_port = 20
@@ -20,12 +20,12 @@ class TestPort(unittest.TestCase):
         self.port = Port(self.sphere, d_port, uru=uru_port, z=R)  # Example port
 
     def test_cap_area(self):
-        """Test the cap_area method."""
+        """Test the cap_area_exact method."""
         area = self.port.cap_area_exact()
         self.assertTrue(np.isclose(area, 314.94861522998946), "Cap area calculation is incorrect")
 
     def test_approx_relative_cap_area(self):
-        """Test the approx_relative_cap_area method."""
+        """Test the relative_cap_area method."""
         approx_area = self.port.relative_cap_area()
         self.assertTrue(
             np.isclose(approx_area, 0.0025),
@@ -46,7 +46,7 @@ class TestPort(unittest.TestCase):
         )
 
     def test_relative_cap_area(self):
-        """Test the relative_cap_area method."""
+        """Test the relative_cap_area_exact method."""
         rel_area = self.port.relative_cap_area_exact()
         self.assertTrue(
             np.isclose(rel_area, 0.002506281446690011),
@@ -58,7 +58,7 @@ class TestPort(unittest.TestCase):
         self.assertTrue(self.port.hit(), "Hit detection is incorrect")
 
     def test_uniform_01(self):
-        """Test the generating points on the top of the sphere."""
+        """Test generating points on the top of the sphere."""
         for _i in range(20):
             _x, _y, _z = self.port.uniform()
             self.assertTrue(self.port.hit(), "Hit detection is incorrect")

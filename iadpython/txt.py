@@ -29,7 +29,7 @@ __all__ = ("read_txt", "read_iad_output_table", "IADResult")
 
 
 class IADResult:
-    """Container class results in an iad output file."""
+    """Container class for results in an iad output file."""
 
     def __init__(self):
         """Initialization."""
@@ -114,22 +114,22 @@ def read_sphere(fp):
 
 
 def read_misc(fp, _exp):
-    """Read info after sphere data but before data."""
+    """Read the information after the sphere data but before data."""
     for _ in range(14):
         fp.readline()
 
 
 def read_txt(filename):
-    """Read an IAD output file in .rxt format."""
+    """Read an IAD output file in .txt format."""
     if not Path(filename).exists():
         raise ValueError('input file "%s" must end in ".txt"' % filename)
 
-    # verify that file is an output file
+    # verify that the file is an output file
     with Path(filename).open(encoding="utf-8") as fp:
         if not verify_magic(fp, "# Inverse Adding-Doubling"):
             raise ValueError('"%s" does not start with "# Inverse Adding-Doubling"' % filename)
 
-        # create experiment object
+        # create the experiment object
         exp = iadpython.Experiment()
 
         # now read the header

@@ -144,23 +144,23 @@ def run_mc_lost(
     n_sample : float
         Index of refraction of the slab (default 1.0).
     n_slide : float
-        Index of refraction of the cover glass slides (default 1.0, i.e. no slide).
+        Index of refraction of the cover glass slides (default 1.0, i.e., no slide).
         The binary applies the same index to both the top and bottom slides.
     d_port_r : float
         Diameter of the reflection-sphere sample port in mm.
     d_port_t : float
         Diameter of the transmission-sphere sample port in mm.
         The mc_lost binary accepts a single port diameter; when the two values
-        differ the collimated lost fractions (ur1_lost, ut1_lost) are computed
+        differ, the collimated lost fractions (ur1_lost, ut1_lost) are computed
         using d_port_r and the diffuse fractions (uru_lost, utu_lost) using
-        d_port_t.  If both are equal a single call is made.
+        d_port_t.  If both are equal, a single call is made.
     d_beam : float
         Beam diameter in mm (default 5.0).
     t_sample : float
         Physical thickness of the slab in mm (default 1.0).
     t_slide : float
         Physical thickness of the cover glass slides in mm (default 0.0,
-        i.e. no slide).  Only meaningful when n_slide != 1.0.
+        i.e., no slide).  Only meaningful when n_slide != 1.0.
     n_photons : int
         Total photon budget for the MC lost-light estimate (default 100 000).
         This matches CWEB ``MC_Lost``: half is used for collimated incidence and,
@@ -172,7 +172,7 @@ def run_mc_lost(
         'substitution' or 'comparison'.  When not 'substitution', uru_lost
         and utu_lost are forced to 0.0, mirroring the C implementation.
     binary_path : str
-        Path to the mc_lost binary.  If only a name is given the system PATH
+        Path to the mc_lost binary.  If only a name is given, the system PATH
         is searched.
 
     Returns:
@@ -437,9 +437,9 @@ def run_mc_lost_with_stderr(
     method="substitution",
     binary_path="mc_lost",
 ):
-    """Run mc_lost n_repeats times and return mean and standard error of the four lost-light fractions.
+    """Run mc_lost n_repeats times and return the mean and standard error of the four lost-light fractions.
 
-    Divides n_photons by n_repeats so that total photon budget is preserved,
+    Divides n_photons by n_repeats so that the total photon budget is preserved,
     then estimates the statistical uncertainty via the standard error of the mean.
     Each repeat uses a distinct seed: initial_seed, initial_seed+1, ..., initial_seed+n_repeats-1.
     Use initial_seed=0 to seed each run from the current time instead.

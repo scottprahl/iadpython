@@ -76,7 +76,7 @@ class AGridTest(unittest.TestCase):
         self.assertAlmostEqual(g, 0.7, delta=1e-12)
 
     def test_experiment_auto_selects_agrid_for_find_ab(self):
-        """Auto mode: find_ab uses AGrid (adaptive sampling handles edge cases)."""
+        """Auto mode: find_ab uses AGrid because adaptive sampling handles edge cases."""
         exp = iadpython.Experiment(r=0.1, t=0.5, default_g=0.5)
         exp.invert_rt()
         self.assertIsInstance(exp.grid, iadpython.AGrid)
@@ -91,7 +91,7 @@ class AGridTest(unittest.TestCase):
         self.assertEqual(exp.grid.min_depth, 2)
 
     def test_experiment_auto_selects_agrid_for_find_bg(self):
-        """Auto mode: find_bg uses AGrid(fine) (33% fewer optimizer evals)."""
+        """Auto mode: find_bg uses AGrid, which needs fewer optimizer evaluations."""
         exp = iadpython.Experiment(r=0.19, t=0.06, default_a=0.9)
         exp.invert_rt()
         self.assertIsInstance(exp.grid, iadpython.AGrid)

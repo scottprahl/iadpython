@@ -275,7 +275,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         self.assertAlmostEqual(MR, 0.2580, delta=1e-4)
 
     def test_MR_05(self):
-        """No unscattered reflectance case that is not collected."""
+        """Unscattered reflectance that is not collected, with baffle."""
         d_sphere = 100
         d_sample = 10
         d_third = 10
@@ -304,7 +304,7 @@ class ForwardOneSphereMR(unittest.TestCase):
         self.assertAlmostEqual(MR, 0.2165, delta=1e-4)
 
     def test_MR_06(self):
-        """Some light hits wall first."""
+        """Some light hits the wall first."""
         d_sphere = 100
         d_sample = 10
         d_third = 10

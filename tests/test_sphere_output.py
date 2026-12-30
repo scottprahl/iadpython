@@ -117,7 +117,7 @@ def test_gains_of_two_spheres():
 
 
 def test_inverse():
-    """Arrays may have zeroes."""
+    """Arrays may have zeros."""
     inverse = iadpython.DoubleSphere._safe_inverse  # pylint: disable=protected-access
     with np.errstate(divide="ignore"):
         assert list(inverse([2, 0, 4])) == [0.5, np.inf, 0.25]

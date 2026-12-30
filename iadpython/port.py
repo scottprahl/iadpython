@@ -1,6 +1,6 @@
 # pylint: disable=protected-access)
 """
-Implementation of container class for an integrating sphere port.
+Implementation of the container class for an integrating sphere port.
 
 This module defines the Port class, which is integral to the analysis of light properties
 within an integrating sphere. The Port class specifically models a port on the sphere's
@@ -15,18 +15,21 @@ Classes:
     assess whether a given point on the sphere's surface falls within the port's
     boundaries.
 
-Functions:
+Methods:
+    - cap_area: Calculates the approximate area of the spherical cap.
     - cap_area_exact: Calculates the area of the spherical cap formed by the port.
     - relative_cap_area: Calculates the approximate relative area of the spherical cap.
+    - relative_cap_area_exact: Calculates the exact relative area of the spherical cap.
     - calculate_sagitta: Determines the sagitta (or height) of the spherical cap.
     - max_center_chord: Computes the maximum distance from the port's center to its edge.
-    - relative_cap_area_exact: Calculates the exact relative area of the spherical cap.
     - hit: Checks if a point on the sphere falls within the port's boundaries.
+    - set_center: Moves the center of the port.
+    - uniform: Generates a random point on the spherical cap.
 
 Example:
     >>> import iadpython as iad
     >>> sphere = iad.Sphere(200, 20)  # Example of creating a sphere object
-    >>> port = Port(sphere, 20, 0.5, 0, 0, 0)
+    >>> port = iad.Port(sphere, 20, 0.5, 0, 0, 0)
     >>> print(port)
 
 See Also:
@@ -49,7 +52,7 @@ def uniform_disk():
     that bounds the unit disk, and only points that fall within the disk are accepted.
 
     Returns:
-        tuple of (float, float, float): A point (x, y) where x and y are the
+        tuple of (float, float, float): (x, y, s) where x and y are the
         coordinates of the point uniformly distributed within the unit disk,
         and s is the square of the distance from the origin to this point.
     """
@@ -72,7 +75,7 @@ class Port:
 
     Attributes:
         sphere (object): Reference to the sphere the port belongs to.
-        uru (float): Diffuse reflectance of diffuse light on the port.
+        uru (float): Reflectance of the port for diffuse light.
         x (float): X-coordinate of the port's center on the sphere's surface.
         y (float): Y-coordinate of the port's center on the sphere's surface.
         z (float): Z-coordinate of the port's center on the sphere's surface.
@@ -90,17 +93,17 @@ class Port:
 
     def __init__(self, sphere, d, uru=0, x=0, y=0, z=0):
         """
-        Initializes a Port object with specified dimensions and position within a sphere.
+        Initialize a Port object with specified dimensions and position within a sphere.
 
-        The coordinates (x,y,z) indicate the center of the port and must be located
-        on the sphere surface.  They default to the center of the sphere (0,0,0).  The
-        cap location is only used by the `MCSphere` class which uses the `hit()`
-        method.
+        The coordinates (x, y, z) indicate the center of the port and must be located
+        on the sphere surface.  They default to the center of the sphere (0, 0, 0).  The
+        cap location is only used by `hit()`, which is needed to follow photons in
+        `Sphere.do_one_photon()`.
 
         Args:
             sphere: The sphere object to which the port belongs.
             d: Diameter of the port in millimeters.
-            uru: Diffuse reflectance of diffuse light on the port.
+            uru: Reflectance of the port for diffuse light.
             x: X-coordinate of the port's center on the sphere's surface.
             y: Y-coordinate of the port's center on the sphere's surface.
             z: Z-coordinate of the port's center on the sphere's surface.
@@ -138,13 +141,13 @@ class Port:
 
     @property
     def d(self):
-        """float: Gets the diameter of the port."""
+        """float: The diameter of the port."""
         return self._d
 
     @d.setter
     def d(self, value):
         """
-        Sets the diameter of the port and recalculates geometrical properties.
+        Set the diameter of the port and recalculate geometrical properties.
 
         Args:
             value (float): The new diameter of the port.
@@ -160,36 +163,36 @@ class Port:
         self.sphere._a_wall = 1 - self.sphere.sample.a - self.sphere.third.a - self.sphere.detector.a
 
     def cap_area(self):
-        """Approximate area of spherical cap."""
+        """Approximate area of the spherical cap."""
         return np.pi * self.d**2 / 4
 
     def cap_area_exact(self):
-        """Exact area of spherical cap."""
+        """Exact area of the spherical cap."""
         R = self.sphere.d / 2
         r = self.d / 2
         h = R - np.sqrt(R**2 - r**2)
         return 2 * np.pi * R * h
 
     def relative_cap_area(self):
-        """Calculate approx relative area of spherical cap."""
+        """Calculate the approximate relative area of the spherical cap."""
         R = self.sphere.d / 2
         r = self.d / 2
         return r**2 / (4 * R**2)
 
     def calculate_sagitta(self):
-        """Calculate sagitta of spherical cap."""
+        """Calculate the sagitta of the spherical cap."""
         R = self.sphere.d / 2
         r = self.d / 2
         return R - np.sqrt(R**2 - r**2)
 
     def max_center_chord(self):
-        """Distance of chord from port center (on sphere) to port edge."""
+        """Distance from the port center (on sphere) to port edge."""
         r = self.d / 2
         s = self.sagitta
         return np.sqrt(r**2 + s**2)
 
     def relative_cap_area_exact(self):
-        """Calculate relative area of spherical cap.
+        """Calculate the relative area of the spherical cap.
 
         This is the area used for sphere calculations.  Light that crosses the flat
         opening is the light that would have landed on the cap behind it.
@@ -198,7 +201,7 @@ class Port:
         return x / (2 * (1 + np.sqrt(1 - x)))
 
     def hit(self):
-        """Determine if point on the sphere within the port."""
+        """Determine if the point on the sphere is within the port."""
         r2 = (self.x - self.sphere.x) ** 2
         r2 += (self.y - self.sphere.y) ** 2
         r2 += (self.z - self.sphere.z) ** 2
@@ -208,7 +211,7 @@ class Port:
         return r2 < self.chord2
 
     def set_center(self, x, y, z):
-        """Centers the cap at x,y,z."""
+        """Center the cap at (x, y, z)."""
         assert x**2 + y**2 + z**2 - (self.sphere.d / 2) ** 2 < 1e-6, "center not on sphere."
         self.x = x
         self.y = y
@@ -218,21 +221,15 @@ class Port:
         """
         Generate a point uniformly distributed on a spherical cap.
 
-        This function generates points uniformly distributed over a spherical cap,
-        defined by a specified sagitta (height of the cap from its base to the top)
-        and sphere radius. The spherical cap can be positioned either at the top or
-        bottom of the sphere. The method utilizes principles from uniform distribution
+        This function generates points uniformly distributed over the spherical cap
+        of the port.  The method utilizes principles from uniform distribution
         on a disk and transforms these points to the spherical cap geometry.
 
-        WARNING: The cap assumed to be at the top of a sphere. Nothing is done to rotate
-        the points so they align with the center of the cap!
+        WARNING: The cap is assumed to be at the top of a sphere.  Nothing is done to rotate
+        the points so that they align with the center of the cap!
 
         The algorithm to generate a random point on a spherical cap is adapted from
         http://marc-b-reynolds.github.io/distribution/2016/11/28/Uniform.html
-
-        Args:
-            sagitta: The height of the spherical cap from its base to the top.
-            sphere_radius: The radius of the sphere with the cap.
 
         Returns:
             A numpy array of a random point on the spherical cap surface.

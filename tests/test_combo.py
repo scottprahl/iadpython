@@ -13,7 +13,7 @@ class NothingSandwichTestA(unittest.TestCase):
     """Empty layer with and without boundaries."""
 
     def test_01_zero_thickness(self):
-        """Empty absorbing layer calculation with matched boundaries."""
+        """Empty non-scattering layer calculation with matched boundaries."""
         s = iadpython.Sample(a=0.0, b=0.0, g=0.0, n=1, quad_pts=4)
         rr, _, tt, _ = s.rt_matrices()
         R, T = iadpython.zero_layer(s)
@@ -21,7 +21,7 @@ class NothingSandwichTestA(unittest.TestCase):
         np.testing.assert_allclose(T, tt, atol=1e-5)
 
     def test_02_zero_thickness(self):
-        """Empty absorbing layer calculation with matched boundaries."""
+        """Empty scattering layer calculation with matched boundaries."""
         s = iadpython.Sample(a=0.5, b=0.0, g=0.0, n=1, quad_pts=4)
         rr, _, tt, _ = s.rt_matrices()
         R, T = iadpython.zero_layer(s)
@@ -159,7 +159,7 @@ class NothingSandwichTestA(unittest.TestCase):
         np.testing.assert_allclose(T, tt, atol=1e-5)
 
     def test_08_zero_thickness(self):
-        """Empty layer calculation with mismatched slides ."""
+        """Empty layer calculation with mismatched slides."""
         s = iadpython.Sample(a=0.5, b=0, g=0.0, n=1.4, quad_pts=4, n_above=1.5, n_below=1.5)
         rr, _, tt, _ = s.rt_matrices()
 
@@ -482,7 +482,7 @@ class ThickSamplesTest(unittest.TestCase):
         self.assertAlmostEqual(utu, 0.00000, delta=0.0001)
 
     def test_06_scattering(self):
-        """Thick non-scattering with index but no slide."""
+        """Thick isotropic scattering with index but no slide."""
         s = iadpython.Sample(a=0.8, b=100000.0, g=0.0, n=1.4, n_above=1.0, n_below=1.0, quad_pts=16)
         ur1, ut1, uru, utu = s.rt()
         self.assertAlmostEqual(ur1, 0.18095, delta=0.0001)
@@ -500,7 +500,7 @@ class ThickSamplesTest(unittest.TestCase):
         self.assertAlmostEqual(utu, 0.00000, delta=0.0001)
 
     def test_08_scattering(self):
-        """Thick aniotropic scattering with slide."""
+        """Thick anisotropic scattering with slide."""
         s = iadpython.Sample(a=0.8, b=100000.0, g=0.9, n=1.4, n_above=1.5, n_below=1.5, quad_pts=16)
         ur1, ut1, uru, utu = s.rt()
         self.assertAlmostEqual(ur1, 0.05184, delta=0.0001)

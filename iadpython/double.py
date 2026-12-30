@@ -2,7 +2,7 @@
 Class for managing double integrating spheres.
 
 This module contains the DoubleSphere class, designed to simulate and analyze the
-behavior of light with a sample sandwiched between a reflection and transmission
+behavior of light with a sample sandwiched between a reflection and a transmission
 sphere.
 
 Attributes:
@@ -15,8 +15,8 @@ Attributes:
 
 Example usage:
     >>> import iadpython
-    >>> rs = iadpython.Sphere(250,20)
-    >>> ts = iadpython.Sphere(250,20)
+    >>> rs = iadpython.Sphere(250, 20)
+    >>> ts = iadpython.Sphere(250, 20)
     >>> d = iadpython.DoubleSphere(rs, ts)
     >>> print(d)
 """
@@ -37,7 +37,7 @@ class DoubleSphere:
     Attributes:
         - r_sphere: Reflectance sphere
         - t_sphere: Transmittance sphere
-        - current: Current sphere photon is in
+        - current: sphere that the photon is in
         - ur1: total reflection of sample for normal incidence
         - ut1: total transmission of sample for normal incidence
         - uru: total reflection of sample for diffuse incidence
@@ -103,19 +103,19 @@ class DoubleSphere:
 
     @uru.setter
     def uru(self, value):
-        """Need to update sample uru."""
+        """Update the sample uru of both spheres."""
         self._uru = value
         self.r_sphere.sample.uru = value
         self.t_sphere.sample.uru = value
 
     @property
     def utu(self):
-        """Need to update sample utu."""
+        """Getter property for sample utu."""
         return self._utu
 
     @utu.setter
     def utu(self, value):
-        """When size is changed ratios become invalid."""
+        """Change the sample utu."""
         self._utu = value
 
     def _check_energy(self, ur1, uru, ut1, utu):
@@ -124,12 +124,12 @@ class DoubleSphere:
             raise ValueError("Sample must have ur1 + ut1 <= 1 and uru + utu <= 1, and none can be negative.")
 
     def do_one_photon(self, return_passes=False):
-        """Bounce photon in double spheres until it is detected or lost.
+        """Bounce a photon in double spheres until it is detected or lost.
 
         This is slow, but easy to follow.  Use `do_N_photons()` for many photons.
 
         Args:
-            return_passes: When True, include sample pass count in return value.
+            return_passes: When True, include the number of passes through the sample in the return value.
 
         Returns:
             (r_detected, t_detected) or (r_detected, t_detected, passes)
@@ -458,7 +458,7 @@ class DoubleSphere:
     def two_sphere_t(self, ur1, uru, ut1, utu, uru_t=None, R_u=0, T_u=0, r_third=0):
         """Power on the detector in the transmission sphere (`Two_Sphere_T()` in CWEB).
 
-        The arguments and symbols are the same as in `two_sphere_r()`
+        The arguments and symbols are the same as in `two_sphere_r()`.
 
             T = a_d' r_first' G22 [S' + UTU {I + K UTU Y' U'}] + a_d' G' U'
 
@@ -489,7 +489,7 @@ class DoubleSphere:
         wall or standard in the third port of the transmission sphere.  With a black
         reflection sphere this is the same as `Sphere.MT()`.
 
-        If the sample ports have walls then the standard and the empty ports look different from inside
+        If the sample ports have walls, then the standard and the empty ports look different from inside
         the spheres.  The spheres are assumed to touch when there is nothing between them.
 
         Args:
@@ -502,7 +502,7 @@ class DoubleSphere:
             T_u: unscattered transmittance, which is part of ut1
             f_ru: fraction of the unscattered reflectance that is collected
             f_tu: fraction of the unscattered transmittance that is collected.  If this is
-                zero then the third port of the transmission sphere is open.
+                zero, then the third port of the transmission sphere is open.
             wall_effect: `WallEffect` when the sample ports have walls
         """
         r_third, r_cal = self.t_sphere.third_port(f_tu)

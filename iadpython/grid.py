@@ -1,12 +1,13 @@
-"""Class for doing inverse adding-doubling calculations for a sample.
+"""Grid of reflection and transmission values used to start a search.
 
 Example::
 
     >>> import iadpython
 
     >>> exp = iadpython.Experiment(0.5, 0.1, default_g=0.5)
+    >>> exp.search = "find_ab"
     >>> grid = iadpython.Grid()
-    >>> grid.calc(exp)
+    >>> grid.calc(exp, default=0.5)
     >>> print(grid)
 """
 
@@ -15,7 +16,7 @@ import numpy as np
 # Mirrors CWEB iad_type.w: @d MAX_ABS_G 0.999999
 _MAX_ABS_G = 0.999999
 
-# Log-b limits mirror CWEB iad_calc.w Fill_AB_Grid / Fill_BG_Grid
+# Limits for the logarithm of b, as in CWEB iad_agrid.w
 _MIN_LOG_B = -8.0  # exp(-8)  ≈ 0.000335
 _MAX_LOG_B_AB = 8.0  # exp(+8)  ≈ 2981  (find_ab, find_ag)
 _MAX_LOG_B_BG = 10.0  # exp(+10) ≈ 22026 (find_bg)
@@ -87,11 +88,11 @@ def _nonlinear_a_coord(x):
 
 
 def _nonlinear_a(N):
-    """Nonlinear albedo spacing denser at 0 and 1 (mirrors CWEB).
+    """Nonlinear albedo spacing, denser near 0 and 1 (mirrors CWEB).
 
     a = 1 - (1-x)^2 (1+2x),  x = j/(N-1)
 
-    Gives e.g. for N=11: 0.000, 0.028, 0.104, 0.216, 0.352, 0.500,
+    For example, N=11 gives 0.000, 0.028, 0.104, 0.216, 0.352, 0.500,
     0.648, 0.784, 0.896, 0.972, 1.000
     """
     x = np.linspace(0, 1, N)
@@ -104,7 +105,7 @@ def _nonlinear_g_coord(x):
 
 
 def _nonlinear_g(N):
-    """Nonlinear anisotropy spacing symmetric and denser near ±MAX_ABS_G (mirrors CWEB).
+    """Nonlinear anisotropy spacing, symmetric and denser near ±MAX_ABS_G (mirrors CWEB).
 
     g = (1 - 2*(1-x)^2*(1+2x)) * MAX_ABS_G,  x = i/(N-1)
     """
@@ -113,16 +114,16 @@ def _nonlinear_g(N):
 
 
 class Grid:
-    """Class to track pre-calculated R & T values.
+    """Class to track precalculated R and T values.
 
     There is a long story associated with these routines.  I spent a lot of time
     trying to find an empirical function to allow a guess at a starting value for
-    the inversion routine.  Basically nothing worked very well.  There were
-    too many special cases and what not.  So I decided to calculate a whole bunch
+    the inversion routine.  Basically, nothing worked very well.  There were
+    too many special cases and whatnot.  So I decided to calculate a whole bunch
     of reflection and transmission values and keep their associated optical
     properties linked nearby.
 
-    Spacing mirrors CWEB iad_calc.w:
+    The limits are those in CWEB iad_agrid.w:
     - ``b``: log-spaced from exp(-8) to exp(+8) [find_ab/find_ag] or exp(+10) [find_bg]
     - ``a``: nonlinear, denser near 0 and 1
     - ``g``: nonlinear, symmetric and denser near ±0.999999
@@ -163,10 +164,10 @@ class Grid:
     def calc(self, exp, default=None):
         """Precalculate a grid.
 
-        Albedo uses nonlinear spacing denser near 0 and 1.
-        Optical thickness uses log spacing over exp(-8) to exp(+8) [or exp(+10)
-        for find_bg], matching CWEB Fill_AB_Grid / Fill_BG_Grid.
-        Anisotropy uses nonlinear symmetric spacing denser near ±0.999999.
+        Albedo uses nonlinear spacing, denser near 0 and 1.
+        Optical thickness uses logarithmic spacing from exp(-8) to exp(+8) [or exp(+10)
+        for find_bg].
+        Anisotropy uses nonlinear symmetric spacing, denser near ±0.999999.
         """
         if default is not None:
             self.default = default
@@ -225,9 +226,9 @@ class Grid:
     def min_abg(self, mr, mt, exp=None):
         """Find a, b, g closest to mr and mt.
 
-        Locates the nearest grid cell in L1 measurement space, then checks the
-        full 3×3 neighbourhood (mirrors CWEB Near_Grid_Points + Grid_ABG loop in
-        iad_find.w).  Returns the single best candidate from that neighbourhood.
+        This locates the nearest grid cell in L1 measurement space, then checks the
+        full 3×3 neighborhood, as earlier versions of iad did.  It returns the single
+        best candidate from that neighborhood.
         """
         if self.ur1 is None:
             raise ValueError("Grid.calc(exp) must be called before Grid.min_abg")
@@ -241,7 +242,7 @@ class Grid:
         i_best = ii_flat // A.shape[1]
         j_best = ii_flat % A.shape[1]
 
-        # Check 3×3 neighbourhood around the global best cell
+        # Check 3×3 neighborhood around the global best cell
         N = self.N
         best_dist = float("inf")
         a_best = self.a[i_best, j_best]
@@ -262,7 +263,7 @@ class Grid:
         return a_best, b_best, g_best
 
     def is_stale(self, exp, default, search=None):
-        """Decide if current grid is still useful."""
+        """Decide if the current grid is still useful."""
         if self.default is None:
             return True
         if search is None:

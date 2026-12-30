@@ -4,18 +4,17 @@ Forward and inverse adding-doubling radiative transport calculations.
 Extensive documentation is at <https://iadpython.readthedocs.io>
 
 `iadpython` is a pure Python module to do radiative transport calculations
-in layered slabs.  Core forward and inverse calculations are available in
-pure Python. Integrating-sphere support is being ported incrementally and
-now includes single-sphere and double-sphere forward measurement formulas.
+in layered slabs.  It does both forward and inverse calculations, and can include
+the effects of one or two integrating spheres on the measurements.
 
 An example::
 
     >>> import iadpython as iad
 
     >>> mu_s = 10  # scattering coefficient [1/mm]
-    >>> mu_a = 0.1 # absorption coefficient [1/mm]
+    >>> mu_a = 0.1  # absorption coefficient [1/mm]
     >>> g = 0.9    # scattering anisotropy
-    >>> d = 1      # thickness mm
+    >>> d = 1      # thickness [mm]
 
     >>> a = mu_s/(mu_a+mu_s)
     >>> b = (mu_a+mu_s) * d

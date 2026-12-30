@@ -1,7 +1,7 @@
 # pylint: disable=invalid-name
 # pylint: disable=consider-using-f-string
 
-"""Tests for C-library Inverse Adding-Doubling."""
+"""Tests for inverse adding-doubling with the C library."""
 
 import unittest
 from iadpython import iadc
