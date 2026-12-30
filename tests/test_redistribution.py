@@ -136,6 +136,23 @@ class redistribution(unittest.TestCase):
         hh = np.fliplr(h[n + 1 :, 0:n])
         np.testing.assert_allclose(hm, hh, rtol=1e-4)
 
+    def test_direct_sum(self):
+        """The matrix product equals the sum over Legendre polynomials."""
+        for n in (4, 16):
+            for g in (-0.9, -0.3, 0.5, 0.9, 0.99):
+                with self.subTest(n=n, g=g):
+                    s = iadpython.Sample(g=g, quad_pts=n, n=1.4)
+                    hp, hm = iadpython.hg_legendre(s)
+                    plus = np.ones([n, n])
+                    minus = np.ones([n, n])
+                    for k in range(1, n):
+                        chi = (2 * k + 1) * (g**k - g**n) / (1 - g**n)
+                        p = np.polynomial.Legendre.basis(k)(s.nu)
+                        plus += chi * np.outer(p, p)
+                        minus += (-1) ** k * chi * np.outer(p, p)
+                    np.testing.assert_allclose(hp, plus, atol=1e-11)
+                    np.testing.assert_allclose(hm, minus, atol=1e-11)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,8 @@ Changelog for ``iadpython`` package
 * add a notebook that shows how to analyze a data file
 * add a notebook that shows how to use known values, and what happens when they are wrong
 * add a notebook that shows how measurement errors change the optical properties
+* find the scattering between angles with matrix products. One sample is 10 times faster with 32 quadrature points, and so are searches for ``g``
+* rewrite the notebook that compares the speed of C and Python so that it can be understood without knowing how to read profiler output
 * add a notebook about glass slides and light that is not perpendicular to the sample
 * add a notebook that explains lost light and how it is corrected
 * shorten the titles of the notebooks and put them in a better order in the documentation

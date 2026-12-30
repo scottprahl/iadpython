@@ -36,9 +36,6 @@ def hg_legendre(sample):
     method for calculating the redistribution function for a Henyey-
     Greenstein phase function.
 
-    Probably should generate all the Legendre polynomials one
-    time and then calculate.
-
     Reference:
         Wiscombe, "The Delta-M Method : Rapid Yet Accurate Radiative Flux
         Calculations for Strongly Asymmetric Phase Functions,"
@@ -61,23 +58,12 @@ def hg_legendre(sample):
         h = np.ones([n, n])
         return h, h
 
-    hp = np.ones([n, n])
-    hm = np.ones([n, n])
-    for k in range(1, n):
-        c = np.append(np.zeros(k), [1])
-        chik = (2 * k + 1) * (g**k - g**n) / (1 - g**n)
-        pk = numpy.polynomial.legendre.legval(sample.nu, c)
-        for i in range(n):
-            for j in range(i + 1):
-                temp = chik * pk[i] * pk[j]
-                hp[i, j] += temp
-                hm[i, j] += (-1) ** k * temp
-
-    # 	fill symmetric entries
-    for i in range(n):
-        for j in range(i + 1, n):
-            hp[i, j] = hp[j, i]
-            hm[i, j] = hm[j, i]
+    # the sum over k of chi_k * P_k(nu_i) * P_k(nu_j) is a product of matrices
+    k = np.arange(n)
+    chi = (2 * k + 1) * (g**k - g**n) / (1 - g**n)
+    legendre = numpy.polynomial.legendre.legvander(sample.nu, n - 1)
+    hp = (legendre * chi) @ legendre.T
+    hm = (legendre * chi * (-1.0) ** k) @ legendre.T
 
     return hp, hm
 
