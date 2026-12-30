@@ -25,6 +25,7 @@
    :caption: Measurements
    :hidden:
 
+   measurement_errors
    1sphere_examples
    impossible
    low_absorbing_samples
