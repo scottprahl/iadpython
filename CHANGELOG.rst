@@ -140,6 +140,11 @@ Changelog for ``iadpython`` package
 * ``iadplus`` returns an error code when it cannot make a report, and refuses ``-o`` and ``-v``
 * ``iadsum`` leaves out quantities that were not measured, and accepts report names with Greek letters
 * HTML reports show formulas instead of LaTeX
+* reports by ``iadplus`` start with how many rows were fitted, and what to check for the others
+* ``iadplus`` writes all results to a ``.csv`` file, including the scattering coefficient, albedo, and optical thickness
+* ``iadplus`` repeats the analysis when another version of ``iad`` or ``iadp`` is installed
+* HTML reports by ``iadplus`` are a single file that includes the graphs
+* long lines fit on the page in PDF reports, and graphs of constant values do not show rounding errors
 * ``read_rxt`` and ``iadp`` read files that are not UTF-8, as ``iad`` does
 * fix searches that vary ``g`` when the answer is exactly one of the anisotropies tried first.  Sometimes a sample that scatters backward was returned instead
 * test every line and branch of the Python code

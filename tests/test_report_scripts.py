@@ -3,6 +3,7 @@
 These scripts belong to the iad repository.  Change them there, and then use `make sync-iadplus`.
 """
 
+import csv
 import os
 import pathlib
 import re
@@ -62,12 +63,16 @@ def _grid(columns=6, skip=(None, None)):
 @pytest.fixture(name="programs")
 def fixture_programs(monkeypatch, tmp_path):
     """Replace all programs, and return what they do and the commands that were used."""
-    state = SimpleNamespace(commands=[], output=_output(), grid=_grid(), fail={}, git={})
+    state = SimpleNamespace(
+        commands=[], output=_output(), grid=_grid(), fail={}, git={}, version="iad 4-0-0 (1 Jan 2027)\n"
+    )
     monkeypatch.chdir(tmp_path)
 
     def run(command, **_kwargs):
         state.commands.append(command)
         name = pathlib.Path(command[0]).name
+        if command[-1] == "-v":
+            return SimpleNamespace(stdout=state.version)
         failures = state.fail.get(name, [])
         error = failures.pop(0) if failures else None
         if error:
@@ -442,6 +447,96 @@ def test_incomplete_results(monkeypatch, tmp_path):
         assert path.exists() == kept
 
 
+@pytest.mark.parametrize(
+    "version, again",
+    [("iad 4-0-0 (1 Jan 2027)\n", False), ("iad 4-0-1 (1 Feb 2027)\n", True), ("iadp 0.7.0\n", True), ("?", False)],
+)
+def test_another_version(version, again, programs, monkeypatch, capsys):
+    """Results from another version are replaced, unless the version is unknown."""
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    capsys.readouterr()
+    programs.version = version
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    assert ("running:" in capsys.readouterr().out) == again
+
+
+def test_unknown_version(monkeypatch, tmp_path):
+    """A program without a version, or a file without one, is not an error."""
+
+    def missing(*_args, **_kwargs):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert IADPLUS.installed_version("iad") == ""
+    path = tmp_path / "x.txt"
+    path.write_text("other\n", encoding="utf-8")
+    assert not IADPLUS.made_by_installed_version(path, "iad")
+
+
+def test_summary_of_marks(tmp_path):
+    """The most common failures are first, and every mark of iadp is explained."""
+    path = tmp_path / "x_y.txt"
+    path.write_text(_output("*L!!Z"), encoding="utf-8")
+    sentence, rows = IADPLUS.summarize_marks(path)
+    assert sentence == "1 of 5 rows was fitted."
+    assert [row[:2] for row in rows] == [("!", "2"), ("L", "1"), ("Z", "1")]
+    assert rows[-1][2:] == IADPLUS.UNKNOWN_MEANING
+    assert "<td>M<sub>R</sub>+M<sub>T</sub>&gt;1</td>" in IADPLUS.html_summary(path)
+    assert "| `!` | 2 | $M_R+M_T>1$ |" in IADPLUS.markdown_summary(path)
+    assert r"\texttt{!} & 2 & \raggedright $M_R+M_T>1$" in IADPLUS.latex_summary(path)
+    for marks, expected in (("*", "The only row was fitted."), ("**", "All 2 rows were fitted.")):
+        path.write_text(_output(marks), encoding="utf-8")
+        assert IADPLUS.summarize_marks(path) == (expected, [])
+        for summary in (IADPLUS.html_summary, IADPLUS.markdown_summary, IADPLUS.latex_summary):
+            assert expected in summary(path) and "What to check" not in summary(path)
+    assert set("*x+RrTtUu!P?CNLm") == set(IADPLUS.STATUS_MEANINGS)
+
+
+def test_results_file(programs, monkeypatch, tmp_path):
+    """The file for spreadsheets has the derived values, and blanks for what was not measured."""
+    programs.output = _output("*L").replace("0.2000", "0.0000")
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    with (tmp_path / "x_html" / "x_results.csv").open(encoding="utf-8", newline="") as file:
+        first, second = csv.DictReader(file)
+    assert first["wavelength [nm]"] == "500" and first["M_R"] == "0.3" and first["M_T"] == first["M_T fit"] == ""
+    musp = float(first["mu_s' [1/mm]"])
+    mus, thickness = float(first["mu_s [1/mm]"]), float(first["sample thickness [mm]"])
+    assert mus == pytest.approx(2 * musp) and thickness == 100
+    assert float(first["albedo"]) == pytest.approx(mus / (mus + 0.1), abs=1e-5)
+    assert float(first["optical thickness"]) == pytest.approx((mus + 0.1) * 100, rel=1e-5)
+    assert (first["mark"], second["mark"]) == ("*", "L")
+
+
+def test_single_html_file(programs, monkeypatch, tmp_path):
+    """An HTML report does not need the image files."""
+    _run(monkeypatch, IADPLUS, "--html", "x")
+    page = (tmp_path / "x_html" / "x.html").read_text(encoding="utf-8")
+    assert page.count("<img ") == page.count('src="data:image/svg+xml;base64,') == 12
+    assert programs.commands
+
+
+@pytest.mark.parametrize(
+    "values, limits",
+    [([1, 1 + 1e-8], (0.95, 1.05)), ([-2, -2], (-2.1, -1.9)), ([1, 2], (0.95, 2.05)), ([0, 0], (-0.055, 0.055))],
+)
+def test_constant_values(values, limits, monkeypatch, tmp_path):
+    """Graphs do not show how values were rounded."""
+    monkeypatch.setattr(plt, "close", lambda: None)
+    plt.figure()
+    plt.plot([1, 2], values)
+    IADPLUS.save_graph(tmp_path / "x.svg")
+    assert plt.ylim() == pytest.approx(limits, abs=1e-6)
+
+
+def test_long_lines():
+    """Lines are broken at a space or a slash if there is one."""
+    assert IADPLUS.verbatim_text("a\tb\n") == "a b\n"
+    assert IADPLUS.verbatim_text("1234 6789", 6) == "1234 \n6789\n"
+    assert IADPLUS.verbatim_text("1234/6789", 6) == "1234/\n6789\n"
+    assert IADPLUS.verbatim_text("123456789", 6) == "123456\n789\n"
+    assert IADPLUS.latex_breaks(r"a/b\_c") == r"a/\allowbreak{}b\_\allowbreak{}c"
+
+
 def test_same_report(programs, monkeypatch, tmp_path, capsys):
     """Two files cannot have the same report, but a file may be given twice."""
     for folder in ("a", "b"):
@@ -463,6 +558,7 @@ def test_no_results(programs, monkeypatch, capsys):
     assert not IADPLUS.has_results("missing.txt")
 
 
+@BOTH
 @pytest.mark.parametrize(
     "text, mr, mt, expected",
     [
@@ -476,11 +572,11 @@ def test_no_results(programs, monkeypatch, capsys):
         ("# 3 input columns with LABELS: L  r  t  (sample flipped)  using", 0, 0, (True, True)),
     ],
 )
-def test_measured_quantities(text, mr, mt, expected, tmp_path):
+def test_measured_quantities(script, text, mr, mt, expected, tmp_path):
     """The header and the values show what was measured."""
     path = tmp_path / "x.txt"
     path.write_text("# first\n" + text + " method.\n", encoding="utf-8")
-    assert IADPLUS.measured_quantities(path, np.array([mr]), np.array([mt])) == expected
+    assert script.measured_quantities(path, np.array([mr]), np.array([mt])) == expected
 
 
 @pytest.mark.parametrize("measured, labels", [((True, False), ["$M_R$"]), ((False, True), ["$M_T$"])])
@@ -547,6 +643,19 @@ def test_other_characters(programs, monkeypatch, tmp_path):
     ):
         assert r"\DeclareUnicodeCharacter{%s}{%s}" % (code, shown) in tex
     assert programs.commands[-1][0] == "pdflatex"
+
+
+@BOTH
+def test_latex_characters(script):
+    """Known characters are left alone, and unknown ones are replaced."""
+    assert script.latex_character_declarations("abc \xe9") == ""
+    text = script.latex_character_declarations("\u03bb\u201c\u0105\u6f22")
+    assert [line.split("}{", 1)[1][:-1] for line in text.splitlines()] == [
+        "a",
+        r"\ensuremath{\lambda}",
+        r"{\char34}",
+        "?",
+    ]
 
 
 def test_formulas_in_html():
