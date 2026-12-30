@@ -704,8 +704,8 @@ def add_sample_constraints(exp, args):
             exp.sample.n_below, exp.sample.d_below, exp.sample.b_below = 1, 0, 0
 
     if args.i is not None:
-        if args.i < 0 or args.i > 90:
-            raise argparse.ArgumentTypeError("Commandline: Bad argument to -i, value must be between 0 and 90")
+        if args.i < 0 or args.i >= 90:
+            raise argparse.ArgumentTypeError("Commandline: Bad argument to -i, must be at least 0 and less than 90")
         exp.sample.nu_0 = np.cos(np.radians(args.i))
         exp._row_nu_0 = None  # pylint: disable=protected-access
 

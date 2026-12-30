@@ -86,13 +86,14 @@ class AngleColumnTest(unittest.TestCase):
         self.assertGreater(abs(column[1][6] - column[0][6]), 0.01)
 
     def test_bad_angle(self):
-        """Angles must be between 0 and 90 degrees."""
-        with tempfile.TemporaryDirectory() as folder:
-            name = Path(folder) / "angle.rxt"
-            with name.open("w", encoding="utf-8") as f:
-                f.write(HEADER + "r t i\n0.2 0.3 95\n")
-            with self.assertRaises(ValueError):
-                iadpython.read_rxt(name)
+        """Angles must be at least 0 and less than 90 degrees."""
+        for angle in (-5, 90, 95):
+            with self.subTest(angle=angle), tempfile.TemporaryDirectory() as folder:
+                name = Path(folder) / "angle.rxt"
+                with name.open("w", encoding="utf-8") as f:
+                    f.write(HEADER + f"r t i\n0.2 0.3 {angle}\n")
+                with self.assertRaisesRegex(ValueError, "at least 0 and less than 90"):
+                    iadpython.read_rxt(name)
 
 
 if __name__ == "__main__":

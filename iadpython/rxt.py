@@ -173,10 +173,14 @@ def _check_column(letter, values):
         return
     low, high, step = _COLUMN_LIMITS[letter]
     bad = (values < low) | (values > high)
+    if letter == "i":
+        bad |= values == high  # light at 90 degrees never enters the sample
     if step:
         bad |= values % step != 0
     if np.any(bad):
         rule = f"at least {low:g}" if high == np.inf else f"from {low:g} to {high:g}"
+        if letter == "i":
+            rule = "at least 0 and less than 90"
         if step:
             rule += " and a whole number" if step == 1 else f" and a multiple of {step}"
         raise ValueError(f"column '{letter}' of the input file has {values[bad][0]:g}, but it must be {rule}")

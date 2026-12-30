@@ -86,6 +86,14 @@ def test_bad_options(iadp, tmp_path, options, message):
     assert message in " ".join((result.out + result.err).split())
 
 
+@pytest.mark.parametrize("angle", [-5, 90, 91])
+def test_bad_angle(iadp, angle):
+    """Light at 90 degrees never enters the sample."""
+    result = iadp("-z", "-a", "0.5", "-b", "1", "-i", angle)
+    assert result.code != 0
+    assert "at least 0 and less than 90" in " ".join((result.out + result.err).split())
+
+
 def test_extreme_anisotropy():
     """Values of exactly -1 and 1 are not possible."""
     assert iadcommand.validator_11("-1") == -0.999999

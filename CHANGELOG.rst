@@ -37,6 +37,7 @@ Changelog for ``iadpython`` package
 * ``iadp`` warns when ``-M`` stops the lost-light calculation while the lost light is still changing.  Such rows are still marked ``*``
 * fix rows that were marked ``+`` although they matched, because ``-M`` was reached just after going back to an earlier fit
 * a row that is refused has the same mark when debugging (``-x``)
+* ``iadp`` refuses light at exactly 90 degrees (``-i 90`` or an ``i`` column), as ``iad`` does. The results were impossible
 * say which line of a data file has a missing value, an extra value, or something that is not a number
 * add ``make parity`` to compare ``iadp`` and ``iadc`` with ``iad`` on the same measurements
 * add ``iadc.invert_rt()``, which inverts an ``iadpython.Experiment`` with the C library and gives the same results as ``iad``, including lost light
