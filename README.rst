@@ -147,7 +147,9 @@ results, and ``iadsum`` summarizes the reports in a directory::
     iadsum .
 
 The report can be a web page (``--html``), a Jupyter notebook (``--notebook``), or a PDF, which
-is the default and needs ``pdflatex``.
+is the default and needs ``pdflatex``.  With ``--error 0.01`` its graphs have error bars that show
+how much the results change when M_R and M_T are each off by 0.01.  ``iadp -U 0.01`` adds these
+errors to its output.
 
 Light can be lost from the edges of a sample instead of entering an integrating sphere.
 Correcting for this uses the Monte Carlo program ``mc_lost``, which is part of the

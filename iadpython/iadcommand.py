@@ -172,6 +172,14 @@ def validator_positive(value):
     return fvalue
 
 
+def validator_uncertainty(value):
+    """Validate the error in M_R and M_T."""
+    fvalue = float(value)
+    if not 0 < fvalue < 1:
+        raise argparse.ArgumentTypeError(f"Commandline: {value} must be more than 0 and less than 1")
+    return fvalue
+
+
 def validator_mc_iterations(value):
     """Convert text to a number of Monte Carlo iterations and check that it is between 0 and 50."""
     try:
@@ -396,6 +404,11 @@ arg_specs = [
         "flags": ["-u"],
         "type": validator_01,
         "help": "Unscattered transmission measurement",
+    },
+    {
+        "flags": ["-U"],
+        "type": validator_uncertainty,
+        "help": "Add the errors in mu_a, mu_s', and g that come from this error in M_R and M_T",
     },
     {
         "flags": ["-v", "--version"],
@@ -1182,8 +1195,9 @@ def print_file_header(exp, command_line=None):
     print("#")
 
 
-def print_results_header(debug_lost_light=False):
+def print_results_header(debug_lost_light=False, uncertainty=None):
     """Print the header for results to stdout."""
+    errors = uncertainty is not None and not debug_lost_light
     print(
         "#     \tMeasured \t   M_R   \tMeasured \t   M_T   \tEstimated\tEstimated\tEstimated",
         end="",
@@ -1193,6 +1207,8 @@ def print_results_header(debug_lost_light=False):
             "\t  Lost   \t  Lost   \t  Lost   \t  Lost   \t   MC    \t   IAD   \t  Error  ",
             end="",
         )
+    if errors:
+        print("\t   \t  Error  \t  Error  \t  Error  ", end="")
     print()
 
     print(
@@ -1204,6 +1220,8 @@ def print_results_header(debug_lost_light=False):
             "\t   UR1   \t   URU   \t   UT1   \t   UTU   \t    #    \t    #    \t  State  ",
             end="",
         )
+    if errors:
+        print("\t   \t  mu_a   \t  mu_s'  \t    g    ", end="")
     print()
 
     print(
@@ -1215,6 +1233,8 @@ def print_results_header(debug_lost_light=False):
             "\t  [---]  \t  [---]  \t  [---]  \t  [---]  \t  [---]  \t  [---]  \t  [---]  ",
             end="",
         )
+    if errors:
+        print("\t   \t  1/mm   \t  1/mm   \t  [---]  ", end="")
     print()
 
 
@@ -1563,8 +1583,11 @@ def _write_grid_file(exp, args):
                 )
 
 
-def print_result_row(exp, line=0, debug_lost_light=False, err=None):
-    """Print one scalar result row."""
+def print_result_row(exp, line=0, debug_lost_light=False, err=None, uncertainty=None):
+    """Print one scalar result row.
+
+    The errors follow the mark so that programs that read the other columns still work.
+    """
     if err is None:
         err = _result_input_error(exp)
     if _cannot_be_inverted(exp) or exp.request_error is not None:
@@ -1599,6 +1622,9 @@ def print_result_row(exp, line=0, debug_lost_light=False, err=None):
         )
     else:
         print(f"\t {what_char(err)} ", end="")
+        if uncertainty is not None:
+            errors = exp.estimate_errors(uncertainty) if err == InputError.NO_ERROR else [np.nan] * 3
+            print("".join(f"\t{x: 9.5f}" for x in errors), end="")
     print()
 
 
@@ -1714,6 +1740,7 @@ def invert_file(exp, args):
     exp = _filter_experiment_by_wavelength(exp, getattr(args, "l", None))
     n_rows = _row_count(exp)
     debug_lost_light = bool(exp.debug_level & iadpython.DEBUG_LOST_LIGHT)
+    uncertainty = getattr(args, "U", None)
     last_point = None
     warned = False
     warned_wall = False
@@ -1726,7 +1753,7 @@ def invert_file(exp, args):
     with Path(args.out_fname).open("w", encoding="utf-8") as output_stream, redirect_stdout(output_stream):
         if exp.verbosity > 0:
             print_file_header(exp, command_line=getattr(args, "command_line", None))
-            print_results_header(debug_lost_light=debug_lost_light)
+            print_results_header(debug_lost_light, uncertainty)
 
         for i in range(n_rows):
             point = _point_experiment(exp, i)
@@ -1737,7 +1764,7 @@ def invert_file(exp, args):
             exp.grid = point.grid
             warned_extra = warned_extra or _warn_extra(point)
             err = _result_input_error(point)
-            print_result_row(point, line=i + 1, debug_lost_light=debug_lost_light, err=err)
+            print_result_row(point, line=i + 1, debug_lost_light=debug_lost_light, err=err, uncertainty=uncertainty)
             if point.debug_level:
                 print_debug_search_status(point)
             else:
@@ -1778,6 +1805,9 @@ def main():
         if args.v:
             print_version(args.V)
             sys.exit(0)
+
+        if args.z and args.U is not None:
+            raise argparse.ArgumentTypeError("Commandline: -U cannot be used with -z because nothing is measured")
 
         # If there is a file, then read it, otherwise create a blank experiment
         if filenames:
@@ -1889,9 +1919,9 @@ def main():
         _warn_extra(point)
         debug_lost_light = bool(point.debug_level & iadpython.DEBUG_LOST_LIGHT)
         if point.verbosity > 0:
-            print_results_header(debug_lost_light=debug_lost_light)
+            print_results_header(debug_lost_light, args.U)
         err = _result_input_error(point)
-        print_result_row(point, debug_lost_light=debug_lost_light, err=err)
+        print_result_row(point, debug_lost_light=debug_lost_light, err=err, uncertainty=args.U)
         _warn_unsettled(_is_unsettled(point), 1, point.verbosity)
         if point.debug_level:
             print_debug_search_status(point)

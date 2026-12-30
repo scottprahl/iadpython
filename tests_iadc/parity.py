@@ -160,8 +160,8 @@ def shorten(source, rows, folder):
     return path, count, match.group(1).split() if match else []
 
 
-def results(command, options, folder):
-    """Return the rows of numbers and the mark at the end of each."""
+def results(command, options, folder, errors=False):
+    """Return the rows of numbers with the mark and perhaps the errors at the end of each."""
     options = [value for option in options for value in ([option.replace(",", " ")])]
     done = subprocess.run(command + options, capture_output=True, text=True, timeout=300, cwd=folder, check=False)
     out = folder / "out.txt"
@@ -171,29 +171,33 @@ def results(command, options, folder):
         fields = line.split()
         if len(fields) >= 9 and re.fullmatch(r"-?[\d.]+", fields[0]):
             rows.append(([float(x) for x in fields[1:8]], SAME_MARK.get(fields[8], fields[8])))
+            if errors:
+                rows[-1] += ([float(x) for x in fields[9:]],)
     assert rows, f"no results from {command[0]} {options}: {done.stderr[-500:]}"
     return rows
 
 
 def compare(iad_options, iadp_options, folder, tolerance, count=1):
     """Fail if the programs disagree on any row."""
-    c_rows = results(IAD, iad_options, folder)
-    p_rows = results(IADP, iadp_options, folder)
+    c_rows = results(IAD, ["-U", "0.001"] + iad_options, folder, errors=True)
+    p_rows = results(IADP, ["-U", "0.001"] + iadp_options, folder, errors=True)
     library_rows = results(IADC, iadp_options, folder)
     assert len(c_rows) == len(p_rows) == len(library_rows) == count
 
     problems = []
-    for i, ((c, c_mark), (x, x_mark)) in enumerate(zip(c_rows, library_rows)):
+    for i, ((c, c_mark, _), (x, x_mark)) in enumerate(zip(c_rows, library_rows)):
         if c_mark != x_mark or x != pytest.approx(c, abs=0.00011):
             problems.append(f"row {i + 1}\n  iad  {c} {c_mark}\n  iadc {x} {x_mark}")
-    for i, ((c, c_mark), (p, p_mark)) in enumerate(zip(c_rows, p_rows)):
+    for i, ((c, c_mark, c_errors), (p, p_mark, p_errors)) in enumerate(zip(c_rows, p_rows)):
         same = c_mark == p_mark
         if same and c_mark == "*":
             same = p[4:6] == pytest.approx(c[4:6], rel=tolerance, abs=0.0005)
         if same and c_mark in "*+":
             same = p[:4] == pytest.approx(c[:4], rel=tolerance, abs=0.0005)
+        if same:
+            same = p_errors == pytest.approx(c_errors, rel=10 * tolerance, abs=0.00003, nan_ok=True)
         if not same:
-            problems.append(f"row {i + 1}\n  iad  {c} {c_mark}\n  iadp {p} {p_mark}")
+            problems.append(f"row {i + 1}\n  iad  {c} {c_mark} {c_errors}\n  iadp {p} {p_mark} {p_errors}")
     assert not problems, "\n" + "\n".join(problems)
 
 

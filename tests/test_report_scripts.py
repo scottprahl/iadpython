@@ -64,7 +64,7 @@ def _grid(columns=6, skip=(None, None)):
 def fixture_programs(monkeypatch, tmp_path):
     """Replace all programs, and return what they do and the commands that were used."""
     state = SimpleNamespace(
-        commands=[], output=_output(), grid=_grid(), fail={}, git={}, version="iad 4-0-0 (1 Jan 2027)\n"
+        commands=[], output=_output(), changed={}, grid=_grid(), fail={}, git={}, version="iad 4-0-0 (1 Jan 2027)\n"
     )
     monkeypatch.chdir(tmp_path)
 
@@ -79,7 +79,7 @@ def fixture_programs(monkeypatch, tmp_path):
             raise error
         if name in ("iad", "iadp"):
             base = pathlib.Path(command[-1])
-            text = state.output.replace(HEADER[0], "# " + " ".join(command))
+            text = state.changed.get(base.stem, state.output).replace(HEADER[0], "# " + " ".join(command))
             base.with_suffix(".txt").write_text(text, encoding="utf-8")
             base.with_suffix(".grid").write_text(state.grid, encoding="utf-8")
         elif name == "git":
@@ -147,6 +147,9 @@ def test_every_option_is_passed():
         (["-Z", "x"], "unknown iad option -Z"),
         (["x", "-M"], "-M requires an argument"),
         (["x", "--dir"], "--dir requires an argument"),
+        (["x", "--error"], "--error requires an argument"),
+        (["x", "--error", "a"], "must be a number between 0 and 1, and not 'a'"),
+        (["x", "--error=0"], "must be a number between 0 and 1"),
         (["--help"], "Create a plotted report"),
     ],
 )
@@ -535,6 +538,55 @@ def test_long_lines():
     assert IADPLUS.verbatim_text("1234/6789", 6) == "1234/\n6789\n"
     assert IADPLUS.verbatim_text("123456789", 6) == "123456\n789\n"
     assert IADPLUS.latex_breaks(r"a/b\_c") == r"a/\allowbreak{}b\_\allowbreak{}c"
+
+
+def _with_errors(marks, *errors):
+    """Return the output of iad with `-U` for these marks, with the same errors in each row."""
+    lines = _output(marks).splitlines()
+    ends = ["\t  Error" * 3, "\t mu_a \t mu_s'\t g", "\t[1/mm]\t[1/mm]\t[---]"]
+    lines[41:44] = [line.rstrip() + "\t" + end for line, end in zip(lines[41:44], ends)]
+    return "\n".join(lines[:44] + ["\t".join([line, *errors]) for line in lines[44:]]) + "\n"
+
+
+def test_error_note():
+    """The note says what was changed and what is missing."""
+    errors = {"mua": np.array([1, np.nan, np.nan]), "g": np.array([0, np.nan, np.nan])}
+    status = np.array(["*", "*", "L"])
+    note = IADPLUS.error_note(errors, status, (True, True), "0.01")
+    assert r"$M_R$ and $M_T$ are each off by $\pm$0.01." in note and "for 1 of the fitted rows" in note
+    assert "none for the albedo" in note
+    errors = {"mua": np.ones(3), "g": np.ones(3)}
+    note = IADPLUS.error_note(errors, status, (False, True), "0.01")
+    assert "when $M_T$ is off by" in note and "fitted rows" not in note and "scattering coefficient, albedo" in note
+
+
+@pytest.mark.parametrize("option", [["--error", "0.01"], ["-U", "0.01"]])
+@pytest.mark.parametrize("g_error, mus_error", [("0.00000", 0.06), ("0.10000", None)])
+def test_error_bars(option, g_error, mus_error, programs, monkeypatch, tmp_path):
+    """The errors are read from the output of iad."""
+    programs.output = _with_errors("***", "0.05000", "0.03000", g_error)
+    for mode in ("html", "notebook", "pdf"):
+        _run(monkeypatch, IADPLUS, "--" + mode, *option, "x")
+    commands = [command for command in programs.commands if command[0] == "iad" and command[-1] != "-v"]
+    assert len(commands) == 3 and all(command[1:3] == ["-U", "0.01"] for command in commands)
+    for name in ("x_html/x.html", "x_notebook/x.ipynb", "x_pdf/x.tex"):
+        assert "The error bars show" in (tmp_path / name).read_text(encoding="utf-8")
+    with (tmp_path / "x_html" / "x_results.csv").open(encoding="utf-8", newline="") as file:
+        row = next(csv.DictReader(file))
+    assert row["mark"] == "*" and float(row["mu_a error [1/mm]"]) == 0.05 and float(row["g error"]) == float(g_error)
+    assert row["mu_s error [1/mm]"] == ("" if mus_error is None else str(mus_error))
+    page = (tmp_path / "x_pdf" / "x.tex").read_text(encoding="utf-8")
+    assert "{rrrrrrrrcrrr}" in page and r"\mbox{0.05000}" in page
+
+
+def test_no_error_bars(programs, monkeypatch, tmp_path):
+    """There is nothing about errors unless they are requested."""
+    assert not IADPLUS.has_errors(os.devnull)
+    _run(monkeypatch, IADPLUS, "--pdf", "x")
+    page = (tmp_path / "x_pdf" / "x.tex").read_text(encoding="utf-8")
+    assert "The error bars" not in page and "{rrrrrrrrc}" in page
+    assert "error" not in (tmp_path / "x_pdf" / "x_results.csv").read_text(encoding="utf-8")
+    assert len(programs.commands) > 0
 
 
 def test_same_report(programs, monkeypatch, tmp_path, capsys):

@@ -6,6 +6,7 @@ Changelog for ``iadpython`` package
 * the wall of a sample port can have a thickness, as in ``iad``.  Use ``-y``, ``-Y``, and ``-K``, columns with the same letters, or ``wall_length_r``, ``wall_length_t``, and ``wall_reflectance`` of an ``Experiment``.  Nothing changes without them
 * ``found`` is an array when ``invert_rt()`` is given arrays, so that rows without a match can be recognized
 * ``invert_rt()`` always uses ``default_mua``, ``default_mus``, and ``default_musp``.  They were ignored unless ``scale_constraints()`` was called first
+* add ``-U 0.01`` to ``iadp`` and ``estimate_errors(0.01)`` to ``Experiment``, which show the errors in ``mu_a``, ``mu_s'``, and ``g`` when ``M_R`` and ``M_T`` may each be wrong by 0.01.  Lost light is included
 * add a notebook that shows how to find optical properties from measurements
 * add a notebook that shows how to analyze a data file
 * add a notebook that shows how to use known values, and what happens when they are wrong
@@ -139,6 +140,7 @@ Changelog for ``iadpython`` package
 * ``iadplus`` works with a negative ``-g``, with ``--dir .``, and with files that have Greek letters or are not UTF-8
 * ``iadplus`` returns an error code when it cannot make a report, and refuses ``-o`` and ``-v``
 * ``iadsum`` leaves out quantities that were not measured, and accepts report names with Greek letters
+* ``iadplus --error 0.01`` adds error bars, which show how much ``mu_a``, ``mu_s'``, and ``g`` change when M_R and M_T are each off by 0.01
 * HTML reports show formulas instead of LaTeX
 * reports by ``iadplus`` start with how many rows were fitted, and what to check for the others
 * ``iadplus`` writes all results to a ``.csv`` file, including the scattering coefficient, albedo, and optical thickness

@@ -477,6 +477,22 @@ _SEARCH_DEBUG_NAMES = {
     "find_nothing": "FIND_NOTHING",
 }
 
+# what each search changes to match the measurements, where ba = mu_a * d and bs = mu_s * d
+SEARCH_UNKNOWNS = {
+    "find_a": ("a",),
+    "find_b": ("b",),
+    "find_b_no_absorption": ("b",),
+    "find_b_no_scattering": ("b",),
+    "find_g": ("g",),
+    "find_ba": ("ba",),
+    "find_bs": ("bs",),
+    "find_ab": ("ba", "bs"),
+    "find_ag": ("a", "g"),
+    "find_bg": ("b", "g"),
+    "find_bag": ("ba", "g"),
+    "find_bsg": ("bs", "g"),
+}
+
 SEARCH_CODE_TO_NAME = {
     0: "find_a",
     1: "find_b",
@@ -2434,6 +2450,117 @@ class Experiment:
         self.found = found
         print(file=sys.stderr)
         return a, b, g
+
+    def estimate_errors(self, size):
+        """Find how far mu_a, mu_s', and g move when `m_r` and `m_t` are each wrong by `size`.
+
+        Use this after `invert_rt()` for a single measurement.  The errors in `m_r` and `m_t`
+        are assumed to be independent and so they are added in quadrature.  The error in
+        `m_u` is ignored.
+
+        Nothing is searched again.  Each unknown is moved a little from the answer to find
+        how the measurements and the properties respond.  Values that were given, or
+        assumed, do not move and therefore have no error.  If the search included lost light, then
+        it is found again for each sample because half of the error can come from this.
+
+        This only works for small errors.  The errors are `nan` when the measurements
+        were not matched or when a measurement is smaller than its error.
+
+        Args:
+            size: the error in `m_r` and in `m_t`
+
+        Returns:
+            (mu_a_error, mu_sp_error, g_error) with the first two in 1/mm
+        """
+        if not np.isscalar(self.found):
+            raise ValueError("estimate_errors() needs a single measurement, see point_at()")
+        unavailable = (np.nan, np.nan, np.nan)
+        if not self.found:
+            return unavailable
+
+        unknowns = SEARCH_UNKNOWNS.get(self.search, ())
+        if not unknowns:
+            return 0.0, 0.0, 0.0
+
+        s = self.sample
+        thick = bool(np.isinf(s.b))
+        measured = np.array([self.m_r if self.m_r is not None else 0, self.m_t if self.m_t is not None else 0], float)
+        used = np.array([self.m_r is not None, self.m_t is not None and not thick])
+        if used.sum() < len(unknowns) or np.any(measured[used] < size):
+            return unavailable
+        if thick and (1 - measured[0] < size or unknowns[0] not in ("a", "g")):
+            return unavailable
+
+        n_photons = 4 * self.n_photons if self._mc_iterations > 0 else 0
+        original = s.a, s.b, s.g, self.debug_level, self._get_losses()
+        try:
+            self.debug_level = 0
+            with self.scaled_constraints():
+                here = self._sample_response(n_photons)
+                slopes = []
+                for name in unknowns:
+                    s.a, s.b, s.g = original[:3]
+                    step = self._move_unknown(name, n_photons != 0)
+                    slopes.append((self._sample_response(n_photons) - here) / step)
+        finally:
+            s.a, s.b, s.g, self.debug_level = original[:4]
+            self._set_losses(original[4])
+
+        slopes = np.array(slopes)
+        with np.errstate(all="ignore"):
+            if len(unknowns) == 2:
+                (r1, t1), (r2, t2) = slopes[:, :2]
+                follows = np.array([[t2, -r2], [-t1, r1]]) / (r1 * t2 - t1 * r2)
+            else:  # the search minimizes the sum of these weights times the squared differences
+                follows = np.where(used, slopes[:, :2] / np.maximum(measured, 0.01) ** 2, 0)
+                follows = follows / np.sum(follows * slopes[:, :2])
+            errors = size * np.sqrt(np.sum((slopes[:, 2:].T @ follows) ** 2, axis=1))
+        if not np.all(np.isfinite(errors)):
+            return unavailable
+        return tuple(errors.tolist())
+
+    def _move_unknown(self, name, noisy):
+        """Move one unknown away from its limit and return the size of the step.
+
+        The step cannot be tiny because the calculated values jump by about 1e-5 wherever the
+        number of doublings changes.  It is larger with lost light because of the noise.
+        """
+        s = self.sample
+        ba, bs = (0, 0) if np.isinf(s.b) else ((1 - s.a) * s.b, s.a * s.b)
+        fraction, smallest = (0.05, 2e-3) if noisy else (0.01, 3e-4)
+        size = {"a": 1 - s.a if s.a > 0.5 else s.a, "b": s.b, "g": 1 - abs(s.g), "ba": 2 * ba, "bs": bs}[name]
+        step = max(fraction * size, smallest)
+        if (name == "a" and s.a > 0.5) or (name == "g" and s.g > 0):
+            step = -step
+
+        if name == "a":
+            s.a += step
+        elif name == "b":
+            s.b += step
+        elif name == "ba":
+            self._set_sample_from_ba_bs(ba + step, bs)
+        elif name == "bs":
+            self._set_sample_from_ba_bs(ba, bs + step)
+        else:
+            s.g += step
+            if self.default_bs is None and self.default_bsp is not None:
+                # the scattering follows the anisotropy, as it did in the search
+                if self.search == "find_bag":
+                    self._set_sample_from_ba_bs(ba, self._scattering_depth(s.g))
+                elif self.search == "find_g":
+                    b_fixed = self.default_a is None and self.default_ba is None
+                    with self._using({"b": s.b} if b_fixed else {}):
+                        self._hold_musp(s.g)
+        return step
+
+    def _sample_response(self, n_photons):
+        """Return M_R, M_T, mu_a, mu_s', and g for the current sample."""
+        s = self.sample
+        if n_photons != 0:
+            self._set_losses(self._lost_light(s.a, s.b, s.g, n_photons))
+        m_r, m_t = self.measured_rt()
+        mu_a, _, mu_sp = self.coefficients()
+        return np.array([m_r, m_t, mu_a, mu_sp, s.g], dtype=float)
 
     def what_is_b(self):
         """Find optical thickness using unscattered transmission."""
