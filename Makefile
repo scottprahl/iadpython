@@ -59,7 +59,7 @@ parity:
 	$(MAKE) -C $(IAD_REPO) iad mc_lost
 	IAD_REPO=$(abspath $(IAD_REPO)) RXT_REPO=$(abspath $(RXT_REPO)) $(RUN) pytest $(PYTEST_OPTS) -n 7 tests_iadc/parity.py
 
-## note-test-local - Run notebooks that note-test skips, except lost light (local only)
+## note-test-local - Run notebooks that note-test skips (local only)
 .PHONY: note-test-local
 note-test-local:
 	$(MAKE) -C $(IAD_REPO) lib

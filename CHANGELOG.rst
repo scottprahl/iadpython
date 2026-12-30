@@ -15,6 +15,7 @@ Changelog for ``iadpython`` package
 * add a notebook about glass slides and light that is not perpendicular to the sample
 * add a notebook that explains lost light and how it is corrected
 * add a notebook about measuring with two spheres at once
+* every notebook uses data that comes with ``iadpython``, and can be started from any folder. Two of them needed private files
 * shorten the titles of the notebooks and put them in a better order in the documentation
 * remove three notebooks: a copy of another one, a prototype of the adaptive grid, and an experiment with ``mc_lost`` that was abandoned
 * add a notebook about port walls, which shows that they matter most for samples that absorb little
